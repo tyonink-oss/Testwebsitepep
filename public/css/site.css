@@ -445,3 +445,4 @@ legend.small::before { content: ""; width: 6px; height: 6px; background: var(--s
 @media (max-width: 960px) { .hero-grid, .pdp, .two, .shop { grid-template-columns: minmax(0, 1fr); } .mgrid { grid-template-columns: minmax(0, 1fr); } }
 
 html { overflow-x: clip; }
+@media (max-width: 560px) { .grid, .grid.three { grid-template-columns: minmax(0, 1fr); } .tcard .mass { margin-top: 14px; } .stage .co.big b { font-size: 2.4rem; } }
