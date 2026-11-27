@@ -1,0 +1,140 @@
+{% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
+{% block main %}
+<div class="adm-head">
+  <div><p class="eyebrow"><a href="/admin/certificates">Certificates</a></p>
+    <h1>{% if c.mode == 'revise' %}Revise {{ c.public_id }}{% elif c.mode == 'record' %}New sample record{% else %}Certificate for {{ sample.sample_code }}{% endif %}</h1></div>
+  <div class="acts">
+    {% if c.mode == 'order' and not c.generated %}<a class="btn small ghost" href="/admin/certificates/new?sample={{ sample.id }}&amp;example=1" data-confirm="Replace everything in this form with generated example values? A certificate made from them is issued as a sample record, never as a result.">Fill with example values</a>{% endif %}
+    <a class="btn small ghost" href="{{ back }}">Cancel</a>
+  </div>
+</div>
+
+{% if isDemo %}
+<div class="note warn big" role="note">
+  <b>Sample record.</b>
+  {% if c.mode == 'revise' %}This certificate is a sample record and stays one. It is marked publicly as "Sample record, not an analytical result".
+  {% elif c.mode == 'record' %}These values are generated examples, not measurements. The record is always issued as a sample record and marked publicly as "Sample record, not an analytical result".
+  {% else %}This form was filled with generated example values, not measurements. Whatever you change, the certificate is issued as a sample record and marked publicly as "Sample record, not an analytical result". To enter real results, <a href="/admin/certificates/new?sample={{ sample.id }}">start again with an empty form</a>.{% endif %}
+</div>
+{% endif %}
+{{ m.errors(errors) }}
+
+<form method="post" action="/admin/certificates/preview?_csrf={{ csrf | urlencode }}" enctype="multipart/form-data" novalidate autocomplete="off">
+  <input type="hidden" name="mode" value="{{ c.mode }}">
+  <input type="hidden" name="sample_id" value="{{ c.sample_id }}">
+  <input type="hidden" name="test_id" value="{{ c.test_id }}">
+  <input type="hidden" name="public_id" value="{{ c.public_id }}">
+  <input type="hidden" name="sample_code" value="{{ c.sample_code }}">
+  <input type="hidden" name="generated" value="{% if c.generated %}1{% else %}0{% endif %}">
+  <input type="hidden" name="report_file" value="{{ c.report_file }}">
+  <input type="hidden" name="seed" value="{{ f.seed }}">
+  <input type="hidden" name="ms_method" value="{{ f.ms_method }}">
+  <input type="hidden" name="endotoxin_method" value="{{ f.endotoxin_method }}">
+
+  <div class="panel">
+    <header><h2>Sample</h2>{% if order %}<a class="more" href="/admin/orders/{{ order.order_no }}">Order {{ order.order_no }}</a>{% endif %}</header>
+    <div class="pad fgrid">
+      <div class="field c6"><label for="substance">Substance as reported</label><input id="substance" name="substance" type="text" maxlength="120" value="{{ c.substance or facts.substance }}"><p class="hint">The declared substance. For a blind screening, the compound that was identified.</p></div>
+      {% if c.mode == 'record' %}
+      <div class="field c2"><label for="declared_amount">Declared amount</label><input id="declared_amount" name="declared_amount" type="text" maxlength="40" value="{{ c.declared_amount }}"></div>
+      <div class="field c2"><label for="lot">Lot</label><input id="lot" name="lot" type="text" maxlength="60" value="{{ c.lot }}" class="mono"></div>
+      <div class="field c2"><label for="manufacturer">Manufacturer</label><input id="manufacturer" name="manufacturer" type="text" maxlength="80" value="{{ c.manufacturer }}"></div>
+      {% endif %}
+      <div class="field c3"><label for="received_on">Received</label><input id="received_on" name="received_on" type="date" value="{{ c.received_on }}"></div>
+      <div class="field c3"><label for="analysed_on">Analysed</label><input id="analysed_on" name="analysed_on" type="date" value="{{ c.analysed_on }}" required></div>
+      <div class="c12">
+        <dl class="facts">
+          <div><dt>Test</dt><dd>{{ facts.test }}</dd></div>
+          <div><dt>Sample code</dt><dd>{{ facts.sample_code or '—' }}</dd></div>
+          {% if c.mode != 'record' %}<div><dt>Declared</dt><dd>{{ facts.declared_amount or '—' }}</dd></div>
+          <div><dt>Lot</dt><dd>{{ facts.lot or '—' }}</dd></div>
+          <div><dt>Manufacturer</dt><dd>{{ facts.manufacturer or '—' }}</dd></div>{% endif %}
+          <div><dt>CAS</dt><dd>{{ facts.cas or '—' }}</dd></div>
+          <div><dt>Formula</dt><dd>{{ facts.formula or '—' }}</dd></div>
+          <div><dt>Mol. weight</dt><dd>{{ facts.mol_weight if facts.mol_weight else '—' }}</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <header><h2>Results</h2></header>
+    <div class="pad fgrid">
+      <div class="field c3"><label for="hplc_purity_pct">HPLC purity (%)</label><input id="hplc_purity_pct" name="hplc_purity_pct" type="text" inputmode="decimal" value="{{ f.hplc_purity_pct }}" class="mono"><p class="hint">Empty: area of the largest peak.</p></div>
+      <div class="field c3"><label for="ms_purity_pct">MS purity (%)</label><input id="ms_purity_pct" name="ms_purity_pct" type="text" inputmode="decimal" value="{{ f.ms_purity_pct }}" class="mono"></div>
+      <div class="field c3"><label for="content_mg">Content (mg)</label><input id="content_mg" name="content_mg" type="text" inputmode="decimal" value="{{ f.content_mg }}" class="mono"></div>
+      <div class="field c3"><label for="appearance">Appearance</label><input id="appearance" name="appearance" type="text" maxlength="200" value="{{ f.appearance }}" placeholder="White lyophilised powder"></div>
+
+      <div class="field c3"><label for="ms_expected">Expected mass (Da)</label><input id="ms_expected" name="ms_expected" type="text" inputmode="decimal" value="{{ f.ms_expected }}" class="mono"></div>
+      <div class="field c3"><label for="ms_observed">Observed mass (Da)</label><input id="ms_observed" name="ms_observed" type="text" inputmode="decimal" value="{{ f.ms_observed }}" class="mono"></div>
+      <div class="field c3"><label for="ms_result">MS result</label>
+        <select id="ms_result" name="ms_result"><option value="">Auto (within ±{{ spec.mass_tolerance_da }} Da)</option><option value="Confirmed" {% if f.ms_result == 'Confirmed' %}selected{% endif %}>Confirmed</option><option value="Not confirmed" {% if f.ms_result == 'Not confirmed' %}selected{% endif %}>Not confirmed</option></select></div>
+      <div class="field c3"><label for="verdict">Verdict</label>
+        <select id="verdict" name="verdict"><option value="">Auto (from identity and screens)</option><option value="CONFIRMED" {% if f.verdict == 'CONFIRMED' %}selected{% endif %}>CONFIRMED</option><option value="NOT CONFIRMED" {% if f.verdict == 'NOT CONFIRMED' %}selected{% endif %}>NOT CONFIRMED</option></select></div>
+
+      <div class="field c6"><label for="ms_ions">Observed ions, one per line: label, m/z</label><textarea id="ms_ions" name="ms_ions" rows="3" placeholder="[M+2H]2+, 2057.80&#10;[M+3H]3+, 1372.20">{{ f.ms_ions }}</textarea></div>
+      <div class="field c3"><label for="endotoxin_eu_mg">Endotoxin (EU/mg)</label><input id="endotoxin_eu_mg" name="endotoxin_eu_mg" type="text" inputmode="decimal" value="{{ f.endotoxin_eu_mg }}" class="mono"><p class="hint">Empty: not tested. Reference limit {{ spec.endotoxin_max_eu_mg }} EU/mg.</p></div>
+      <div class="field c3 mid"><label class="check"><input type="checkbox" name="endotoxin_below_loq" value="1" {% if f.endotoxin_below_loq %}checked{% endif %}> Below LOQ: the value is the limit of quantitation</label></div>
+
+      <div class="field c12"><label for="notes">Notes on the certificate</label><textarea id="notes" name="notes" rows="2" maxlength="1000" class="plain">{{ f.notes }}</textarea></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <header><h2>Peaks, impurities, contaminants</h2></header>
+    <div class="pad fgrid">
+      <div class="field c4"><label for="peaks">Peak table: retention time, area %, assignment</label><textarea id="peaks" name="peaks" rows="7" placeholder="8.42, 98.71, Main peak&#10;7.95, 0.84, Oxidation">{{ f.peaks }}</textarea><p class="hint">One peak per line. The chromatogram is drawn from this table unless an instrument trace is supplied.</p></div>
+      <div class="field c4"><label for="impurities">Impurities: name, mass shift Da, %</label><textarea id="impurities" name="impurities" rows="7" placeholder="Oxidation, 15.99, 0.84">{{ f.impurities }}</textarea><p class="hint">One per line. The mass shift may be left out.</p></div>
+      <div class="field c4"><label for="contaminants">Contaminants: name | result | note | concern</label><textarea id="contaminants" name="contaminants" rows="7">{{ f.contaminants }}</textarea><p class="hint">Result is "Detected" or "Not detected". Concern "yes" makes a detection fail the verdict. Delete the rows of screens that were not run.</p></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <header><h2>HPLC conditions</h2></header>
+    <div class="pad fgrid">
+      <div class="field c6"><label for="hplc_column">Column</label><input id="hplc_column" name="hplc_column" type="text" maxlength="120" value="{{ f.hplc_column }}"></div>
+      <div class="field c6"><label for="hplc_gradient">Gradient</label><input id="hplc_gradient" name="hplc_gradient" type="text" maxlength="120" value="{{ f.hplc_gradient }}"></div>
+      <div class="field c6"><label for="hplc_mobile_a">Mobile phase A</label><input id="hplc_mobile_a" name="hplc_mobile_a" type="text" maxlength="120" value="{{ f.hplc_mobile_a }}"></div>
+      <div class="field c6"><label for="hplc_mobile_b">Mobile phase B</label><input id="hplc_mobile_b" name="hplc_mobile_b" type="text" maxlength="120" value="{{ f.hplc_mobile_b }}"></div>
+      <div class="field c4"><label for="hplc_flow">Flow (mL/min)</label><input id="hplc_flow" name="hplc_flow" type="text" inputmode="decimal" value="{{ f.hplc_flow }}" class="mono"></div>
+      <div class="field c4"><label for="hplc_wavelength">Wavelength (nm)</label><input id="hplc_wavelength" name="hplc_wavelength" type="text" inputmode="decimal" value="{{ f.hplc_wavelength }}" class="mono"></div>
+      <div class="field c4"><label for="hplc_run_min">Run time (min)</label><input id="hplc_run_min" name="hplc_run_min" type="text" inputmode="decimal" value="{{ f.hplc_run_min }}" class="mono"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <header><h2>Instrument data (optional)</h2></header>
+    <div class="pad fgrid">
+      <div class="field c6"><label for="trace">Instrument trace as CSV: minutes,mAU</label><textarea id="trace" name="trace" rows="5" placeholder="0.00,1.2&#10;0.02,1.3&#10;0.04,1.1">{{ f.trace }}</textarea><p class="hint">Paste the export here or upload it as a file. Header lines are skipped. Exports with more than 5000 points are reduced to the lowest and highest reading per interval.</p></div>
+      <div class="c6">
+        <div class="field"><label for="trace_file">Upload trace (CSV)</label><input id="trace_file" name="trace_file" type="file" accept=".csv,.txt,text/csv,text/plain"><p class="hint">A file replaces the pasted text.</p></div>
+        <div class="field"><label for="report_pdf">Instrument report (PDF, up to 10 MB)</label><input id="report_pdf" name="report_pdf" type="file" accept="application/pdf,.pdf">
+          {% if hasReport %}<p class="hint">A report is already attached to this draft. Choose a file to replace it.</p><label class="check"><input type="checkbox" name="remove_report" value="1"> Remove the attached report</label>
+          {% elif cert and cert.lab_report_file %}<p class="hint">This certificate already has a report. Choose a file to replace it.</p>
+          {% else %}<p class="hint">Offered for download on the public certificate page.</p>{% endif %}</div>
+      </div>
+    </div>
+  </div>
+
+  {% if c.mode == 'revise' %}
+  <div class="panel">
+    <header><h2>Correction</h2><span class="tag st-act">Revision {{ rev + 1 }}</span></header>
+    <div class="pad">
+      <div class="field"><label for="change_note">What was corrected, and why</label><input id="change_note" name="change_note" type="text" maxlength="300" value="{{ c.change_note }}" required><p class="hint">Published with the new revision. Earlier revisions stay signed and visible; nothing is overwritten.</p></div>
+    </div>
+  </div>
+  {% else %}
+  <div class="panel">
+    <header><h2>Publication</h2></header>
+    <div class="pad"><label class="check"><input type="checkbox" name="is_public" value="1" {% if c.is_public %}checked{% endif %}> List on the public results page. Unlisted certificates can still be verified by anyone who has the ID.</label></div>
+  </div>
+  {% endif %}
+
+  <div class="savebar">
+    <button class="btn" type="submit">Preview <span class="arr">→</span></button>
+    <a class="btn ghost" href="{{ back }}">Cancel</a>
+    <span class="hint">Nothing is signed or published until you confirm on the next page.</span>
+  </div>
+</form>
+{% endblock %}

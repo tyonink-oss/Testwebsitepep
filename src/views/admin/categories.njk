@@ -1,0 +1,36 @@
+{% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
+{% block main %}
+<div class="adm-head"><div><p class="eyebrow">Catalog</p><h1>Categories</h1></div></div>
+{% include "admin/_tabs.njk" %}
+<div class="cols">
+  <div>
+    <div class="panel flush">
+      <div class="scroll-x"><table class="tbl">
+        <thead><tr><th>Name</th><th>Slug</th><th class="num">Tests</th><th class="num">Sort</th><th></th></tr></thead>
+        <tbody>{% for c in rows %}<tr {% if edit and edit.id == c.id %}class="current"{% endif %}>
+          <td><a href="/admin/tests/categories/{{ c.id }}"><b>{{ c.name }}</b></a>{% if c.blurb %}<div class="sub">{{ c.blurb }}</div>{% endif %}</td>
+          <td class="mono">{{ c.slug }}</td>
+          <td class="num mono"><a href="/admin/tests?category={{ c.id }}">{{ c.n_tests }}</a></td>
+          <td class="num mono">{{ c.sort }}</td>
+          <td class="num"><form method="post" action="/admin/tests/categories/{{ c.id }}/delete" class="inline" data-confirm="Delete the category &quot;{{ c.name }}&quot;? Its {{ c.n_tests }} tests stay in the catalog without a category."><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn small danger" type="submit">Delete</button></form></td>
+        </tr>{% else %}<tr><td colspan="5" class="muted">No categories yet.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+  <div>
+    <div class="panel">
+      <header><h2>{% if edit %}Edit category{% else %}New category{% endif %}</h2>{% if edit %}<a class="more" href="/admin/tests/categories">New instead</a>{% endif %}</header>
+      <form method="post" action="/admin/tests/categories{% if edit %}/{{ edit.id }}{% endif %}" class="pad" novalidate>
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        {{ m.errors(errors) }}
+        <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" maxlength="80" value="{{ form.name }}" required></div>
+        <div class="field"><label for="slug">Slug</label><input id="slug" name="slug" type="text" maxlength="120" value="{{ form.slug }}" class="mono" autocomplete="off"><p class="hint">Leave empty to derive it from the name.</p></div>
+        <div class="field"><label for="blurb">Short description</label><textarea id="blurb" name="blurb" rows="3" maxlength="300" class="plain">{{ form.blurb }}</textarea></div>
+        <div class="field"><label for="sort">Sort position</label><input id="sort" name="sort" type="number" value="{{ form.sort }}"></div>
+        <button class="btn small" type="submit">{% if edit %}Save category{% else %}Create category{% endif %}</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

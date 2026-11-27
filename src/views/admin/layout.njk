@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · {{ brand }} admin</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#050707">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050707'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%23ff5a1f'/%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/geist-mono/geist-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/css/site.css">
+<link rel="stylesheet" href="/static/css/admin.css?v=3">
+<script src="/static/js/admin.js?v=3" defer></script>
+</head>
+<body class="adm">
+{% if admin %}
+<a class="skip" href="#main">Skip to content</a>
+<div class="adm-shell">
+  <aside class="adm-side">
+    <a class="adm-brand" href="/admin"><i aria-hidden="true"></i><span>{{ brand }}<small>Laboratory console</small></span></a>
+    <nav class="adm-nav" aria-label="Admin">
+      <a href="/admin" {% if apath == '/' %}aria-current="page"{% endif %}><i>01</i>Dashboard</a>
+      <a href="/admin/orders" {% if apath.startsWith('/orders') %}aria-current="page"{% endif %}><i>02</i>Orders</a>
+      <a href="/admin/certificates" {% if apath.startsWith('/certificates') %}aria-current="page"{% endif %}><i>03</i>Certificates</a>
+      <a href="/admin/tests" {% if apath.startsWith('/tests') %}aria-current="page"{% endif %}><i>04</i>Tests</a>
+      <a href="/admin/emails" {% if apath.startsWith('/emails') %}aria-current="page"{% endif %}><i>05</i>Emails</a>
+      <a href="/admin/settings" {% if apath.startsWith('/settings') %}aria-current="page"{% endif %}><i>06</i>Settings</a>
+      <a href="/admin/security" {% if apath.startsWith('/security') %}aria-current="page"{% endif %}><i>07</i>Security</a>
+      <a href="/admin/audit" {% if apath.startsWith('/audit') %}aria-current="page"{% endif %}><i>08</i>Audit log</a>
+    </nav>
+    <div class="adm-side-foot">
+      <span class="who" title="Signed in as {{ admin.email }}">{{ admin.email }}</span>
+      <a href="/" target="_blank" rel="noopener">View site</a>
+      <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{{ csrf }}"><button type="submit">Sign out</button></form>
+    </div>
+  </aside>
+  <div class="adm-main">
+    <main id="main" class="adm-page" tabindex="-1">
+      {% if flash %}<div class="adm-flash {{ flash.type }}" role="status" data-flash><span>{{ flash.text }}</span><button type="button" data-dismiss aria-label="Dismiss message">Close</button></div>{% endif %}
+      {% block main %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% else %}
+<main id="main" class="auth">
+  <div class="auth-card fr">
+    <a class="adm-brand" href="/"><i aria-hidden="true"></i><span>{{ brand }}<small>Laboratory console</small></span></a>
+    {% if flash %}<div class="adm-flash {{ flash.type }}" role="status"><span>{{ flash.text }}</span></div>{% endif %}
+    {% block auth %}{% endblock %}
+  </div>
+</main>
+{% endif %}
+</body>
+</html>

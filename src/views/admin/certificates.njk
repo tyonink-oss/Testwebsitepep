@@ -1,0 +1,69 @@
+{% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
+{% block main %}
+<div class="adm-head">
+  <div><p class="eyebrow">Results</p><h1>Certificates</h1></div>
+  <div class="acts"><a class="btn small ghost" href="/admin/certificates/new-sample">Create sample record</a><a class="btn small ghost" href="/results" target="_blank" rel="noopener">Public results</a></div>
+</div>
+
+{% if waiting.length %}
+<div class="panel">
+  <header><h2>Samples waiting for a certificate</h2><span class="tag st-act">{{ waiting.length }}</span></header>
+  <div class="scroll-x"><table class="tbl">
+    <thead><tr><th>Sample code</th><th>Analysis</th><th>Declared</th><th>Order</th><th>Stage</th><th></th></tr></thead>
+    <tbody>{% for s in waiting %}<tr>
+      <td class="mono">{{ s.sample_code }}</td><td><b>{{ s.test_name }}</b></td><td>{{ s.declared_amount or '—' }}</td>
+      <td class="mono"><a href="/admin/orders/{{ s.order_no }}">{{ s.order_no }}</a></td><td>{{ m.status(s.status, labels) }}</td>
+      <td class="num"><a class="btn small" href="/admin/certificates/new?sample={{ s.id }}">Create certificate</a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% else %}
+<p class="note" style="margin-bottom:20px">A certificate for a customer sample is created from its order, once the sample has been received. No sample is waiting right now.</p>
+{% endif %}
+
+<form class="bar" method="get" action="/admin/certificates" role="search">
+  <div><label for="q">ID, substance, sample code or order</label><input id="q" name="q" type="search" value="{{ f.q }}" data-search></div>
+  <div><label for="type">Type</label>
+    <select id="type" name="type" data-autosubmit><option value="">All</option><option value="real" {% if f.type == 'real' %}selected{% endif %}>Analytical results</option><option value="sample" {% if f.type == 'sample' %}selected{% endif %}>Sample records</option></select></div>
+  <div><label for="status">Status</label>
+    <select id="status" name="status" data-autosubmit><option value="">All</option><option value="active" {% if f.status == 'active' %}selected{% endif %}>Active</option><option value="revoked" {% if f.status == 'revoked' %}selected{% endif %}>Revoked</option></select></div>
+  <button class="btn small" type="submit">Filter</button>
+  {% if f.q or f.type or f.status %}<a class="btn small ghost" href="/admin/certificates">Reset</a>{% endif %}
+</form>
+
+{% if rows.length %}
+<div class="panel flush">
+  <div class="scroll-x"><table class="tbl">
+    <thead><tr><th>ID</th><th>Substance</th><th>Sample code</th><th>Order</th><th>Status</th><th>Listed</th><th>Record type</th><th class="num">Rev.</th><th>Issued</th><th></th></tr></thead>
+    <tbody>{% for c in rows %}<tr>
+      <td class="mono"><a href="/admin/certificates/{{ c.public_id }}">{{ c.public_id }}</a></td>
+      <td><b>{{ c.substance }}</b>{% if c.verdict %}<div class="sub mono">{{ c.verdict }}{% if c.purity != null %} · {{ c.purity | fixed(2) }} %{% endif %}</div>{% endif %}</td>
+      <td class="mono">{{ c.sample_code or '—' }}</td>
+      <td class="mono">{% if c.order_no %}<a href="/admin/orders/{{ c.order_no }}">{{ c.order_no }}</a>{% else %}—{% endif %}</td>
+      <td>{% if c.status == 'revoked' %}<span class="tag warn">Revoked</span>{% else %}<span class="tag ok">Active</span>{% endif %}</td>
+      <td>{% if c.is_public %}<span class="tag">Public</span>{% else %}<span class="tag st-wait">Private</span>{% endif %}</td>
+      <td>{% if c.is_demo %}<span class="tag sample">Sample record</span>{% else %}<span class="tag">Result</span>{% endif %}</td>
+      <td class="num mono">{{ c.revs }}</td>
+      <td>{{ c.created_at | date }}</td>
+      <td class="num"><a class="more" href="/verify/{{ c.public_id }}" target="_blank" rel="noopener">Public page</a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{{ m.pager(pg) }}
+{% else %}
+<div class="empty"><p class="eyebrow plain">Nothing found</p><p class="muted">{% if f.q or f.type or f.status %}No certificate matches this filter.{% else %}No certificate has been issued yet.{% endif %}</p></div>
+{% endif %}
+
+{% if demo %}
+<div class="panel danger-zone">
+  <header><h2>Sample records</h2></header>
+  <div class="pad">
+    <p>{{ demo }} sample record{{ ' is' if demo == 1 else 's are' }} stored. They are marked publicly as "Sample record, not an analytical result". Remove them before real results are published.</p>
+    <form method="post" action="/admin/samples/purge" data-confirm="Remove all {{ demo }} sample certificates? Their public pages stop working. This cannot be undone.">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/certificates"><button class="btn small danger" type="submit">Purge sample records</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

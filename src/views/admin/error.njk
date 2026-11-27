@@ -1,0 +1,12 @@
+{% extends "admin/layout.njk" %}
+{% block main %}
+<div class="adm-head"><div><p class="eyebrow">Error {{ code }}</p><h1>{{ title }}</h1></div></div>
+<p class="lede">{{ message }}</p>
+<p class="acts" style="margin-top:22px"><a class="btn small" href="/admin">Back to the dashboard</a></p>
+{% endblock %}
+{% block auth %}
+<p class="eyebrow">Error {{ code }}</p>
+<h1>{{ title }}</h1>
+<p class="muted">{{ message }}</p>
+<p><a class="btn small" href="/admin/login">Sign in</a></p>
+{% endblock %}

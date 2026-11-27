@@ -1,0 +1,29 @@
+{% macro status(s, labels) %}<span class="tag {% if s == 'certificate_issued' %}ok{% elif s == 'received' or s == 'in_analysis' or s == 'analysis_complete' %}st-act{% elif s == 'cancelled' or s == 'refunded' %}sample{% elif s == 'awaiting_payment' %}st-wait{% endif %}">{{ labels[s] or s }}</span>{% endmacro %}
+
+{% macro mailstate(s) %}<span class="tag {% if s == 'sent' %}ok{% elif s == 'failed' %}warn{% else %}st-wait{% endif %}">{{ s }}</span>{% endmacro %}
+
+{% macro errors(list) %}{% if list and list.length %}<div class="errors" role="alert"><ul>{% for e in list %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}{% endmacro %}
+
+{% macro pager(pg) %}
+<div class="pager">
+  <span>{{ pg.total }} {{ 'entry' if pg.total == 1 else 'entries' }}{% if pg.pages > 1 %} · page {{ pg.page }} of {{ pg.pages }}{% endif %}</span>
+  {% if pg.pages > 1 %}<span class="pg">
+    {% if pg.page > 1 %}<a class="btn small ghost" href="?{{ pg.qs }}page={{ pg.page - 1 }}" rel="prev">Newer</a>{% endif %}
+    {% if pg.page < pg.pages %}<a class="btn small ghost" href="?{{ pg.qs }}page={{ pg.page + 1 }}" rel="next">Older</a>{% endif %}
+  </span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro chart(c, label) %}
+<div class="chart">
+  <svg viewBox="0 0 {{ c.w }} {{ c.h }}" role="img" aria-label="{{ label }}">
+    {% for t in c.yTicks %}<line class="gl" x1="{{ c.pad.l }}" x2="{{ c.w - c.pad.r }}" y1="{{ t.y | round(1) }}" y2="{{ t.y | round(1) }}"/><text x="{{ c.pad.l - 8 }}" y="{{ (t.y + 4) | round(1) }}" text-anchor="end">{{ t.v }}</text>{% endfor %}
+    {% for t in c.xTicks %}<line class="gl" x1="{{ t.x | round(1) }}" x2="{{ t.x | round(1) }}" y1="{{ c.pad.t }}" y2="{{ c.h - c.pad.b }}"/><text x="{{ t.x | round(1) }}" y="{{ c.h - c.pad.b + 17 }}" text-anchor="middle">{{ t.t }}</text>{% endfor %}
+    <line class="ax" x1="{{ c.pad.l }}" x2="{{ c.w - c.pad.r }}" y1="{{ c.h - c.pad.b }}" y2="{{ c.h - c.pad.b }}"/><line class="ax" x1="{{ c.pad.l }}" x2="{{ c.pad.l }}" y1="{{ c.pad.t }}" y2="{{ c.h - c.pad.b }}"/>
+    <text x="{{ c.pad.l }}" y="12">mAU</text><text x="{{ c.w - c.pad.r }}" y="{{ c.h - 4 }}" text-anchor="end">Retention time (min)</text>
+    {% for p in c.peaks %}<line class="pk" x1="{{ p.x | round(1) }}" x2="{{ p.x | round(1) }}" y1="{{ c.pad.t }}" y2="{{ c.h - c.pad.b }}"/>{% endfor %}
+    <path class="trace" d="{{ c.path }}"/>
+  </svg>
+  <p class="chart-foot">{% if c.source == 'instrument' %}Instrument trace as exported.{% else %}Rendered from the integrated peak table.{% endif %}</p>
+</div>
+{% endmacro %}

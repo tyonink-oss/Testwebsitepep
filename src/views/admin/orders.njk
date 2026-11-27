@@ -1,0 +1,40 @@
+{% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
+{% block main %}
+<div class="adm-head">
+  <div><p class="eyebrow">Sales</p><h1>Orders</h1></div>
+  <div class="acts"><a class="btn small ghost" href="/admin/orders.csv{% if exportQs %}?{{ exportQs }}{% endif %}" download>Export CSV</a></div>
+</div>
+
+<form class="bar" method="get" action="/admin/orders" role="search">
+  <div><label for="q">Order ID or email</label><input id="q" name="q" type="search" value="{{ f.q }}" placeholder="ORD-XXXXX or name@…" data-search></div>
+  <div><label for="status">Status</label>
+    <select id="status" name="status" data-autosubmit>
+      <option value="">All</option>
+      <option value="open" {% if f.status == 'open' %}selected{% endif %}>Open</option>
+      {% for s in statuses %}<option value="{{ s }}" {% if f.status == s %}selected{% endif %}>{{ labels[s] }}</option>{% endfor %}
+    </select></div>
+  <button class="btn small" type="submit">Filter</button>
+  {% if f.q or f.status %}<a class="btn small ghost" href="/admin/orders">Reset</a>{% endif %}
+</form>
+
+{% if rows.length %}
+<div class="panel flush">
+  <div class="scroll-x"><table class="tbl">
+    <thead><tr><th>Order</th><th>Placed</th><th>Status</th><th>Email</th><th>Samples</th><th>Payment</th><th class="num">Total</th></tr></thead>
+    <tbody>{% for o in rows %}<tr>
+      <td class="mono"><a href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a></td>
+      <td>{{ o.created_at | datetime }}</td>
+      <td>{{ m.status(o.status, labels) }}</td>
+      <td class="clip">{{ o.email or '—' }}</td>
+      <td class="clip" title="{{ o.tests }}"><b>{{ o.n_samples }}</b> · {{ o.tests }}</td>
+      <td class="mono">{{ o.pay_method }}{% if o.pay_asset %} · {{ o.pay_amount }} {{ o.pay_asset }}{% endif %}</td>
+      <td class="num mono">{{ o.total_cents | money }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{{ m.pager(pg) }}
+{% else %}
+<div class="empty"><p class="eyebrow plain">Nothing found</p><p class="muted">{% if f.q or f.status %}No order matches this filter.{% else %}No orders have been placed yet.{% endif %}</p></div>
+{% endif %}
+{% endblock %}

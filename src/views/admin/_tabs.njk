@@ -1,0 +1,5 @@
+<nav class="tabs" aria-label="Catalog sections">
+  <a href="/admin/tests" {% if tab == 'tests' %}aria-current="page"{% endif %}>Tests</a>
+  <a href="/admin/tests/categories" {% if tab == 'categories' %}aria-current="page"{% endif %}>Categories</a>
+  <a href="/admin/tests/addons" {% if tab == 'addons' %}aria-current="page"{% endif %}>Add-ons</a>
+</nav>

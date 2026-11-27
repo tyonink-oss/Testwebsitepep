@@ -1,0 +1,15 @@
+{% extends "admin/layout.njk" %}
+{% block main %}
+<div class="adm-head"><div><p class="eyebrow"><a href="/admin/certificates">Certificates</a></p><h1>New sample record</h1></div></div>
+<p class="note warn" style="margin-bottom:20px">A sample record shows what a certificate looks like. It is not tied to an order, its values are generated, and it is always marked publicly as "Sample record, not an analytical result".</p>
+<form method="get" action="/admin/certificates/new" class="panel">
+  <header><h2>Sample</h2></header>
+  <div class="pad fgrid">
+    <div class="field c6"><label for="test">Test from the catalog</label>
+      <select id="test" name="test" required autofocus>{% for t in tests %}<option value="{{ t.id }}">{{ t.name }}{% if t.category %} · {{ t.category }}{% endif %}</option>{% endfor %}</select></div>
+    <div class="field c3"><label for="amount">Declared amount</label><input id="amount" name="amount" type="text" maxlength="40" value="10 mg" required></div>
+    <div class="field c3"><label for="lot">Lot (optional)</label><input id="lot" name="lot" type="text" maxlength="60" class="mono" autocomplete="off"></div>
+    <div class="c12"><button class="btn small" type="submit">Continue</button> <a class="btn small ghost" href="/admin/certificates">Cancel</a></div>
+  </div>
+</form>
+{% endblock %}

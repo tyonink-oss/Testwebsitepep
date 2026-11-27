@@ -1,0 +1,84 @@
+{% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
+{% block main %}
+<div class="adm-head">
+  <div><p class="eyebrow">Overview</p><h1>Dashboard</h1></div>
+  <div class="acts"><a class="btn small ghost" href="/admin/orders?status=open">Open orders</a><a class="btn small ghost" href="/admin/certificates">Certificates</a></div>
+</div>
+
+<div class="kpis five">
+  <a class="kpi" href="/admin/orders?status=open"><span class="lab">Open orders</span><span class="n">{{ open }}</span><span class="k">Not cancelled, refunded or completed</span></a>
+  <div class="kpi"><span class="lab">Revenue today</span><span class="n">{{ revenue.today.cents | money }}</span><span class="k">{{ revenue.today.n }} paid · UTC day</span></div>
+  <div class="kpi"><span class="lab">Revenue 30 days</span><span class="n">{{ revenue.month.cents | money }}</span><span class="k">{{ revenue.month.n }} paid orders</span></div>
+  <div class="kpi"><span class="lab">Revenue all time</span><span class="n">{{ revenue.all.cents | money }}</span><span class="k">{{ revenue.all.n }} paid orders, refunds excluded</span></div>
+  <div class="kpi"><span class="lab">Average turnaround</span><span class="n">{% if turnaround != null %}{{ turnaround | fixed(1) }}<small>days</small>{% else %}n/a{% endif %}</span><span class="k">Received to certificate · target {{ target }} days</span></div>
+</div>
+
+<div class="pipe" aria-label="Orders per stage">
+  {% for s in stages %}<a href="/admin/orders?status={{ s.status }}" class="{% if s.n %}has{% endif %}"><span class="i">{{ loop.index | pad }}</span><span class="n">{{ s.n }}</span><span class="k">{{ labels[s.status] }}</span></a>{% endfor %}
+</div>
+
+<div class="cols">
+  <div>
+    <div class="panel">
+      <header><h2>Recent orders</h2><a class="more" href="/admin/orders">All orders</a></header>
+      {% if recent.length %}
+      <div class="scroll-x"><table class="tbl">
+        <thead><tr><th>Order</th><th>Placed</th><th>Status</th><th>Payment</th><th class="num">Total</th></tr></thead>
+        <tbody>{% for o in recent %}<tr>
+          <td class="mono"><a href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a></td>
+          <td>{{ o.created_at | datetime }}</td>
+          <td>{{ m.status(o.status, labels) }}</td>
+          <td class="mono">{{ o.pay_method }}{% if o.pay_asset %} · {{ o.pay_asset }}{% endif %}</td>
+          <td class="num mono">{{ o.total_cents | money }}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="pad muted">No orders yet.</p>{% endif %}
+    </div>
+
+    <div class="panel">
+      <header><h2>Latest certificates</h2><a class="more" href="/admin/certificates">All certificates</a></header>
+      {% if latestCerts.length %}
+      <div class="scroll-x"><table class="tbl">
+        <thead><tr><th>ID</th><th>Substance</th><th>Issued</th><th>Purity</th><th>State</th></tr></thead>
+        <tbody>{% for c in latestCerts %}<tr>
+          <td class="mono"><a href="/admin/certificates/{{ c.public_id }}">{{ c.public_id }}</a></td>
+          <td><b>{{ c.substance }}</b> {{ c.declared }}</td>
+          <td>{{ c.created_at | date }}</td>
+          <td class="mono">{{ c.purity | fixed(2) }}{% if c.purity != null %} %{% endif %}</td>
+          <td>{% if c.status == 'revoked' %}<span class="tag warn">Revoked</span>{% elif c.is_demo %}<span class="tag sample">Sample record</span>{% else %}<span class="tag ok">Active</span>{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="pad muted">No certificates yet.</p>{% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="panel" id="checklist">
+      <header><h2>Setup checklist</h2><span class="tag {% if todo %}st-act{% else %}ok{% endif %}">{% if todo %}{{ todo }} open{% else %}Complete{% endif %}</span></header>
+      <ul class="checks">
+        {% for i in check.items %}
+        <li class="{% if i.ok %}done{% else %}todo{% endif %}">
+          <i aria-hidden="true"></i>
+          <div><b>{{ i.label }}</b>{% if not i.ok %}<p>{{ i.todo }}</p>{% endif %}<span class="sr">{% if i.ok %}done{% else %}needs attention{% endif %}</span></div>
+          {% if not i.ok %}
+            {% if i.purge %}
+            <form method="post" action="/admin/samples/purge" data-confirm="Remove all {{ check.demo }} sample certificates? Their public pages stop working. This cannot be undone.">
+              <input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn small danger" type="submit">Purge</button>
+            </form>
+            {% else %}<a class="btn small ghost" href="{{ i.href }}">Fix</a>{% endif %}
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="panel">
+      <header><h2>Published results</h2></header>
+      <dl class="dl pad-x">
+        <dt>Real certificates</dt><dd>{{ realCerts }}</dd>
+        <dt>Sample records</dt><dd>{{ check.demo }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}
