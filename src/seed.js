@@ -83,6 +83,14 @@ function purgeSampleData() {
     const n = get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n;
     run('DELETE FROM cert_revisions WHERE certificate_id IN (SELECT id FROM certificates WHERE is_demo = 1)');
     run('DELETE FROM certificates WHERE is_demo = 1');
+    // An order whose only certificate was a sample record is no longer complete: step it back one stage.
+    const orphaned = all(`SELECT o.id FROM orders o WHERE o.status = 'certificate_issued' AND EXISTS (
+      SELECT 1 FROM order_samples s WHERE s.order_id = o.id AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active'))`);
+    for (const o of orphaned) {
+      run("UPDATE orders SET status = 'analysis_complete', updated_at = ? WHERE id = ?", now(), o.id);
+      run("DELETE FROM order_events WHERE order_id = ? AND status = 'certificate_issued'", o.id);
+      run('INSERT INTO order_events (order_id, status, at, note) VALUES (?,?,?,?)', o.id, 'analysis_complete', now(), 'Sample certificate removed; a certificate is still to be issued');
+    }
     return n;
   });
 }

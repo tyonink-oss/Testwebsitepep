@@ -81,6 +81,7 @@ function layout(trace, width, height, pad = { l: 46, r: 14, t: 14, b: 30 }) {
   return { x, y, top, pad, xTicks, yTicks, width, height };
 }
 function niceCeil(v) {
+  if (!(v > 0)) return 1;                                // a flat or empty trace still needs a non-zero axis
   const mag = 10 ** Math.floor(Math.log10(v));
   for (const m of [1, 1.2, 1.6, 2, 2.4, 3.2, 4, 5, 6, 8, 10]) if (m * mag >= v) return m * mag;
   return 10 * mag;

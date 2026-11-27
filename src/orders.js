@@ -71,11 +71,11 @@ async function setStatus(orderId, status, { actor = 'system', ip = '', note = ''
 }
 
 // Called after a certificate is issued: once every sample has one, the order is complete.
-async function syncCertificateStatus(orderId, actor = 'system') {
+async function syncCertificateStatus(orderId, actor = 'system', ip = '') {
   const order = get('SELECT * FROM orders WHERE id = ?', orderId);
   if (!order || ['cancelled', 'refunded', 'awaiting_payment', 'certificate_issued'].includes(order.status)) return order;
   const open = get(`SELECT COUNT(*) AS n FROM order_samples s WHERE s.order_id = ? AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active')`, orderId).n;
-  if (open === 0) return setStatus(orderId, 'certificate_issued', { actor, note: 'All certificates issued' });
+  if (open === 0) return setStatus(orderId, 'certificate_issued', { actor, ip, note: 'All certificates issued' });
   return order;
 }
 

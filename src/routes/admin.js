@@ -633,6 +633,10 @@ function storeReport(file) {
   fs.writeFileSync(path.join(REPORT_DIR, name), file.buffer, { mode: 0o600 });
   return { name };
 }
+// A detached or replaced report is deleted once no certificate points at it any more.
+function dropReportIfUnused(name) {
+  if (name && !get('SELECT 1 AS x FROM certificates WHERE lab_report_file = ?', name)) removeReportFile(name);
+}
 const reportExists = (name) => REPORT_NAME.test(String(name)) && fs.existsSync(path.join(REPORT_DIR, name));
 
 const str = (v) => (v === null || v === undefined ? '' : String(v));
@@ -1043,7 +1047,11 @@ router.post('/certificates/issue', async (req, res, next) => {
 
     if (c.mode === 'revise') {
       const rev = certs.reviseCertificate({ publicId: c.public_id, input, note: c.change_note, dates: ctx.dates });
-      if (c.report_file) run('UPDATE certificates SET lab_report_file = ? WHERE public_id = ?', c.report_file, c.public_id);
+      if (c.report_file) {
+        const previous = ctx.loaded.cert.lab_report_file;
+        run('UPDATE certificates SET lab_report_file = ? WHERE public_id = ?', c.report_file, c.public_id);
+        if (previous !== c.report_file) dropReportIfUnused(previous);
+      }
       log(req, 'certificate.revise', 'certificate', c.public_id, `Revision ${rev}: ${c.change_note}${c.report_file ? ' (instrument report replaced)' : ''}`);
       req.flash('ok', `Revision ${rev} of ${c.public_id} was signed and published.`);
       return res.redirect(`/admin/certificates/${c.public_id}`);
@@ -1105,6 +1113,7 @@ router.post('/certificates/:id/report', withUpload(upload.single('report_pdf')),
     const back = `/admin/certificates/${cert.public_id}`;
     if (req.query.remove === '1') {
       run("UPDATE certificates SET lab_report_file = '' WHERE id = ?", cert.id);
+      dropReportIfUnused(cert.lab_report_file);
       log(req, 'certificate.report_removed', 'certificate', cert.public_id, 'Instrument report detached');
       req.flash('ok', 'The instrument report was detached.');
       return res.redirect(back);
@@ -1113,6 +1122,7 @@ router.post('/certificates/:id/report', withUpload(upload.single('report_pdf')),
     const stored = storeReport(req.file);
     if (stored.error) { req.flash('err', stored.error); return res.redirect(back); }
     run('UPDATE certificates SET lab_report_file = ? WHERE id = ?', stored.name, cert.id);
+    dropReportIfUnused(cert.lab_report_file);
     log(req, 'certificate.report_attached', 'certificate', cert.public_id, `Instrument report attached (${Math.round(req.file.size / 1024)} kB)`);
     req.flash('ok', 'The instrument report is attached.');
     res.redirect(back);
