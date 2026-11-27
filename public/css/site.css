@@ -438,3 +438,9 @@ legend.small::before { content: ""; width: 6px; height: 6px; background: var(--s
 /* hairline grids without filler cells: borders on the cells, not a background on the container */
 .grid, .cats, .addgrid, .flow, .steps { background: none; border: 0; gap: 0; padding: 0 1px 1px 0; }
 .grid > *, .cats > *, .addgrid > *, .flow > *, .steps > * { border: 1px solid var(--line-2); margin: 0 -1px -1px 0; }
+
+/* single-column layouts must be allowed to shrink below their content's intrinsic width */
+@media (max-width: 1180px) { .cart { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 960px) { .hero-grid, .pdp, .two, .shop { grid-template-columns: minmax(0, 1fr); } .mgrid { grid-template-columns: minmax(0, 1fr); } }
+
+html { overflow-x: clip; }
