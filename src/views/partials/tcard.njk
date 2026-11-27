@@ -1,0 +1,8 @@
+<a class="tcard" href="/test/{{ t.slug }}" data-reveal style="--d: {{ (loop.index0 % 4) * 60 }}ms">
+  <div class="top"><span>{{ t.category_name }}</span><span>{% if t.kind == 'blind' %}Screening{% elif t.kind == 'blend' %}Blend{% else %}{{ t.turnaround_days }} d{% endif %}</span></div>
+  <div class="mass">{% if t.mol_weight %}{{ t.mol_weight | fixed(2) }}<small>Da</small>{% elif t.kind == 'blind' %}????<small>unknown</small>{% else %}n × M<small>multi</small>{% endif %}</div>
+  <h3>{{ t.name }}</h3>
+  <p class="sum">{{ t.summary }}</p>
+  <div class="foot"><span class="cas">{% if t.cas %}CAS {{ t.cas }}{% elif t.aka %}{{ t.aka }}{% else %}HPLC · LC-MS{% endif %}</span><span class="price">{{ t.price_cents | money }}</span></div>
+  <span class="go" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12 12 2M5 2h7v7"/></svg></span>
+</a>

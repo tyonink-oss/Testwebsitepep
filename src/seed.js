@@ -1,71 +1,57 @@
 'use strict';
-// Seeds the catalog and one or two SAMPLE batches per peptide so every flow works from the first boot.
-const { get, all, run, tx, now, setSetting } = require('./db');
+// Seeds the test catalog, the add-ons and a handful of SAMPLE certificates so every flow works from the first boot.
+const { get, all, run, tx, now, setSetting, setting } = require('./db');
 const { slugify, mulberry32, seedFrom, hashPassword } = require('./util');
+const config = require('./config');
 const catalog = require('./catalog');
 const certs = require('./certs');
 
 const day = 86400000;
 const isoDay = (d) => d.toISOString().slice(0, 10);
 
-// Short unique product code used as the SKU stem, e.g. BPC157, GHRP2, GHRP6.
-function skuCode(slug) {
-  const base = slug.replace(/[^a-z0-9]/g, '').toUpperCase();
-  const taken = (code) => !!get('SELECT 1 AS x FROM variants WHERE sku LIKE ?', code + '-%');
-  for (let len = Math.min(6, base.length); len <= base.length; len++) if (!taken(base.slice(0, len))) return base.slice(0, len);
-  for (let n = 2; ; n++) if (!taken(base + n)) return base + n;
-}
-
 function seedCatalog() {
   tx(() => {
-    catalog.categories.forEach((c, i) => {
-      run('INSERT OR IGNORE INTO categories (slug, name, blurb, sort) VALUES (?,?,?,?)', c.slug, c.name, c.blurb, i);
+    catalog.categories.forEach((c, i) => run('INSERT OR IGNORE INTO categories (slug, name, blurb, sort) VALUES (?,?,?,?)', c.slug, c.name, c.blurb, i));
+    catalog.tests.forEach((t, i) => {
+      const slug = t.slug || slugify(t.name);
+      if (get('SELECT 1 AS x FROM tests WHERE slug = ?', slug)) return;
+      const cat = get('SELECT id FROM categories WHERE slug = ?', t.category);
+      const d = catalog.describe(t);
+      run(`INSERT INTO tests (slug, name, category_id, kind, cas, formula, mol_weight, aka, summary, description, method, detection_limit, sample_requirement, price_cents, turnaround_days, active, sort, created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)`,
+        slug, t.name, cat.id, t.kind, t.cas || '', t.formula || '', t.mw ?? null, t.aka || '', t.summary, d.description, d.method, d.detection_limit, d.sample_requirement, t.price, d.turnaround_days, i, now());
     });
-    catalog.products.forEach((p, i) => {
-      const slug = p.slug || slugify(p.name);
-      if (get('SELECT 1 AS x FROM products WHERE slug = ?', slug)) return;
-      const cat = get('SELECT id FROM categories WHERE slug = ?', p.category);
-      const info = run(`INSERT INTO products (slug, name, category_id, kind, art, cas, formula, mol_weight, sequence, summary, description, storage, image, active, sort, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        slug, p.name, cat.id, p.kind, p.art + (p.tint ? ':' + p.tint : ''), p.cas || '', p.formula || '', p.mw ?? null, p.sequence || '', p.summary, p.description, p.storage || '', slug, 1, i, now());
-      const pid = Number(info.lastInsertRowid);
-      const code = skuCode(slug);
-      p.sizes.forEach(([label, mg, price, stock], j) => {
-        const sku = `${code}-${label.replace(/[^0-9a-zA-Z]/g, '').toUpperCase()}`;
-        run('INSERT INTO variants (product_id, sku, label, amount_mg, price_cents, stock, sort, active) VALUES (?,?,?,?,?,?,?,1)', pid, sku, label, mg, price, stock, j);
-      });
-    });
+    catalog.addons.forEach((a) => run('INSERT OR IGNORE INTO addons (slug, name, description, price_cents, active, sort) VALUES (?,?,?,?,1,?)', a.slug, a.name, a.description, a.price, a.sort));
   });
 }
 
-function seedSampleBatches() {
-  const products = all("SELECT * FROM products WHERE kind = 'peptide' ORDER BY sort");
+// Sample certificates: example data, flagged as such, listed on the public results page.
+const DEMOS = [
+  ['retatrutide', '10 mg', 'DEMO-2025'], ['bpc-157', '10 mg'], ['tirzepatide', '15 mg'], ['semaglutide', '5 mg'], ['tb-500', '10 mg'],
+  ['ipamorelin', '5 mg'], ['ghk-cu', '50 mg'], ['epithalon', '10 mg'], ['melanotan-ii', '10 mg'], ['mots-c', '10 mg'], ['tesamorelin', '10 mg'], ['selank', '5 mg'],
+];
+function seedSampleCertificates() {
+  if (get('SELECT 1 AS x FROM certificates WHERE is_demo = 1 LIMIT 1')) return 0;
+  const prefix = setting('cert_prefix') || config.CERT_PREFIX;
   let made = 0;
-  for (const p of products) {
-    if (get('SELECT 1 AS x FROM batches WHERE product_id = ?', p.id)) continue;
-    const variants = all('SELECT * FROM variants WHERE product_id = ? ORDER BY sort', p.id);
-    const rnd = mulberry32(seedFrom('batches:' + p.slug));
-    const code = p.slug.replace(/[^a-z0-9]/g, '').slice(0, 3).toUpperCase();
-    const count = rnd() < 0.55 ? 2 : 1;
-    for (let i = count - 1; i >= 0; i--) {
-      // i = 0 is the current batch; older batches are dated earlier.
-      const tested = new Date(Date.now() - (6 + Math.floor(rnd() * 30) + i * 75) * day);
-      const made_ = new Date(tested.getTime() - (9 + Math.floor(rnd() * 12)) * day);
-      const variant = variants[Math.min(variants.length - 1, i === 0 ? Math.floor(rnd() * variants.length) : 0)];
-      const batchNo = `${code}${String(made_.getUTCFullYear()).slice(2)}${String(made_.getUTCMonth() + 1).padStart(2, '0')}-${String(100 + Math.floor(rnd() * 900))}`;
-      if (get('SELECT 1 AS x FROM batches WHERE batch_no = ?', batchNo)) continue;
-      const info = run('INSERT INTO batches (product_id, variant_id, batch_no, manufactured_on, tested_on, is_current, is_demo, created_at) VALUES (?,?,?,?,?,?,1,?)',
-        p.id, variant.id, batchNo, isoDay(made_), isoDay(tested), i === 0 ? 1 : 0, now());
-      certs.issueCertificate({
-        batchId: Number(info.lastInsertRowid),
-        input: certs.sampleInput(p, variant, batchNo),
-        lab: { name: '', report_no: '', accreditation: '' },
-        isDemo: true,
-        issuedAt: new Date(tested.getTime() + (1 + Math.floor(rnd() * 3)) * day + Math.floor(rnd() * 8 * 3600000)).toISOString(),
-      });
-      made++;
-    }
-  }
+  DEMOS.forEach(([slug, amount, fixed], i) => {
+    const t = get('SELECT * FROM tests WHERE slug = ?', slug);
+    if (!t) return;
+    const rnd = mulberry32(seedFrom('demo:' + slug));
+    const analysed = new Date(Date.now() - (3 + i * 4 + Math.floor(rnd() * 3)) * day);
+    const received = new Date(analysed.getTime() - (2 + Math.floor(rnd() * 3)) * day);
+    const sample = {
+      substance: t.name, test: t.name, cas: t.cas, formula: t.formula, mol_weight: t.mol_weight,
+      declared_amount: amount, lot: `LOT-${String(1000 + Math.floor(rnd() * 9000))}`, manufacturer: '',
+      sample_code: `SAMPLE-${String(i + 1).padStart(2, '0')}`, order_ref: '', received_on: isoDay(received), analysed_on: isoDay(analysed),
+    };
+    certs.issueCertificate({
+      sample, input: certs.sampleInput(sample, 'demo:' + slug), isDemo: true, isPublic: true,
+      publicId: fixed ? `${prefix}-${fixed}` : undefined,
+      issuedAt: new Date(analysed.getTime() + (0.4 + rnd()) * day).toISOString(),
+    });
+    made++;
+  });
   return made;
 }
 
@@ -84,22 +70,21 @@ function placeholderWallets() {
   if (!get("SELECT value FROM settings WHERE key = 'btc_usd_rate' AND value != ''")) setSetting('btc_usd_rate', '100000');
 }
 
-function seedAll({ sampleBatches = true, wallets = false } = {}) {
+function seedAll({ samples = true, wallets = false } = {}) {
   seedCatalog();
-  const made = sampleBatches ? seedSampleBatches() : 0;
+  const made = samples ? seedSampleCertificates() : 0;
   if (wallets) placeholderWallets();
-  return { products: get('SELECT COUNT(*) AS n FROM products').n, sampleCertificates: made };
+  return { tests: get('SELECT COUNT(*) AS n FROM tests').n, addons: get('SELECT COUNT(*) AS n FROM addons').n, sampleCertificates: made };
 }
 
-// Removes every sample batch and certificate in one step, before real results are published.
+// Removes every sample certificate in one step, before real results are published.
 function purgeSampleData() {
   return tx(() => {
     const n = get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n;
     run('DELETE FROM cert_revisions WHERE certificate_id IN (SELECT id FROM certificates WHERE is_demo = 1)');
     run('DELETE FROM certificates WHERE is_demo = 1');
-    run('DELETE FROM batches WHERE is_demo = 1');
     return n;
   });
 }
 
-module.exports = { seedAll, seedCatalog, seedSampleBatches, ensureAdmin, placeholderWallets, purgeSampleData };
+module.exports = { seedAll, seedCatalog, seedSampleCertificates, ensureAdmin, placeholderWallets, purgeSampleData };

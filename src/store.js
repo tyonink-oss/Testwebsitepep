@@ -1,74 +1,64 @@
 'use strict';
-// Read models shared by storefront routes.
+// Read models shared by the public routes.
 const { get, all, setting } = require('./db');
-const certs = require('./certs');
 
-function productCard(p) {
-  const variants = all('SELECT * FROM variants WHERE product_id = ? AND active = 1 ORDER BY sort, id', p.id);
-  const prices = variants.map((v) => v.price_cents);
-  const cert = p.kind === 'peptide' ? certs.currentForProduct(p.id) : null;
-  return {
-    ...p,
-    variants,
-    from_cents: prices.length ? Math.min(...prices) : 0,
-    in_stock: variants.some((v) => v.stock > 0),
-    sizes: variants.map((v) => v.label),
-    cert: cert && cert.chainValid ? {
-      id: cert.cert.public_id, purity: cert.current.data.results.hplc_purity_pct, batch: cert.current.data.batch.number,
-      sample: !!cert.cert.is_demo, verdict: cert.current.data.verdict, tested_on: cert.current.data.batch.tested_on,
-    } : null,
-  };
-}
-function listProducts({ category, q, sort } = {}) {
-  let sql = `SELECT p.*, c.slug AS category_slug, c.name AS category_name FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.active = 1`;
+function listTests({ category, q, kind } = {}) {
+  let sql = `SELECT t.*, c.slug AS category_slug, c.name AS category_name FROM tests t LEFT JOIN categories c ON c.id = t.category_id WHERE t.active = 1`;
   const params = [];
   if (category) { sql += ' AND c.slug = ?'; params.push(category); }
-  if (q) { sql += ' AND (p.name LIKE ? OR p.cas LIKE ? OR p.sequence LIKE ? OR p.summary LIKE ?)'; const like = `%${q}%`; params.push(like, like, like, like); }
-  sql += ' ORDER BY p.sort, p.id';
-  let items = all(sql, ...params).map(productCard);
-  if (sort === 'price-asc') items.sort((a, b) => a.from_cents - b.from_cents);
-  else if (sort === 'price-desc') items.sort((a, b) => b.from_cents - a.from_cents);
-  else if (sort === 'name') items.sort((a, b) => a.name.localeCompare(b.name));
-  else if (sort === 'purity') items.sort((a, b) => (b.cert ? b.cert.purity : 0) - (a.cert ? a.cert.purity : 0));
-  return items;
+  if (kind) { sql += ' AND t.kind = ?'; params.push(kind); }
+  if (q) { sql += ' AND (t.name LIKE ? OR t.cas LIKE ? OR t.aka LIKE ? OR t.summary LIKE ?)'; const like = `%${q}%`; params.push(like, like, like, like); }
+  return all(sql + ' ORDER BY t.sort, t.id', ...params);
 }
-function getProduct(slug) {
-  const p = get(`SELECT p.*, c.slug AS category_slug, c.name AS category_name FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.slug = ? AND p.active = 1`, slug);
-  return p ? productCard(p) : null;
-}
+const getTest = (slug) => get(`SELECT t.*, c.slug AS category_slug, c.name AS category_name FROM tests t LEFT JOIN categories c ON c.id = t.category_id WHERE t.slug = ? AND t.active = 1`, slug);
+const listAddons = () => all('SELECT * FROM addons WHERE active = 1 ORDER BY sort, id');
 
-// Cart lines from the session map { variantId: qty }, dropping anything no longer purchasable.
+// The cart lives in the session as [{ t: testId, a: [addonSlug], amt, lot, mfr }].
 function cartLines(cart) {
+  const addons = listAddons();
   const lines = [];
-  for (const [vid, qtyRaw] of Object.entries(cart || {})) {
-    const v = get(`SELECT v.*, p.name AS product_name, p.slug AS product_slug, p.image AS product_image, p.id AS pid FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ? AND v.active = 1 AND p.active = 1`, Number(vid));
-    if (!v) continue;
-    const qty = Math.max(0, Math.min(Number(qtyRaw) || 0, v.stock, 50));
-    if (qty < 1) continue;
-    lines.push({ variant: v, qty, line_cents: v.price_cents * qty });
-  }
+  (Array.isArray(cart) ? cart : []).forEach((item, index) => {
+    const test = get('SELECT * FROM tests WHERE id = ? AND active = 1', Number(item.t));
+    if (!test) return;
+    const chosen = addons.filter((a) => (item.a || []).includes(a.slug)).map((a) => ({ slug: a.slug, name: a.name, price_cents: a.price_cents }));
+    lines.push({ index, test, addons: chosen, declared_amount: item.amt || '', lot: item.lot || '', manufacturer: item.mfr || '', line_cents: test.price_cents + chosen.reduce((n, a) => n + a.price_cents, 0) });
+  });
   return lines;
 }
-function totals(lines) {
-  const subtotal = lines.reduce((s, l) => s + l.line_cents, 0);
-  const flat = parseInt(setting('shipping_flat_cents'), 10) || 0;
-  const freeOver = parseInt(setting('shipping_free_over_cents'), 10) || 0;
-  const shipping = !lines.length ? 0 : (freeOver && subtotal >= freeOver ? 0 : flat);
-  return { subtotal, shipping, total: subtotal + shipping, free_over: freeOver, to_free: freeOver ? Math.max(0, freeOver - subtotal) : 0, free_pct: freeOver ? Math.min(100, Math.round(subtotal / freeOver * 100)) : 0 };
-}
+const subtotal = (lines) => lines.reduce((s, l) => s + l.line_cents, 0);
 
-// Headline figures for the home page, computed live from the published records.
+// Headline figures, computed live from real orders and certificates. Sample records are counted separately.
 function liveStats() {
-  const row = get(`SELECT COUNT(*) AS n FROM certificates WHERE status = 'active'`);
-  const revs = all(`SELECT r.payload FROM cert_revisions r JOIN certificates c ON c.id = r.certificate_id
-    WHERE c.status = 'active' AND r.rev = (SELECT MAX(rev) FROM cert_revisions WHERE certificate_id = c.id)`);
-  const purities = revs.map((r) => { try { return JSON.parse(r.payload).results.hplc_purity_pct; } catch { return null; } }).filter((v) => typeof v === 'number');
+  const real = get("SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 0").n;
+  const turn = get(`SELECT AVG(julianday(i.at) - julianday(r.at)) AS d FROM orders o
+    JOIN order_events r ON r.order_id = o.id AND r.status = 'received'
+    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued'`).d;
   return {
-    certificates: row.n,
-    mean_purity: purities.length ? purities.reduce((a, b) => a + b, 0) / purities.length : null,
-    products: get('SELECT COUNT(*) AS n FROM products WHERE active = 1').n,
+    analysed: real,
+    samples: get("SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1").n,
+    turnaround: turn ? Math.round(turn * 10) / 10 : null,
+    target: parseInt(setting('turnaround_target_days'), 10) || 5,
+    tests: get('SELECT COUNT(*) AS n FROM tests WHERE active = 1').n,
+    addons: get('SELECT COUNT(*) AS n FROM addons WHERE active = 1').n,
     lookups: get('SELECT COUNT(*) AS n FROM verify_log WHERE found = 1').n,
+    in_lab: get("SELECT COUNT(*) AS n FROM orders WHERE status IN ('received','in_analysis','analysis_complete')").n,
   };
 }
 
-module.exports = { productCard, listProducts, getProduct, cartLines, totals, liveStats };
+// Certificates for listings (ledger, public results, ticker), newest first.
+function certificateRows({ publicOnly = false, limit = 500 } = {}) {
+  return all(`SELECT c.public_id, c.status, c.is_demo, c.is_public, c.created_at,
+      (SELECT MAX(rev) FROM cert_revisions WHERE certificate_id = c.id) AS revs,
+      (SELECT payload FROM cert_revisions WHERE certificate_id = c.id ORDER BY rev DESC LIMIT 1) AS payload
+    FROM certificates c ${publicOnly ? "WHERE c.is_public = 1" : ''} ORDER BY c.created_at DESC LIMIT ?`, limit)
+    .map((r) => {
+      let d = null; try { d = JSON.parse(r.payload); } catch { /* listed without values */ }
+      return {
+        public_id: r.public_id, status: r.status, is_demo: r.is_demo, is_public: r.is_public, created_at: r.created_at, revs: r.revs,
+        substance: d ? d.sample.substance : '', declared: d ? d.sample.declared_amount : '', lot: d ? d.sample.lot : '', manufacturer: d ? d.sample.manufacturer : '',
+        analysed_on: d ? d.sample.analysed_on : '', purity: d ? d.results.hplc_purity_pct : null, content_mg: d ? d.results.content_mg : null, verdict: d ? d.verdict : '',
+      };
+    });
+}
+
+module.exports = { listTests, getTest, listAddons, cartLines, subtotal, liveStats, certificateRows };

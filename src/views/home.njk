@@ -3,12 +3,12 @@
 <section class="hero">
   <div class="hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow" data-reveal>Research peptides // signed batch records</p>
-      <h1 aria-label="Every vial traces back to its own data."><span class="ln"><span data-scramble>Every vial</span></span><span class="ln"><span data-scramble data-delay="140">traces back to</span></span><span class="ln"><span data-scramble data-delay="280"><em class="hl">its own data.</em></span></span></h1>
-      <p class="lede" data-reveal style="--d:200ms">{{ stats.products }} research compounds. Each batch is published with its HPLC purity, mass confirmation and endotoxin result as a signed record that anyone can check. Scan the code on the vial or enter the ID.</p>
+      <p class="eyebrow" data-reveal>Independent testing laboratory // peptides and research compounds</p>
+      <h1 aria-label="Know what is in the vial. Signed proof."><span class="ln"><span data-scramble>Know what is</span></span><span class="ln"><span data-scramble data-delay="140">in the vial.</span></span><span class="ln"><span data-scramble data-delay="280"><em class="hl">Signed proof.</em></span></span></h1>
+      <p class="lede" data-reveal style="--d:200ms">Send us a sample. You get its HPLC purity, mass confirmation and content as a signed certificate that anyone can check, with no account and no name attached. {{ brand }} sells no peptides, so nothing rides on the result.</p>
       <div class="hero-cta" data-reveal style="--d:280ms">
-        <a class="btn" href="/shop">Open catalog <span class="arr">→</span></a>
-        <a class="btn ghost" href="/quality">How batches are tested</a>
+        <a class="btn" href="/tests">Order an analysis <span class="arr">→</span></a>
+        <a class="btn ghost" href="/track">Track an order</a>
       </div>
       <div class="term fr" data-reveal style="--d:360ms">
         <div class="term-top"><span>Certificate lookup</span><span>No account</span></div>
@@ -21,59 +21,76 @@
       </div>
     </div>
     <div class="stage" data-reveal style="--d:120ms">
+      {% if siteImg('hero-vial') %}<img class="stage-photo" src="{{ siteImg('hero-vial') }}" alt="" width="1600" height="2000">{% endif %}
       <canvas data-vial aria-hidden="true"></canvas>
       <i class="xh" style="left:14px;top:50%"></i><i class="xh" style="right:14px;top:50%"></i>
-      {% if hero and hero.cert %}
-      <div class="co tl">Specimen<b>{{ hero.name }}</b></div>
-      <div class="co tr">Batch<b>{{ hero.cert.batch }}</b></div>
-      <div class="co bl big">{% if hero.cert.sample %}Sample record // {% endif %}HPLC purity<b><span data-count="{{ hero.cert.purity }}" data-decimals="2">{{ hero.cert.purity | fixed(2) }}</span>%</b></div>
-      <div class="co br">Record<b style="font-size:1rem;font-family:var(--mono);font-weight:400"><a href="/verify/{{ hero.cert.id }}">{{ hero.cert.id }} →</a></b></div>
+      {% if hero %}
+      <div class="co tl">Specimen<b>{{ hero.substance }}</b></div>
+      <div class="co tr">Declared<b>{{ hero.declared or 'n/a' }}</b></div>
+      <div class="co bl big">{% if hero.is_demo %}Sample record // {% endif %}HPLC purity<b><span data-count="{{ hero.purity }}" data-decimals="2">{{ hero.purity | fixed(2) }}</span>%</b></div>
+      <div class="co br">Record<b class="rec"><a href="/verify/{{ hero.public_id }}">{{ hero.public_id }} →</a></b></div>
       {% else %}
-      <div class="co tl">Specimen<b>Lyophilised vial</b></div>
+      <div class="co tl">Specimen<b>Sealed vial</b></div><div class="co bl">Status<b>Awaiting sample</b></div>
       {% endif %}
     </div>
   </div>
 </section>
 
-<div class="stats" aria-label="Live figures from the certificate ledger">
-  <div class="stat" data-reveal><div class="lab"><span>A1</span><span>Records</span></div><div class="n"><span data-count="{{ stats.certificates }}">{{ stats.certificates }}</span></div><div class="k">batch certificates in the public ledger</div></div>
-  <div class="stat" data-reveal style="--d:80ms"><div class="lab"><span>A2</span><span>Mean</span></div><div class="n"><span data-count="{{ stats.mean_purity or 0 }}" data-decimals="2">{{ stats.mean_purity | fixed(2) }}</span><small>%</small></div><div class="k">mean HPLC purity across current records</div></div>
-  <div class="stat" data-reveal style="--d:160ms"><div class="lab"><span>A3</span><span>Catalog</span></div><div class="n"><span data-count="{{ stats.products }}">{{ stats.products }}</span></div><div class="k">compounds and lab supplies</div></div>
-  <div class="stat" data-reveal style="--d:240ms"><div class="lab"><span>A4</span><span>Lookups</span></div><div class="n"><span data-count="{{ stats.lookups }}">{{ stats.lookups }}</span></div><div class="k">certificate lookups served to date</div></div>
+<div class="stats" aria-label="Live figures">
+  <div class="stat" data-reveal><div class="lab"><span>A1</span><span>Catalog</span></div><div class="n"><span data-count="{{ stats.tests }}">{{ stats.tests }}</span></div><div class="k">analyses, plus {{ stats.addons }} add-on tests</div></div>
+  <div class="stat" data-reveal style="--d:80ms"><div class="lab"><span>A2</span><span>Turnaround</span></div><div class="n"><span data-count="{{ stats.turnaround or stats.target }}" data-decimals="{{ 1 if stats.turnaround else 0 }}">{{ stats.turnaround or stats.target }}</span><small>days</small></div><div class="k">{% if stats.turnaround %}average from sample received to certificate{% else %}target from sample received to certificate{% endif %}</div></div>
+  <div class="stat" data-reveal style="--d:160ms"><div class="lab"><span>A3</span><span>Issued</span></div><div class="n"><span data-count="{{ stats.analysed }}">{{ stats.analysed }}</span></div><div class="k">certificates issued for customer samples</div></div>
+  <div class="stat" data-reveal style="--d:240ms"><div class="lab"><span>A4</span><span>Lookups</span></div><div class="n"><span data-count="{{ stats.lookups }}">{{ stats.lookups }}</span></div><div class="k">certificate verifications served</div></div>
 </div>
-{% if hasSampleData %}<div class="wrap"><p class="note" style="margin-top:22px">The ledger currently contains sample records: generated example data that shows how certificates work. They are marked as samples wherever they appear and are not analytical results.</p></div>{% endif %}
 
 <section>
   <div class="wrap">
-    <div class="sec-head">
-      <span class="idx" data-reveal>01</span>
-      <div><p class="eyebrow" data-reveal>Catalog</p><h2 data-reveal style="--d:60ms">Most requested compounds</h2></div>
-      <a class="link" href="/shop" data-reveal>All {{ stats.products }} products →</a>
+    <div class="sec-head"><span class="idx" data-reveal>01</span><div><p class="eyebrow" data-reveal>Process</p><h2 data-reveal style="--d:60ms">From vial to verifiable result</h2></div><a class="link" href="/send-sample" data-reveal>Shipping instructions →</a></div>
+    <div class="flow">
+      <div class="fstep" data-reveal><div class="num"><span>Order</span><b>1</b></div><h3>Choose the test</h3><p>Pick the substance, or a blind screening if you do not know what you have. Add endotoxin, sterility or contamination screening as needed.</p><code>→ ORD-XXXXX</code></div>
+      <div class="fstep" data-reveal style="--d:80ms"><div class="num"><span>Ship</span><b>2</b></div><h3>Send the sample</h3><p>After payment you get the lab address and a sample code. Write the code on the vial; your name does not need to appear anywhere.</p><code>1 sealed vial · tracked post</code></div>
+      <div class="fstep" data-reveal style="--d:160ms"><div class="num"><span>Measure</span><b>3</b></div><h3>Analysis</h3><p>HPLC-UV for purity and content, LC-MS for identity. Follow each step on the tracking page with your order ID.</p><code>received → in analysis → complete</code></div>
+      <div class="fstep" data-reveal style="--d:240ms"><div class="num"><span>Proof</span><b>4</b></div><h3>Signed certificate</h3><p>The result is issued as a signed record with its own ID, an interactive chromatogram and a PDF. Share the link or the QR code.</p><code>→ {{ S.cert_prefix }}-XXXXXX-XXXX</code></div>
     </div>
-    <div class="grid">{% for p in featured %}{% include "partials/card.njk" %}{% endfor %}</div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-head"><span class="idx" data-reveal>02</span><div><p class="eyebrow" data-reveal>Tests</p><h2 data-reveal style="--d:60ms">Most requested analyses</h2></div><a class="link" href="/tests" data-reveal>All {{ stats.tests }} tests →</a></div>
+    <div class="grid">{% for t in featured %}{% include "partials/tcard.njk" %}{% endfor %}</div>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap">
-    <div class="sec-head">
-      <span class="idx" data-reveal>02</span>
-      <div><p class="eyebrow" data-reveal>Verification</p><h2 data-reveal style="--d:60ms">A certificate you can check, not one you have to trust.</h2></div>
-    </div>
-    <p class="lede" data-reveal>A PDF can be edited. A record that is signed, timestamped and served live from the ledger cannot be changed without the change showing.</p>
-    <div class="steps">
-      <div class="step" data-reveal><div class="num"><span>Batch</span><b>1</b></div><h3>One record per batch</h3><p>Each production batch gets its own number and its own certificate: HPLC-UV purity, LC-MS identity, endotoxin by LAL and the integrated chromatogram.</p><code>batch → record → ID</code></div>
-      <div class="step" data-reveal style="--d:90ms"><div class="num"><span>Signature</span><b>2</b></div><h3>Signed when issued</h3><p>The record is signed with Ed25519 at the moment of issue. Corrections never overwrite it; they are appended as a new revision that links to the hash before it.</p><code>sha256(record) → ed25519.sign</code></div>
-      <div class="step" data-reveal style="--d:180ms"><div class="num"><span>Lookup</span><b>3</b></div><h3>Open to anyone</h3><p>Scan the QR code on the vial or enter the certificate ID. No account. The page re-checks the signature on every load and offers the signed bytes for your own check.</p><code>GET /verify/{{ S.cert_prefix }}-XXXXXX-XXXX</code></div>
+    <div class="sec-head"><span class="idx" data-reveal>03</span><div><p class="eyebrow" data-reveal>Independence</p><h2 data-reveal style="--d:60ms">A certificate you can check, not one you have to trust.</h2></div></div>
+    <div class="two">
+      <p class="lede" data-reveal>A certificate of analysis is supposed to be proof, yet a PDF can be edited, copied to another batch or invented outright. Here every result is a record that is signed when it is issued and served live from the laboratory database. Change one digit and the signature check fails in front of whoever is looking.</p>
+      <ul class="plain" data-reveal style="--d:100ms">
+        <li><b>No sales.</b> We test; we do not sell peptides or anything else that we test.</li>
+        <li><b>Signed with Ed25519.</b> The public key is published; any certificate can be re-checked without us.</li>
+        <li><b>Never edited.</b> A correction is a new revision that links to the hash of the one before. Both stay visible.</li>
+        <li><b>Anonymous by default.</b> An order needs no account and no name, only an order ID.</li>
+      </ul>
     </div>
   </div>
 </section>
 
 <section>
   <div class="wrap">
-    <div class="sec-head"><span class="idx" data-reveal>03</span><div><p class="eyebrow" data-reveal>Browse</p><h2 data-reveal style="--d:60ms">By research area</h2></div></div>
+    <div class="sec-head"><span class="idx" data-reveal>04</span><div><p class="eyebrow" data-reveal>Add-ons</p><h2 data-reveal style="--d:60ms">Go beyond purity</h2></div><a class="link" href="/method" data-reveal>How each test works →</a></div>
+    <div class="addgrid">
+      {% for a in addons %}<div class="addcell" data-reveal style="--d: {{ (loop.index0 % 3) * 60 }}ms"><div class="top"><span>{{ loop.index | pad }}</span><span class="price">+ {{ a.price_cents | money }}</span></div><h3>{{ a.name }}</h3><p>{{ a.description }}</p></div>{% endfor %}
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-head"><span class="idx" data-reveal>05</span><div><p class="eyebrow" data-reveal>Browse</p><h2 data-reveal style="--d:60ms">By substance class</h2></div></div>
     <div class="cats">
-      {% for c in categories %}<a href="/shop/{{ c.slug }}" data-reveal style="--d: {{ (loop.index0 % 3) * 60 }}ms"><span class="i">{{ loop.index | pad }} // AREA</span><span class="ct">{{ c.n | pad }}</span><span class="nm">{{ c.name }}</span><span class="ar">→</span></a>{% endfor %}
+      {% for c in categories %}<a href="/tests/{{ c.slug }}" data-reveal style="--d: {{ (loop.index0 % 3) * 60 }}ms"><span class="i">{{ loop.index | pad }} // CLASS</span><span class="ct">{{ c.n | pad }}</span><span class="nm">{{ c.name }}</span><span class="ar">→</span></a>{% endfor %}
     </div>
   </div>
 </section>
@@ -81,20 +98,15 @@
 {% if latest.length %}
 <section style="padding-top:0">
   <div class="wrap">
-    <div class="sec-head">
-      <span class="idx" data-reveal>04</span>
-      <div><p class="eyebrow" data-reveal>Ledger</p><h2 data-reveal style="--d:60ms">Latest certificates</h2></div>
-      <a class="link" href="/certificates" data-reveal>Full ledger →</a>
-    </div>
+    <div class="sec-head"><span class="idx" data-reveal>06</span><div><p class="eyebrow" data-reveal>Public results</p><h2 data-reveal style="--d:60ms">Latest published certificates</h2></div><a class="link" href="/results" data-reveal>All public results →</a></div>
+    {% if hasSampleData %}<p class="note" style="margin-bottom:22px" data-reveal>Entries marked “Sample record” are generated example data that shows how certificates look. They are not analytical results.</p>{% endif %}
     <div class="scroll-x" data-reveal>
       <table class="tbl">
-        <thead><tr><th>Certificate</th><th>Product</th><th>Batch</th><th>Analysed</th><th class="num">HPLC purity</th><th class="num">Status</th></tr></thead>
-        <tbody>
-        {% for c in latest %}
-          <tr><td class="mono"><a href="/verify/{{ c.cert.public_id }}">{{ c.cert.public_id }}</a></td><td><b>{{ c.current.data.product.name }}</b> <span class="muted">{{ c.current.data.product.presentation }}</span></td><td class="mono">{{ c.current.data.batch.number }}</td><td class="mono">{{ c.current.data.batch.tested_on | date }}</td><td class="num mono">{{ c.current.data.results.hplc_purity_pct | fixed(2) }} %</td>
-          <td class="num">{% if c.cert.is_demo %}<span class="tag sample">Sample</span>{% else %}<span class="tag ok">{{ c.current.data.verdict | capitalize }}</span>{% endif %}</td></tr>
-        {% endfor %}
-        </tbody>
+        <thead><tr><th>Certificate</th><th>Substance</th><th>Declared</th><th>Analysed</th><th class="num">HPLC purity</th><th class="num">Verdict</th></tr></thead>
+        <tbody>{% for c in latest %}
+          <tr><td class="mono"><a href="/verify/{{ c.public_id }}">{{ c.public_id }}</a></td><td><b>{{ c.substance }}</b></td><td class="mono">{{ c.declared or 'n/a' }}</td><td class="mono">{{ c.analysed_on | date }}</td><td class="num mono">{{ c.purity | fixed(2) }} %</td>
+          <td class="num">{% if c.status == 'revoked' %}<span class="tag warn">Revoked</span>{% elif c.is_demo %}<span class="tag sample">Sample record</span>{% elif c.verdict == 'CONFIRMED' %}<span class="tag ok">Confirmed</span>{% else %}<span class="tag warn">Not confirmed</span>{% endif %}</td></tr>
+        {% endfor %}</tbody>
       </table>
     </div>
   </div>

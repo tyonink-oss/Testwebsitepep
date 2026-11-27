@@ -1,126 +1,136 @@
 'use strict';
 const express = require('express');
 const router = express.Router();
-const { get, all, run, settings, setting } = require('../db');
+const { get, run, settings, setting } = require('../db');
 const store = require('../store');
 const payments = require('../payments');
 const orders = require('../orders');
 const mail = require('../mail');
 const qr = require('../qr');
-const countries = require('../countries');
 const { rateLimiter } = require('../util');
 
 const orderLimit = rateLimiter(12, 60 * 60 * 1000);
+const trackLimit = rateLimiter(40, 10 * 60 * 1000);
 const clean = (v, n) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, n);
 
 function readForm(body) {
-  return {
-    email: clean(body.email, 160).toLowerCase(), name: clean(body.name, 120), address1: clean(body.address1, 160), address2: clean(body.address2, 160),
-    city: clean(body.city, 100), region: clean(body.region, 100), postal: clean(body.postal, 20), country: clean(body.country, 2).toUpperCase(),
-    phone: clean(body.phone, 40), notes: String(body.notes || '').trim().slice(0, 600),
-    method: clean(body.method, 20), confirm: body.confirm === '1',
-  };
+  return { email: clean(body.email, 160).toLowerCase(), notes: String(body.notes || '').trim().slice(0, 600), method: clean(body.method, 20), confirm: body.confirm === '1' };
 }
 function validate(f, m) {
   const e = {};
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) e.email = 'Enter a valid email address.';
-  if (f.name.length < 2) e.name = 'Enter the recipient name.';
-  if (f.address1.length < 3) e.address1 = 'Enter the street address.';
-  if (!f.city) e.city = 'Enter the city.';
-  if (f.postal.length < 2) e.postal = 'Enter the postal code.';
-  if (!countries.find((c) => c[0] === f.country)) e.country = 'Select a country.';
+  if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) e.email = 'That email address does not look right. Leave it empty to order without one.';
   const [kind, asset] = f.method.split(':');
-  const okMethod = (kind === 'crypto' && m.crypto.some((c) => c.asset === asset)) || (kind === 'card' && m.card) || (kind === 'bank' && m.bank);
-  if (!okMethod) e.method = 'Choose a payment method.';
-  if (!f.confirm) e.confirm = 'Confirm the research-use declaration to continue.';
+  const ok = (kind === 'crypto' && m.crypto.some((c) => c.asset === asset)) || (kind === 'card' && m.card) || (kind === 'bank' && m.bank);
+  if (!ok) e.method = 'Choose a payment method.';
+  if (!f.confirm) e.confirm = 'Confirm the declaration to continue.';
   return e;
 }
+const defaultMethod = (m) => (m.crypto[0] ? `crypto:${m.crypto[0].asset}` : m.card ? 'card' : m.bank ? 'bank' : '');
 
 router.get('/checkout', (req, res) => {
   const lines = store.cartLines(req.session.cart);
   if (!lines.length) return res.redirect('/cart');
   const m = payments.methods();
-  res.render('checkout', { title: 'Checkout', lines, totals: store.totals(lines), m, countries, form: { country: '', method: m.crypto[0] ? `crypto:${m.crypto[0].asset}` : m.card ? 'card' : m.bank ? 'bank' : '' }, errors: {} });
+  res.render('checkout', { title: 'Checkout', lines, subtotal: store.subtotal(lines), m, form: { method: defaultMethod(m) }, errors: {} });
 });
 
 router.post('/checkout', async (req, res, next) => {
   try {
     const lines = store.cartLines(req.session.cart);
     if (!lines.length) return res.redirect('/cart');
-    const S = settings();
-    const m = payments.methods(S);
+    const m = payments.methods(settings());
     const form = readForm(req.body);
     const errors = validate(form, m);
     if (!Object.keys(errors).length && !orderLimit(req.ip)) errors.method = 'Too many orders from this connection. Try again later.';
-    const totals = store.totals(lines);
-    if (Object.keys(errors).length) return res.status(422).render('checkout', { title: 'Checkout', lines, totals, m, countries, form, errors });
+    const subtotal = store.subtotal(lines);
+    if (Object.keys(errors).length) return res.status(422).render('checkout', { title: 'Checkout', lines, subtotal, m, form, errors });
 
     const [kind, asset] = form.method.split(':');
     const pay = { method: kind };
     if (kind === 'crypto') {
       const c = m.crypto.find((x) => x.asset === asset);
-      const quote = await payments.quoteCrypto(asset, totals.total);
+      const quote = await payments.quoteCrypto(asset, subtotal);
       Object.assign(pay, { asset, amount: quote.amount, adjustCents: quote.adjustCents, rate: quote.rate, address: c.address, network: c.network });
     }
-    const order = orders.createOrder({ customer: form, lines, totals, pay });
-    req.session.cart = {};
-    req.session.lastOrder = order.token;
+    const order = orders.createOrder({ email: form.email, notes: form.notes, lines, subtotal, pay });
+    req.session.cart = [];
     await mail.sendOrderEmail(order.id, 'placed');
 
     if (kind === 'card') {
-      const items = all('SELECT * FROM order_items WHERE order_id = ?', order.id);
-      const session = await payments.createStripeSession(order, items);
+      const session = await payments.createStripeSession(order, orders.samplesOf(order.id));
       run('UPDATE orders SET stripe_session = ? WHERE id = ?', session.id, order.id);
       return res.redirect(303, session.url);
     }
-    res.redirect(303, `/order/${order.token}`);
+    res.redirect(303, `/order/${order.order_no}?placed=1`);
   } catch (e) { next(e); }
 });
 
-// Confirms a Stripe payment for an order (used by the return URL and by the webhook).
+// ---- tracking by order ID, no account -------------------------------------------------------
+router.get('/track', (req, res) => {
+  const raw = String(req.query.id || '').trim().slice(0, 20);
+  if (!raw) return res.render('track', { title: 'Track an order' });
+  if (!trackLimit(req.ip)) return res.status(429).render('track', { title: 'Track an order', query: raw, error: 'Too many lookups from this connection. Wait a few minutes and try again.' });
+  const no = orders.normalizeOrderNo(raw);
+  if (no && get('SELECT 1 AS x FROM orders WHERE order_no = ?', no)) return res.redirect(`/order/${no}`);
+  res.status(404).render('track', { title: 'Track an order', query: raw, notFound: true });
+});
+
 async function confirmStripe(order, sessionId) {
   const stripe = payments.stripeClient();
-  if (!stripe || order.status !== 'pending') return order;
+  if (!stripe || order.status !== 'awaiting_payment') return order;
   const id = sessionId || order.stripe_session;
   if (!id || id !== order.stripe_session) return order;
   const session = await stripe.checkout.sessions.retrieve(id);
-  if (session.payment_status === 'paid') return orders.setStatus(order.id, 'paid', { actor: 'stripe', reference: String(session.payment_intent || session.id) });
+  if (session.payment_status === 'paid') return orders.setStatus(order.id, 'paid', { actor: 'stripe', reference: String(session.payment_intent || session.id), note: 'Card payment' });
   return order;
 }
 
-router.get('/order/:token', async (req, res, next) => {
+router.get('/order/:no', async (req, res, next) => {
   try {
-    let order = get('SELECT * FROM orders WHERE token = ?', req.params.token);
-    if (!order) return res.status(404).render('error', { title: 'Order not found', code: 404, message: 'This order link is not valid.' });
+    const no = orders.normalizeOrderNo(req.params.no);
+    if (no && no !== req.params.no) return res.redirect(301, `/order/${no}`);
+    let order = no ? get('SELECT * FROM orders WHERE order_no = ?', no) : null;
+    if (!order) return res.status(404).render('track', { title: 'Track an order', query: req.params.no, notFound: true });
     if (req.query.session_id && order.pay_method === 'card') {
       try { order = await confirmStripe(order, String(req.query.session_id)); } catch (e) { console.error('[stripe] confirm failed:', e.message); }
     }
-    const items = all('SELECT * FROM order_items WHERE order_id = ? ORDER BY id', order.id);
     const S = settings();
     const uri = order.pay_method === 'crypto' ? payments.paymentUri(order) : '';
+    const events = orders.eventsOf(order.id);
+    const reached = {}; for (const e of events) reached[e.status] = e.at;
     res.render('order', {
-      title: `Order ${order.order_no}`, order, items, noindex: true,
-      payQr: uri ? qr.svg(uri) : '', payUri: uri,
-      placeholders: S.wallets_are_placeholders === '1',
-      steps: ['pending', 'paid', 'packed', 'shipped', 'completed'],
-      cancelledPay: req.query.cancelled === '1',
+      title: `Order ${order.order_no}`, order, samples: orders.samplesOf(order.id), events, reached, noindex: true,
+      flow: orders.FLOW, labels: orders.LABELS, step: orders.FLOW.indexOf(order.status),
+      payQr: uri ? qr.svg(uri) : '', placeholders: S.wallets_are_placeholders === '1',
+      justPlaced: req.query.placed === '1', cancelledPay: req.query.cancelled === '1',
     });
   } catch (e) { next(e); }
 });
 
-// Lets the order page notice a status change without a reload.
-router.get('/order/:token/status.json', (req, res) => {
-  const order = get('SELECT status, updated_at FROM orders WHERE token = ?', req.params.token);
+router.get('/order/:no/status.json', (req, res) => {
+  const order = get('SELECT status, updated_at FROM orders WHERE order_no = ?', orders.normalizeOrderNo(req.params.no));
   if (!order) return res.status(404).json({ error: 'not_found' });
   res.set('Cache-Control', 'no-store').json(order);
 });
 
-// Customer can restart a card payment that was abandoned on the Stripe page.
-router.post('/order/:token/pay', async (req, res, next) => {
+// The customer tells us the sample is on its way (tracking number optional).
+router.post('/order/:no/shipped', async (req, res, next) => {
   try {
-    const order = get('SELECT * FROM orders WHERE token = ?', req.params.token);
-    if (!order || order.status !== 'pending' || order.pay_method !== 'card') return res.redirect(`/order/${req.params.token}`);
-    const session = await payments.createStripeSession(order, all('SELECT * FROM order_items WHERE order_id = ?', order.id));
+    const order = get('SELECT * FROM orders WHERE order_no = ?', orders.normalizeOrderNo(req.params.no));
+    if (!order) return res.redirect('/track');
+    if (order.status === 'paid') {
+      await orders.setStatus(order.id, 'in_transit', { actor: 'customer', ip: req.ip, carrier: clean(req.body.carrier, 40), tracking: clean(req.body.tracking, 60), note: 'Marked as shipped by the customer' });
+      req.flash('ok', 'Thank you. The order is marked as shipped.');
+    }
+    res.redirect(`/order/${order.order_no}`);
+  } catch (e) { next(e); }
+});
+
+router.post('/order/:no/pay', async (req, res, next) => {
+  try {
+    const order = get('SELECT * FROM orders WHERE order_no = ?', orders.normalizeOrderNo(req.params.no));
+    if (!order || order.status !== 'awaiting_payment' || order.pay_method !== 'card') return res.redirect(`/order/${req.params.no}`);
+    const session = await payments.createStripeSession(order, orders.samplesOf(order.id));
     run('UPDATE orders SET stripe_session = ? WHERE id = ?', session.id, order.id);
     res.redirect(303, session.url);
   } catch (e) { next(e); }
@@ -136,8 +146,8 @@ async function stripeWebhook(req, res) {
   if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
     const s = event.data.object;
     const order = get('SELECT * FROM orders WHERE stripe_session = ?', s.id);
-    if (order && order.status === 'pending' && s.payment_status === 'paid') {
-      await orders.setStatus(order.id, 'paid', { actor: 'stripe', reference: String(s.payment_intent || s.id) });
+    if (order && order.status === 'awaiting_payment' && s.payment_status === 'paid') {
+      await orders.setStatus(order.id, 'paid', { actor: 'stripe', reference: String(s.payment_intent || s.id), note: 'Card payment' });
     }
   }
   res.json({ received: true });

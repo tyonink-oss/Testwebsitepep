@@ -1,6 +1,7 @@
-# Lyovane
+# Daltonproof
 
-Research peptide shop with signed, publicly verifiable batch certificates.
+Website of an independent analytical testing laboratory: customers order an analysis, send in a sample,
+follow the order by its ID and receive a signed, publicly verifiable certificate of analysis.
 
 Work in progress. Quick start:
 
@@ -9,5 +10,5 @@ npm install
 npm run dev        # http://localhost:8090
 ```
 
-The catalog and sample certificates are seeded automatically on first start.
-Full documentation follows when the build is complete.
+The test catalog and a set of sample certificates are seeded automatically on first start
+(data lives in `./data`, which is not in git). Full documentation follows when the build is complete.

@@ -1,44 +1,34 @@
 {% extends "layout.njk" %}
 {% block main %}
-<div class="page-head"><div class="wrap"><p class="crumbs"><a href="/shop">Catalog</a><span>/</span>Cart</p><h1>Cart</h1></div></div>
+<div class="page-head"><div class="wrap"><p class="crumbs"><a href="/tests">Tests</a><span>/</span>Your order</p><h1>Your order</h1></div></div>
 <div class="wrap">
 {% if lines.length %}
 <div class="cart">
   <div>
     {% for l in lines %}
-    <div class="line">
-      <a class="th" href="/product/{{ l.variant.product_slug }}"><img src="{{ img(l.variant.product_image) }}" alt="" width="92" height="92"></a>
+    <div class="sline">
+      <div class="n">{{ loop.index | pad }}</div>
       <div>
-        <h3><a href="/product/{{ l.variant.product_slug }}">{{ l.variant.product_name }}</a></h3>
-        <div class="meta">{{ l.variant.label }} · {{ l.variant.sku }} · {{ l.variant.price_cents | money }} each</div>
-        <div class="ctl">
-          <form method="post" action="/cart/update" class="qty" data-qty data-autosubmit-qty>
-            <input type="hidden" name="variant_id" value="{{ l.variant.id }}">
-            <button type="button" data-step="-1" aria-label="Decrease quantity">−</button><input type="number" name="qty" value="{{ l.qty }}" min="0" max="{{ l.variant.stock }}" aria-label="Quantity"><button type="button" data-step="1" aria-label="Increase quantity">+</button>
-          </form>
-          <form method="post" action="/cart/update"><input type="hidden" name="variant_id" value="{{ l.variant.id }}"><input type="hidden" name="qty" value="0"><button class="rm" type="submit">Remove</button></form>
-        </div>
+        <h3><a href="/test/{{ l.test.slug }}">{{ l.test.name }}</a></h3>
+        <div class="meta">{% if l.declared_amount %}Declared {{ l.declared_amount }}{% else %}Amount not declared{% endif %}{% if l.lot %} · Lot {{ l.lot }}{% endif %}{% if l.manufacturer %} · {{ l.manufacturer }}{% endif %}</div>
+        {% if l.addons.length %}<ul class="adds">{% for a in l.addons %}<li><span>+ {{ a.name }}</span><span>{{ a.price_cents | money }}</span></li>{% endfor %}</ul>{% endif %}
+        <form method="post" action="/cart/remove"><input type="hidden" name="index" value="{{ l.index }}"><button class="rm" type="submit">Remove sample</button></form>
       </div>
       <div class="amt">{{ l.line_cents | money }}</div>
     </div>
     {% endfor %}
-    <p style="margin-top:22px"><a class="link" href="/shop">Continue browsing</a></p>
+    <p style="margin-top:24px"><a class="link" href="/tests">Add another sample →</a></p>
   </div>
-  <aside class="summary">
+  <aside class="summary fr">
     <h2>Summary</h2>
-    <div class="sumrow"><span>Subtotal</span><b>{{ totals.subtotal | money }}</b></div>
-    <div class="sumrow"><span>Shipping</span><b>{% if totals.shipping %}{{ totals.shipping | money }}{% else %}Free{% endif %}</b></div>
-    {% if totals.free_over %}
-    <div class="progress"><i style="width: {{ totals.free_pct }}%"></i></div>
-    <p class="muted" style="font-size:.82rem;margin:0">{% if totals.to_free > 0 %}{{ totals.to_free | money }} more for free shipping{% else %}Free shipping applied{% endif %}</p>
-    {% endif %}
-    <div class="sumrow total"><span>Total</span><b>{{ totals.total | money }}</b></div>
-    <a class="btn block" href="/checkout" style="margin-top:20px">Checkout <span class="arr">→</span></a>
-    <p class="muted" style="font-size:.8rem;margin:14px 0 0">Guest checkout. No account is created.</p>
+    <div class="sumrow"><span>Samples</span><b>{{ lines.length }}</b></div>
+    <div class="sumrow total"><span>Total</span><b>{{ subtotal | money }}</b></div>
+    <a class="btn sigb block" href="/checkout" style="margin-top:20px">Checkout <span class="arr">→</span></a>
+    <p class="hint" style="margin-top:14px">No account. You receive an order ID; shipping instructions follow after payment.</p>
   </aside>
 </div>
 {% else %}
-<div class="empty" style="margin:48px 0 96px"><h3>Your cart is empty</h3><p class="muted" style="margin:10px 0 22px">Add a product from the catalog to get started.</p><a class="btn" href="/shop">Browse the catalog <span class="arr">→</span></a></div>
+<div class="empty" style="margin:48px 0 100px"><h3>No samples in your order yet</h3><p class="muted" style="margin:12px 0 24px">Choose an analysis from the catalog to start.</p><a class="btn" href="/tests">Open the test catalog <span class="arr">→</span></a></div>
 {% endif %}
 </div>
 {% endblock %}

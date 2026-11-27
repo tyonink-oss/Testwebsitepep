@@ -217,41 +217,23 @@
     if (box.hasAttribute('data-autosubmit-qty')) input.addEventListener('change', function () { box.submit(); });
   });
 
-  // ---- product page: size selection, gallery, add to cart without a reload ----
-  var addForm = $('[data-add-form]');
-  if (addForm) {
-    var price = $('[data-price]', addForm), stock = $('[data-stock]', addForm), sku = $('[data-sku]', addForm), qty = $('input[name=qty]', addForm);
-    var sync = function () {
-      var r = $('input[name=variant_id]:checked', addForm); if (!r) return;
-      price.textContent = r.getAttribute('data-price'); sku.textContent = r.getAttribute('data-sku');
-      var n = parseInt(r.getAttribute('data-stock'), 10);
-      stock.textContent = n > 12 ? 'In stock' : n > 0 ? 'Only ' + n + ' left' : 'Out of stock';
-      qty.max = Math.max(1, Math.min(50, n)); if (parseInt(qty.value, 10) > n) qty.value = Math.max(1, n);
+  // ---- test page: running total for the sample ----
+  var tf = $('[data-test-form]');
+  if (tf) {
+    var base = parseInt(tf.getAttribute('data-base'), 10) || 0, out = $('[data-total]', tf);
+    var fmt = function (c) { return '$' + Math.floor(c / 100).toLocaleString('en-US') + '.' + ('0' + (c % 100)).slice(-2); };
+    var rush = $('input[value=rush]', tf), ster = $('input[value=sterility]', tf);
+    var recalc = function (ev) {
+      // rush and sterility exclude each other (sterility needs 14 days of incubation)
+      if (ev && rush && ster && ev.target === rush && rush.checked) ster.checked = false;
+      if (ev && rush && ster && ev.target === ster && ster.checked) rush.checked = false;
+      var sum = base;
+      $$('input[name=addons]:checked', tf).forEach(function (c) { sum += parseInt(c.getAttribute('data-price'), 10) || 0; });
+      out.textContent = fmt(sum);
     };
-    $$('input[name=variant_id]', addForm).forEach(function (r) { r.addEventListener('change', sync); }); sync();
-    addForm.addEventListener('submit', function (ev) {
-      if (!window.fetch) return;
-      ev.preventDefault();
-      var btn = $('button[type=submit]', addForm); btn.disabled = true;
-      fetch('/cart/add', { method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(addForm)).toString(), credentials: 'same-origin' })
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          toast(d.message, d.ok ? 'ok' : 'error');
-          if (d.ok) $$('[data-cart-count]').forEach(function (c) { c.textContent = d.count; c.classList.add('bump'); setTimeout(function () { c.classList.remove('bump'); }, 500); });
-        })
-        .catch(function () { addForm.submit(); })
-        .then(function () { btn.disabled = false; });
-    });
+    $$('input[name=addons]', tf).forEach(function (c) { c.addEventListener('change', recalc); });
+    recalc();
   }
-  $$('[data-gallery]').forEach(function (g) {
-    var main = $('[data-gallery-main]', g);
-    $$('.thumbs button', g).forEach(function (b) {
-      b.addEventListener('click', function () {
-        $$('.thumbs button', g).forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
-        main.style.opacity = 0; setTimeout(function () { main.src = b.getAttribute('data-src'); main.style.opacity = 1; }, 160);
-      });
-    });
-  });
 
   // ---- copy buttons ----
   $$('[data-copy]').forEach(function (b) {
@@ -265,11 +247,13 @@
 
   // ---- order page: follow the status ----
   var ord = $('[data-order-status]');
-  if (ord && ord.getAttribute('data-order-status') === 'pending' && window.fetch) {
+  var FINAL = ['certificate_issued', 'cancelled', 'refunded'];
+  if (ord && FINAL.indexOf(ord.getAttribute('data-order-status')) === -1 && window.fetch) {
+    var startStatus = ord.getAttribute('data-order-status');
     var timer = setInterval(function () {
       if (doc.hidden) return;
       fetch(ord.getAttribute('data-status-url'), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
-        if (d.status && d.status !== 'pending') { clearInterval(timer); location.reload(); }
+        if (d.status && d.status !== startStatus) { clearInterval(timer); location.reload(); }
       }).catch(function () {});
     }, 20000);
   }

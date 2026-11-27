@@ -37,7 +37,7 @@ async function btcUsdRate() {
   return manual ? { rate: manual, source: 'manual' } : null;
 }
 
-const pendingWith = (asset, amount) => !!get("SELECT 1 AS x FROM orders WHERE status = 'pending' AND pay_method = 'crypto' AND pay_asset = ? AND pay_amount = ?", asset, amount);
+const pendingWith = (asset, amount) => !!get("SELECT 1 AS x FROM orders WHERE status = 'awaiting_payment' AND pay_method = 'crypto' AND pay_asset = ? AND pay_amount = ?", asset, amount);
 
 // Returns the exact amount to request. Stablecoins: the total is lowered by 1–99 cents so that no two
 // open orders ask for the same figure. BTC: the last three satoshi digits carry the offset instead.
@@ -76,16 +76,15 @@ function stripeClient() {
   if (!key) return null;
   return require('stripe')(key);
 }
-async function createStripeSession(order, items) {
+async function createStripeSession(order, samples) {
   const stripe = stripeClient();
   if (!stripe) throw new Error('Stripe is not configured');
-  const line_items = items.map((i) => ({ quantity: i.qty, price_data: { currency: 'usd', unit_amount: i.unit_cents, product_data: { name: `${i.product_name} ${i.variant_label}` } } }));
-  if (order.shipping_cents) line_items.push({ quantity: 1, price_data: { currency: 'usd', unit_amount: order.shipping_cents, product_data: { name: 'Shipping' } } });
+  const line_items = samples.map((s) => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: s.line_cents, product_data: { name: `${s.test_name} analysis`, description: s.addons.length ? s.addons.map((a) => a.name).join(', ') : undefined } } }));
   return stripe.checkout.sessions.create({
-    mode: 'payment', customer_email: order.email, client_reference_id: order.order_no, line_items,
+    mode: 'payment', customer_email: order.email || undefined, client_reference_id: order.order_no, line_items,
     metadata: { order_no: order.order_no },
-    success_url: `${config.BASE_URL}/order/${order.token}?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${config.BASE_URL}/order/${order.token}?cancelled=1`,
+    success_url: `${config.BASE_URL}/order/${order.order_no}?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${config.BASE_URL}/order/${order.order_no}?cancelled=1`,
   });
 }
 

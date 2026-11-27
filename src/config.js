@@ -22,7 +22,7 @@ const ROOT = path.resolve(__dirname, '..');
 loadEnvFile(path.join(ROOT, '.env'));
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
-for (const d of [DATA_DIR, path.join(DATA_DIR, 'keys'), path.join(DATA_DIR, 'uploads'), path.join(DATA_DIR, 'uploads', 'products'), path.join(DATA_DIR, 'uploads', 'lab-reports')]) {
+for (const d of [DATA_DIR, path.join(DATA_DIR, 'keys'), path.join(DATA_DIR, 'uploads'), path.join(DATA_DIR, 'uploads', 'site'), path.join(DATA_DIR, 'uploads', 'lab-reports')]) {
   fs.mkdirSync(d, { recursive: true });
 }
 
@@ -45,11 +45,11 @@ module.exports = {
   DOMAIN,
   BASE_URL,
   IS_PROD: process.env.NODE_ENV === 'production',
-  DB_FILE: path.join(DATA_DIR, 'shop.db'),
+  DB_FILE: path.join(DATA_DIR, 'lab.db'),
   SESSION_SECRET: persistedSecret('session-secret', 'SESSION_SECRET'),
   ADMIN_SETUP_TOKEN: persistedSecret('admin-setup-token', 'ADMIN_SETUP_TOKEN'),
-  BRAND_NAME: process.env.BRAND_NAME || 'Lyovane',
-  CERT_PREFIX: (process.env.CERT_PREFIX || 'LV').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3) || 'LV',
+  BRAND_NAME: process.env.BRAND_NAME || 'Daltonproof',
+  CERT_PREFIX: (process.env.CERT_PREFIX || 'DP').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3) || 'DP',
   // Optional overrides; the same values can be managed in Admin > Settings.
   ENV_SETTINGS: {
     stripe_secret_key: process.env.STRIPE_SECRET_KEY || '',

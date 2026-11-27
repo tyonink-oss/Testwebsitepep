@@ -1,5 +1,5 @@
 {% extends "layout.njk" %}
-{% block head %}<link rel="stylesheet" href="/static/css/cert.css?v=12">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/cert.css?v=20">{% endblock %}
 {% set sample = data.sample_record %}
 {% set revoked = c.cert.status == 'revoked' %}
 {% set spec = data.specification %}
@@ -21,18 +21,18 @@
 
     <div class="readout">
       <div>
-        <p class="pres">{{ data.product.presentation }}{% if data.product.sku %} // {{ data.product.sku }}{% endif %}{% if data.product.cas %} // CAS {{ data.product.cas }}{% endif %}</p>
-        <h1><span data-scramble>{{ data.product.name }}</span></h1>
+        <p class="pres">{% if data.sample.declared_amount %}Declared {{ data.sample.declared_amount }} // {% endif %}{{ data.sample.sample_code }}{% if data.sample.cas %} // CAS {{ data.sample.cas }}{% endif %}</p>
+        <h1><span data-scramble>{{ data.sample.substance }}</span></h1>
         {% if revoked %}<div class="verdict bad">Revoked</div>
         {% elif sample %}<div class="verdict sample">Sample record</div>
         {% elif not rev.valid %}<div class="verdict bad">Signature check failed</div>
-        {% elif data.verdict == 'CONFIRMED' %}<div class="verdict">Confirmed</div>
+        {% elif data.verdict == 'CONFIRMED' %}<div class="verdict">Identity confirmed</div>
         {% else %}<div class="verdict bad">{{ data.verdict }}</div>{% endif %}
         <div class="facts">
-          <div><span>Batch</span><b>{{ data.batch.number }}</b></div>
-          <div><span>Manufactured</span><b>{{ data.batch.manufactured_on | date or 'n/a' }}</b></div>
-          <div><span>Analysed</span><b>{{ data.batch.tested_on | date or 'n/a' }}</b></div>
-          <div><span>Laboratory</span><b>{{ data.laboratory.name or ('None (sample)' if sample else 'Not stated') }}</b></div>
+          <div><span>Lot (declared)</span><b>{{ data.sample.lot or 'n/a' }}</b></div>
+          <div><span>Received</span><b>{{ data.sample.received_on | date or 'n/a' }}</b></div>
+          <div><span>Analysed</span><b>{{ data.sample.analysed_on | date or 'n/a' }}</b></div>
+          <div><span>Manufacturer (declared)</span><b>{{ data.sample.manufacturer or 'Not stated' }}</b></div>
         </div>
       </div>
       <div class="gwrap">
@@ -50,7 +50,7 @@
           </div>
         </div>
         <div class="glegend">
-          <div><i style="background:var(--sig)"></i><span>Purity // spec ≥ {{ spec.purity_min_pct | fixed(1) }} %</span><b>{{ R.hplc_purity_pct | fixed(2) }} %</b></div>
+          <div><i style="background:var(--sig)"></i><span>HPLC purity // scale 90–100 %</span><b>{{ R.hplc_purity_pct | fixed(2) }} %</b></div>
           <div><i style="background:var(--ink)"></i><span>Content vs label</span><b>{% if R.content_mg != null and R.label_mg %}{{ (R.content_mg / R.label_mg * 100) | fixed(1) }} %{% else %}n/a{% endif %}</b></div>
           <div><i style="background:var(--muted)"></i><span>Endotoxin margin to limit</span><b>{% if R.endotoxin.value_eu_mg != null %}{{ (100 - R.endotoxin.value_eu_mg / spec.endotoxin_max_eu_mg * 100) | fixed(0) }} %{% else %}n/a{% endif %}</b></div>
         </div>
@@ -75,7 +75,7 @@
       <div class="tile"><div class="k"><span>Identity · LC-MS</span><span class="st {% if R.ms.result != 'Confirmed' %}bad{% endif %}">{{ R.ms.result }}</span></div>
         <div class="v">{{ R.ms.observed_da | fixed(2) }} <small>Da</small></div><div class="s">expected {{ R.ms.expected_da | fixed(2) }} Da{% if R.ms.observed_da != null and R.ms.expected_da %} · Δ {{ (R.ms.observed_da - R.ms.expected_da) | fixed(2) }}{% endif %}</div></div>
       <div class="tile"><div class="k"><span>Content</span>{% if R.content_mg != null and R.label_mg %}<span class="st">{{ (R.content_mg / R.label_mg * 100) | fixed(1) }} %</span>{% endif %}</div>
-        <div class="v">{{ R.content_mg | fixed(2) }} <small>mg</small></div><div class="s">{% if R.label_mg %}label claim {{ R.label_mg }} mg · ±{{ spec.content_tolerance_pct }} %{% else %}not applicable{% endif %}</div>
+        <div class="v">{{ R.content_mg | fixed(2) }} <small>mg</small></div><div class="s">{% if R.label_mg %}declared {{ R.label_mg }} mg{% else %}not quantified against a label{% endif %}</div>
         {% if R.content_mg != null and R.label_mg %}<div class="bar"><i data-w="{{ [[(R.content_mg / R.label_mg - 0.8) / 0.4 * 100, 0] | max, 100] | min }}"></i><u style="left:50%"></u></div>{% endif %}</div>
       <div class="tile"><div class="k"><span>Endotoxin · LAL</span><span class="st {% if R.endotoxin.result == 'Fail' %}bad{% endif %}">{{ R.endotoxin.result }}</span></div>
         <div class="v">{% if R.endotoxin.below_loq %}&lt; {% endif %}{{ R.endotoxin.value_eu_mg | fixed(2) }} <small>EU/mg</small></div><div class="s">limit ≤ {{ spec.endotoxin_max_eu_mg | fixed(1) }} EU/mg</div>
@@ -90,7 +90,7 @@
         <span class="seg" role="group" aria-label="Vertical scale"><button type="button" aria-pressed="true" data-zoom="1">Full scale</button><button type="button" aria-pressed="false" data-zoom="25">Baseline ×25</button></span>
       </div>
       <div class="chrom-plot" data-chrom>
-        <svg viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="Chromatogram of {{ data.product.name }}, main peak at {{ mainRt }} minutes">
+        <svg viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="Chromatogram of {{ data.sample.substance }}, main peak at {{ mainRt }} minutes">
           <defs>
             <linearGradient id="trace-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a1f" stop-opacity=".26"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></linearGradient>
             <clipPath id="plot-clip"><rect x="{{ chart.pad.l }}" y="{{ chart.pad.t }}" width="{{ chart.w - chart.pad.l - chart.pad.r }}" height="{{ chart.h - chart.pad.t - chart.pad.b }}"/></clipPath>
@@ -109,7 +109,7 @@
         <div class="scan"></div>
         <div class="tip" aria-live="off"><span>RT<b data-rt>—</b></span><span>Signal<b data-sig>—</b></span><span>Peak area<b data-area-pct>—</b></span></div>
       </div>
-      <div class="chrom-foot"><span>Move over the trace to read retention time and signal; the nearest integrated peak shows its area.</span><span>Trace rendered from the integrated peak table of this record.</span></div>
+      <div class="chrom-foot"><span>Move over the trace to read retention time and signal; the nearest integrated peak shows its area.</span><span>{% if data.hplc.trace_source == 'instrument' %}Instrument trace as exported.{% else %}Trace rendered from the integrated peak table of this record.{% endif %}</span></div>
       <script type="application/json" id="chrom-data">{{ chart.json | safe }}</script>
     </div>
   </div>
@@ -122,11 +122,11 @@
       <div class="scroll-x"><table class="tbl">
         <thead><tr><th>Test</th><th>Method</th><th>Specification</th><th>Result</th><th class="num">Status</th></tr></thead>
         <tbody>
-          <tr><td><b>Purity</b></td><td>HPLC-UV, {{ data.hplc.wavelength_nm }} nm, area %</td><td class="mono">≥ {{ spec.purity_min_pct | fixed(1) }} %</td><td class="mono">{{ R.hplc_purity_pct | fixed(2) }} %</td><td class="num">{% if R.hplc_purity_pct >= spec.purity_min_pct %}<span class="tag ok">Pass</span>{% else %}<span class="tag warn">Fail</span>{% endif %}</td></tr>
+          <tr><td><b>Purity</b></td><td>HPLC-UV, {{ data.hplc.wavelength_nm }} nm, area %</td><td class="mono">Report</td><td class="mono">{{ R.hplc_purity_pct | fixed(2) }} %</td><td class="num"><span class="tag">Reported</span></td></tr>
           <tr><td><b>Identity</b></td><td>{{ R.ms.method }}</td><td class="mono">{{ R.ms.expected_da | fixed(2) }} ± {{ spec.mass_tolerance_da }} Da</td><td class="mono">{{ R.ms.observed_da | fixed(2) }} Da</td><td class="num">{% if R.ms.result == 'Confirmed' %}<span class="tag ok">Confirmed</span>{% else %}<span class="tag warn">{{ R.ms.result }}</span>{% endif %}</td></tr>
-          {% if R.content_mg != null and R.label_mg %}<tr><td><b>Content</b></td><td>HPLC against reference standard</td><td class="mono">{{ R.label_mg }} mg ± {{ spec.content_tolerance_pct }} %</td><td class="mono">{{ R.content_mg | fixed(2) }} mg</td><td class="num"><span class="tag">Reported</span></td></tr>{% endif %}
+          {% if R.content_mg != null and R.label_mg %}<tr><td><b>Content</b></td><td>HPLC against reference standard</td><td class="mono">Declared {{ R.label_mg }} mg</td><td class="mono">{{ R.content_mg | fixed(2) }} mg</td><td class="num"><span class="tag">Reported</span></td></tr>{% endif %}
           {% if R.ms_purity_pct != null %}<tr><td><b>MS purity</b></td><td>LC-MS, TIC area %</td><td class="mono">Report</td><td class="mono">{{ R.ms_purity_pct | fixed(2) }} %</td><td class="num"><span class="tag">Reported</span></td></tr>{% endif %}
-          <tr><td><b>Bacterial endotoxin</b></td><td>{{ R.endotoxin.method }}</td><td class="mono">≤ {{ spec.endotoxin_max_eu_mg | fixed(1) }} EU/mg</td><td class="mono">{% if R.endotoxin.below_loq %}&lt; {% endif %}{{ R.endotoxin.value_eu_mg | fixed(2) }} EU/mg</td><td class="num">{% if R.endotoxin.result == 'Pass' %}<span class="tag ok">Pass</span>{% elif R.endotoxin.result == 'Fail' %}<span class="tag warn">Fail</span>{% else %}<span class="tag">{{ R.endotoxin.result }}</span>{% endif %}</td></tr>
+          {% if R.endotoxin.value_eu_mg != null %}<tr><td><b>Bacterial endotoxin</b></td><td>{{ R.endotoxin.method }}</td><td class="mono">≤ {{ spec.endotoxin_max_eu_mg | fixed(1) }} EU/mg</td><td class="mono">{% if R.endotoxin.below_loq %}&lt; {% endif %}{{ R.endotoxin.value_eu_mg | fixed(2) }} EU/mg</td><td class="num">{% if R.endotoxin.result == 'Pass' %}<span class="tag ok">Pass</span>{% elif R.endotoxin.result == 'Fail' %}<span class="tag warn">Fail</span>{% else %}<span class="tag">{{ R.endotoxin.result }}</span>{% endif %}</td></tr>{% endif %}
           {% if R.appearance %}<tr><td><b>Appearance</b></td><td>Visual</td><td class="mono">Report</td><td>{{ R.appearance }}</td><td class="num"><span class="tag">Reported</span></td></tr>{% endif %}
         </tbody>
       </table></div>
@@ -186,7 +186,7 @@
       <h3>Documents</h3>
       <p style="display:grid;gap:8px;margin:0"><a class="btn sigb block" href="/verify/{{ data.id }}/certificate.pdf{% if not isLatest %}?rev={{ rev.rev }}{% endif %}" target="_blank" rel="noopener">Open PDF certificate <span class="arr">→</span></a>
       <a class="btn ghost block" href="/verify/{{ data.id }}/certificate.pdf?download=1{% if not isLatest %}&amp;rev={{ rev.rev }}{% endif %}">Download PDF</a>
-      {% if c.cert.lab_report_file %}<a class="btn ghost block" href="/verify/{{ data.id }}/lab-report.pdf" target="_blank" rel="noopener">Original laboratory report</a>{% endif %}</p>
+      {% if c.cert.lab_report_file %}<a class="btn ghost block" href="/verify/{{ data.id }}/attachment" target="_blank" rel="noopener">Instrument report</a>{% endif %}</p>
       <p class="muted" style="font-size:.82rem;margin:14px 0 0">The PDF is a print of this record. If the two ever differ, this page is the authority.</p>
     </div>
     <div class="box">
@@ -200,7 +200,7 @@
       <ul class="revs">{% for r in c.revisions | reverse %}<li class="{% if r.rev == rev.rev %}cur{% endif %}"><a href="/verify/{{ data.id }}{% if r.rev != c.current.rev %}?rev={{ r.rev }}{% endif %}">Revision {{ r.rev }}{% if r.rev == c.current.rev %} · current{% endif %}</a><span class="muted">{{ r.issued_at | datetime }}</span><span>{{ r.change_note }}</span></li>{% endfor %}</ul>
       <p class="muted" style="font-size:.8rem;margin:12px 0 0">Issued records are never edited. A correction is added as a new signed revision and earlier ones stay visible.</p>
     </div>
-    {% if product %}<a class="btn ghost block" href="/product/{{ product.slug }}">View {{ product.name }} in the catalog</a>{% endif %}
+    <a class="btn ghost block" href="/tests">Order an analysis <span class="arr">→</span></a>
   </aside>
 </div>
 {% endblock %}

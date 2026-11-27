@@ -1,73 +1,96 @@
 {% extends "layout.njk" %}
 {% block main %}
+{% set ended = order.status == 'cancelled' or order.status == 'refunded' %}
 <div class="page-head"><div class="wrap">
-  <p class="eyebrow">Order {{ order.order_no }} · placed {{ order.created_at | date }}</p>
-  <h1 style="margin-top:12px">{% if order.status == 'pending' %}Thank you. One step left.{% elif order.status == 'paid' %}Payment received.{% elif order.status == 'packed' %}Packed and ready.{% elif order.status == 'shipped' %}On its way.{% elif order.status == 'completed' %}Order complete.{% elif order.status == 'refunded' %}Order refunded.{% else %}Order cancelled.{% endif %}</h1>
-  <p class="lede">{% if order.status == 'pending' %}A confirmation was sent to {{ order.email }}. Complete the payment below and this page updates by itself.{% elif order.status == 'refunded' %}The full amount of {{ order.total_cents | money }} has been returned.{% elif order.status == 'cancelled' %}Nothing further is due for this order.{% else %}Updates are sent to {{ order.email }}.{% endif %}</p>
+  <p class="eyebrow">Order tracking // placed {{ order.created_at | date }}</p>
+  <h1 class="oid" style="margin-top:14px">{{ order.order_no }}</h1>
+  <p class="lede">{% if order.status == 'awaiting_payment' %}Your order is saved. Pay the amount below and this page updates by itself.{% elif order.status == 'paid' %}Payment confirmed. Send your sample using the instructions below.{% elif order.status == 'in_transit' %}Your sample is on its way to the laboratory.{% elif order.status == 'received' %}Your sample has arrived and is logged. Analysis is scheduled.{% elif order.status == 'in_analysis' %}Your sample is being analysed.{% elif order.status == 'analysis_complete' %}Measurements are finished. The certificate is being reviewed and signed.{% elif order.status == 'certificate_issued' %}Your certificate is issued. Open it below.{% elif order.status == 'refunded' %}This order was refunded.{% else %}This order was cancelled.{% endif %}</p>
+  {% if justPlaced %}<p class="note warn" style="margin-top:22px;max-width:760px"><b>Save your order ID: {{ order.order_no }}.</b> It is the only way back to this page{% if order.email %} besides the email we sent to {{ order.email }}{% endif %}. Bookmark this page or write the ID down.</p>{% endif %}
 </div></div>
-<div class="wrap" style="padding-bottom:96px" data-order-status="{{ order.status }}" data-status-url="/order/{{ order.token }}/status.json">
-  {% if order.status != 'refunded' and order.status != 'cancelled' %}
-  <div class="track" aria-label="Order progress">
-    {% set idx = steps.indexOf(order.status) %}
-    {% for s in steps %}<div class="{% if loop.index0 <= idx %}done{% endif %} {% if loop.index0 == idx %}now{% endif %}">{{ {'pending': 'Placed', 'paid': 'Paid', 'packed': 'Packed', 'shipped': 'Shipped', 'completed': 'Delivered'}[s] }}</div>{% endfor %}
-  </div>
-  {% endif %}
-
-  {% if order.status == 'pending' and order.pay_method == 'crypto' %}
-  {% if placeholders %}<p class="note warn" style="margin-top:26px"><b>Test mode.</b> The wallet addresses are placeholders, so nothing can be paid yet. Enter the real addresses in Admin › Settings.</p>{% endif %}
-  <div class="paybox">
-    <div class="in">
-      <p class="eyebrow">Send exactly</p>
-      <div class="amount"><span data-copy-src="amount">{{ order.pay_amount }}</span> {{ order.pay_asset }}</div>
-      <p style="color:var(--panel-muted);font-size:.86rem;margin:0">{% if order.pay_asset == 'BTC' %}Rate ${{ order.pay_rate }} per BTC, fixed for this order.{% else %}Order total {{ (order.total_cents - order.adjust_cents) | money }}, lowered by {{ (0 - order.adjust_cents) | money }} so the figure is unique to you.{% endif %}</p>
-      <button class="copy" type="button" data-copy="{{ order.pay_amount }}">Copy amount</button>
-      <p class="eyebrow" style="margin-top:26px">To this {{ order.pay_asset }} address · {{ order.pay_network }}</p>
-      <div class="addr">{{ order.pay_address }}</div>
-      <button class="copy" type="button" data-copy="{{ order.pay_address }}">Copy address</button>
-      <p style="color:var(--panel-muted);font-size:.86rem;margin:22px 0 0;max-width:52ch">The exact amount is how the payment is matched to order {{ order.order_no }}. Send it in a single transaction on the {{ order.pay_network }} network and do not round it. Payments are confirmed manually, usually within a few hours.</p>
-    </div>
-    <div class="qr">{{ payQr | safe }}</div>
-  </div>
-  {% elif order.status == 'pending' and order.pay_method == 'bank' %}
-  <div class="paybox"><div class="in">
-    <p class="eyebrow">Transfer</p><div class="amount">{{ order.total_cents | money }}</div>
-    <p class="eyebrow" style="margin-top:22px">Reference (required)</p><div class="addr">{{ order.order_no }}</div><button class="copy" type="button" data-copy="{{ order.order_no }}">Copy reference</button>
-    <p class="eyebrow" style="margin-top:22px">Account</p>
-    <div class="addr">{{ S.bank_holder }}<br>IBAN {{ S.bank_iban }}{% if S.bank_bic %}<br>BIC {{ S.bank_bic }}{% endif %}{% if S.bank_name %}<br>{{ S.bank_name }}{% endif %}</div>
-  </div></div>
-  {% elif order.status == 'pending' and order.pay_method == 'card' %}
-  <div class="paybox"><div class="in">
-    <p class="eyebrow">Card payment</p><div class="amount">{{ order.total_cents | money }}</div>
-    <p style="color:var(--panel-muted);font-size:.9rem">{% if cancelledPay %}The payment was not completed. {% endif %}Your order is saved. Continue to the secure Stripe page to pay by card, Apple Pay or Google Pay.</p>
-    <form method="post" action="/order/{{ order.token }}/pay"><button class="btn" type="submit" style="background:var(--signal);border-color:var(--signal);color:var(--panel)">Pay now <span class="arr">→</span></button></form>
-  </div></div>
-  {% endif %}
-
-  {% if order.tracking_no %}<p class="note ok" style="margin-top:26px">Shipped with {{ order.tracking_carrier or 'carrier' }} · tracking number <span class="mono">{{ order.tracking_no }}</span></p>{% endif %}
-
-  <div class="two" style="margin-top:44px">
+<div class="wrap" style="padding-bottom:100px" data-order-status="{{ order.status }}" data-status-url="/order/{{ order.order_no }}/status.json">
+  <div class="two" style="margin-top:44px;align-items:start">
     <div>
-      <h2 style="font-size:1.9rem;margin-bottom:16px">Items</h2>
-      <table class="tbl"><thead><tr><th>Product</th><th>Batch certificate</th><th class="num">Amount</th></tr></thead><tbody>
-      {% for i in items %}<tr><td>{{ i.product_name }} <span class="muted">{{ i.variant_label }} × {{ i.qty }}</span></td><td class="mono">{% if i.cert_id %}<a href="/verify/{{ i.cert_id }}">{{ i.cert_id }}</a>{% else %}<span class="muted">n/a</span>{% endif %}</td><td class="num mono">{{ (i.unit_cents * i.qty) | money }}</td></tr>{% endfor %}
-      </tbody></table>
-      <div style="max-width:320px;margin-left:auto;margin-top:14px">
-        <div class="sumrow"><span>Subtotal</span><b>{{ order.subtotal_cents | money }}</b></div>
-        <div class="sumrow"><span>Shipping</span><b>{% if order.shipping_cents %}{{ order.shipping_cents | money }}{% else %}Free{% endif %}</b></div>
-        {% if order.adjust_cents %}<div class="sumrow"><span>Payment matching</span><b>{{ order.adjust_cents | money }}</b></div>{% endif %}
+      {% if order.status == 'awaiting_payment' and order.pay_method == 'crypto' %}
+      {% if placeholders %}<p class="note warn" style="margin-bottom:18px"><b>Test mode.</b> The wallet addresses are placeholders, so nothing can be paid yet. The real addresses are entered in Admin › Settings.</p>{% endif %}
+      <div class="paybox fr">
+        <div class="in">
+          <p class="eyebrow">Send exactly</p>
+          <div class="amount">{{ order.pay_amount }} <small>{{ order.pay_asset }}</small></div>
+          <p class="hint">{% if order.pay_asset == 'BTC' %}Rate ${{ order.pay_rate }} per BTC, fixed for this order.{% else %}Order total {{ order.subtotal_cents | money }}, lowered by {{ (0 - order.adjust_cents) | money }} so the figure is unique to this order.{% endif %}</p>
+          <button class="copy" type="button" data-copy="{{ order.pay_amount }}">Copy amount</button>
+          <p class="eyebrow" style="margin-top:26px">To this {{ order.pay_asset }} address // {{ order.pay_network }}</p>
+          <div class="addr">{{ order.pay_address }}</div>
+          <button class="copy" type="button" data-copy="{{ order.pay_address }}">Copy address</button>
+          <p class="hint" style="margin-top:20px">The exact amount is how the payment is matched to {{ order.order_no }}. Send it in one transaction on the {{ order.pay_network }} network and do not round it. Payments are confirmed manually, usually within a few hours.</p>
+        </div>
+        <div class="qr">{{ payQr | safe }}</div>
+      </div>
+      {% elif order.status == 'awaiting_payment' and order.pay_method == 'bank' %}
+      <div class="paybox fr"><div class="in">
+        <p class="eyebrow">Transfer</p><div class="amount">{{ order.total_cents | money }}</div>
+        <p class="eyebrow" style="margin-top:22px">Reference (required)</p><div class="addr">{{ order.order_no }}</div><button class="copy" type="button" data-copy="{{ order.order_no }}">Copy reference</button>
+        <p class="eyebrow" style="margin-top:22px">Account</p><div class="addr">{{ S.bank_holder }}<br>IBAN {{ S.bank_iban }}{% if S.bank_bic %}<br>BIC {{ S.bank_bic }}{% endif %}{% if S.bank_name %}<br>{{ S.bank_name }}{% endif %}</div>
+      </div></div>
+      {% elif order.status == 'awaiting_payment' and order.pay_method == 'card' %}
+      <div class="paybox fr"><div class="in">
+        <p class="eyebrow">Card payment</p><div class="amount">{{ order.total_cents | money }}</div>
+        <p class="hint">{% if cancelledPay %}The payment was not completed. {% endif %}Your order is saved. Continue to the secure Stripe page to pay by card, Apple Pay or Google Pay.</p>
+        <form method="post" action="/order/{{ order.order_no }}/pay" style="margin-top:16px"><button class="btn sigb" type="submit">Pay now <span class="arr">→</span></button></form>
+      </div></div>
+      {% endif %}
+
+      {% if order.status == 'paid' or order.status == 'in_transit' %}
+      <div class="ship fr">
+        <p class="eyebrow">Shipping instructions</p>
+        <h2 style="margin:12px 0 20px">Send your sample</h2>
+        {% if siteImg('sample-packaging') %}<img src="{{ siteImg('sample-packaging') }}" alt="A vial packed upright in a padded box" width="1000" height="750" loading="lazy" style="margin-bottom:22px;border:1px solid var(--line-2)">{% endif %}
+        <ol class="steps-list">
+          <li><b>Label each sample with its code.</b> Write the code on tape on the vial or on the bag it is in:{% for s in samples %} <span class="code">{{ s.sample_code }}</span>{% endfor %}. Do not write your name on it.</li>
+          <li><b>Send what the test needs.</b> One sealed, unopened vial per sample unless the test states otherwise. Do not reconstitute.</li>
+          <li><b>Pack it to survive the post.</b> Vial upright, wrapped in padding, inside a rigid box. Put a note with <span class="code">{{ order.order_no }}</span> in the box.</li>
+          <li><b>Ship tracked</b> to the laboratory address:</li>
+        </ol>
+        <div class="addr">{% if S.lab_address %}{{ S.lab_address | nl2br }}{% else %}Shipping address coming soon. It appears here as soon as it is available.{% endif %}</div>
+        {% if S.lab_address %}<button class="copy" type="button" data-copy="{{ S.lab_address }}">Copy address</button>{% endif %}
+        {% if order.status == 'paid' %}
+        <form method="post" action="/order/{{ order.order_no }}/shipped" style="margin-top:26px">
+          <p class="eyebrow" style="margin-bottom:12px">Sent it? Tell us</p>
+          <div class="grid-2"><div class="field"><label for="sh-c">Carrier <span class="opt">optional</span></label><input id="sh-c" name="carrier" type="text" maxlength="40"></div><div class="field"><label for="sh-t">Tracking number <span class="opt">optional</span></label><input id="sh-t" name="tracking" type="text" maxlength="60"></div></div>
+          <button class="btn" type="submit">Mark as shipped <span class="arr">→</span></button>
+        </form>
+        {% else %}<p class="note ok" style="margin-top:22px">Marked as shipped{% if order.inbound_tracking %} // {{ order.inbound_carrier or 'tracking' }} <span class="mono">{{ order.inbound_tracking }}</span>{% endif %}. We confirm here when it arrives.</p>{% endif %}
+      </div>
+      {% endif %}
+
+      <h2 style="font-size:1.35rem;margin:{% if order.status == 'awaiting_payment' or order.status == 'paid' or order.status == 'in_transit' %}48px{% else %}0{% endif %} 0 18px">Samples</h2>
+      <div class="scroll-x"><table class="tbl">
+        <thead><tr><th>Sample code</th><th>Analysis</th><th>Certificate</th><th class="num">Amount</th></tr></thead>
+        <tbody>{% for s in samples %}
+          <tr><td class="mono">{{ s.sample_code }}</td><td><b>{{ s.test_name }}</b>{% if s.declared_amount %} <span class="muted">{{ s.declared_amount }}</span>{% endif %}{% if s.addons.length %}<br><span class="muted mono" style="font-size:.66rem">{% for a in s.addons %}+ {{ a.name }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}</td>
+          <td class="mono">{% if s.cert %}<a class="certlink" href="/verify/{{ s.cert.public_id }}">{{ s.cert.public_id }} →</a>{% if s.cert.status == 'revoked' %} <span class="tag warn">Revoked</span>{% endif %}{% else %}<span class="muted">pending</span>{% endif %}</td><td class="num mono">{{ s.line_cents | money }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      <div style="max-width:340px;margin-left:auto;margin-top:14px">
+        {% if order.adjust_cents %}<div class="sumrow"><span>Subtotal</span><b>{{ order.subtotal_cents | money }}</b></div><div class="sumrow"><span>Payment matching</span><b>{{ order.adjust_cents | money }}</b></div>{% endif %}
         <div class="sumrow total"><span>Total</span><b>{{ order.total_cents | money }}</b></div>
       </div>
     </div>
-    <div>
-      <h2 style="font-size:1.9rem;margin-bottom:16px">Delivery</h2>
-      <dl class="dl">
-        <dt>Recipient</dt><dd style="font-family:var(--sans)">{{ order.name }}</dd>
-        <dt>Address</dt><dd style="font-family:var(--sans)">{{ order.address1 }}{% if order.address2 %}, {{ order.address2 }}{% endif %}<br>{{ order.postal }} {{ order.city }}{% if order.region %}, {{ order.region }}{% endif %}<br>{{ order.country }}</dd>
+
+    <aside>
+      <div class="tl fr">
+        <p class="eyebrow" style="margin-bottom:22px">Status timeline</p>
+        {% if ended %}<div class="tstep done now"><i></i><div><b>{{ labels[order.status] }}</b><span>{{ reached[order.status] | datetime }}</span></div></div>{% endif %}
+        {% for f in flow %}
+        <div class="tstep {% if reached[f] or (not ended and loop.index0 <= step) %}done{% endif %} {% if not ended and loop.index0 == step %}now{% endif %}"><i></i><div><b>{{ labels[f] }}</b><span>{% if reached[f] %}{{ reached[f] | datetime }}{% elif not ended and loop.index0 == step + 1 %}next{% else %}—{% endif %}</span></div></div>
+        {% endfor %}
+      </div>
+      <dl class="dl" style="margin-top:26px">
+        <dt>Order ID</dt><dd>{{ order.order_no }}</dd>
         <dt>Payment</dt><dd>{% if order.pay_method == 'crypto' %}{{ order.pay_asset }}{% elif order.pay_method == 'card' %}Card{% else %}Bank transfer{% endif %}</dd>
-        <dt>Status</dt><dd>{{ order.status | capitalize }}</dd>
+        <dt>Updates</dt><dd class="txt">{% if order.email %}By email and on this page{% else %}On this page only{% endif %}</dd>
       </dl>
-      <p class="muted" style="font-size:.88rem;margin-top:18px">Keep this page: it is your order record. Questions about this order? <a class="link" href="/contact">Contact us</a> and quote {{ order.order_no }}.</p>
-    </div>
+      <p class="hint" style="margin-top:18px">Questions about this order? <a class="ilink" href="/contact">Contact us</a> and quote {{ order.order_no }}.</p>
+    </aside>
   </div>
 </div>
 {% endblock %}

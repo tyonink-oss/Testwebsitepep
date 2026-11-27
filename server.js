@@ -23,7 +23,7 @@ env.addFilter('max', (arr) => Math.max(...arr.map(Number)));
 env.addFilter('pad', (v, n = 2) => String(v).padStart(n, '0'));
 env.addFilter('json', (v) => JSON.stringify(v));
 env.addFilter('nl2br', (v) => new nunjucks.runtime.SafeString(String(v || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/\n/g, '<br>')));
-env.addGlobal('img', images.productImage);
+env.addGlobal('siteImg', images.siteImage);
 app.set('view engine', 'njk');
 
 // ---- security headers ---------------------------------------------------------------------
@@ -39,14 +39,14 @@ app.use((req, res, next) => {
 // ---- static -------------------------------------------------------------------------------
 const staticOpts = { maxAge: config.IS_PROD ? '7d' : 0, index: false };
 app.use('/static', express.static(path.join(__dirname, 'public'), staticOpts));
-app.use('/media/products', express.static(path.join(config.DATA_DIR, 'uploads', 'products'), staticOpts));
+app.use('/media/site', express.static(path.join(config.DATA_DIR, 'uploads', 'site'), staticOpts));
 const fontDir = path.join(__dirname, 'node_modules', '@fontsource');
 app.use('/fonts/archivo-var', express.static(path.join(__dirname, 'node_modules', '@fontsource-variable', 'archivo', 'files'), { maxAge: '365d', immutable: true, index: false }));
 for (const pkg of ['doto', 'geist-sans', 'geist-mono']) {
   app.use(`/fonts/${pkg}`, express.static(path.join(fontDir, pkg, 'files'), { maxAge: '365d', immutable: true, index: false }));
 }
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/static/img/site/favicon.svg'));
-app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nSitemap: ${config.BASE_URL}/sitemap.xml\n`));
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nDisallow: /track\nSitemap: ${config.BASE_URL}/sitemap.xml\n`));
 
 // Stripe needs the raw body to check the webhook signature, so it is mounted before the parsers.
 app.post('/webhooks/stripe', express.raw({ type: 'application/json', limit: '1mb' }), (req, res, next) => require('./src/routes/checkout').stripeWebhook(req, res, next));
@@ -87,9 +87,8 @@ app.use((req, res, next) => {
 let tickerCache = { at: 0, items: [] };
 function tickerItems() {
   if (Date.now() - tickerCache.at < 30000) return tickerCache.items;
-  const rows = all(`SELECT c.public_id, c.is_demo, (SELECT payload FROM cert_revisions WHERE certificate_id = c.id ORDER BY rev DESC LIMIT 1) AS payload
-    FROM certificates c WHERE c.status = 'active' ORDER BY c.created_at DESC LIMIT 10`);
-  const items = rows.map((r) => { try { const d = JSON.parse(r.payload); return { id: r.public_id, name: d.product.name, purity: d.results.hplc_purity_pct, sample: !!r.is_demo }; } catch { return null; } }).filter(Boolean);
+  const items = require('./src/store').certificateRows({ publicOnly: true, limit: 10 }).filter((r) => r.status === 'active')
+    .map((r) => ({ id: r.public_id, name: r.substance, purity: r.purity, sample: !!r.is_demo, verdict: r.verdict }));
   tickerCache = { at: Date.now(), items };
   return items;
 }
@@ -97,12 +96,12 @@ function tickerItems() {
 // ---- per-request template context ---------------------------------------------------------
 app.use((req, res, next) => {
   const S = settings();
-  const cart = req.session.cart || {};
+  const cart = Array.isArray(req.session.cart) ? req.session.cart : [];
   res.locals.S = S;
   res.locals.brand = S.brand_name;
   res.locals.baseUrl = config.BASE_URL;
   res.locals.path = req.path;
-  res.locals.cartCount = Object.values(cart).reduce((n, q) => n + Number(q || 0), 0);
+  res.locals.cartCount = cart.length;
   res.locals.navCategories = all('SELECT slug, name FROM categories ORDER BY sort');
   res.locals.flash = req.session.flash || null;
   res.locals.year = new Date().getUTCFullYear();
@@ -114,7 +113,7 @@ app.use((req, res, next) => {
 });
 
 // ---- routes -------------------------------------------------------------------------------
-app.use(require('./src/routes/shop'));
+app.use(require('./src/routes/site'));
 app.use(require('./src/routes/verify'));
 app.use(require('./src/routes/checkout').router);
 app.use('/admin', require('./src/routes/admin'));
@@ -128,20 +127,17 @@ app.use((err, req, res, next) => {
 });
 
 // ---- first boot ---------------------------------------------------------------------------
-if (process.env.SEED_ON_FIRST_BOOT !== 'false' && !get('SELECT 1 AS x FROM products LIMIT 1')) {
+if (process.env.SEED_ON_FIRST_BOOT !== 'false' && !get('SELECT 1 AS x FROM tests LIMIT 1')) {
   const seed = require('./src/seed');
-  const r = seed.seedAll({ sampleBatches: process.env.SEED_SAMPLE_BATCHES !== 'false', wallets: false });
+  const r = seed.seedAll({ samples: process.env.SEED_SAMPLE_CERTIFICATES !== 'false', wallets: process.env.SEED_PLACEHOLDER_WALLETS === 'true' });
   seed.ensureAdmin(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
-  console.log(`[first boot] Seeded ${r.products} products and ${r.sampleCertificates} sample certificates.`);
-}
-if (!fs.existsSync(path.join(__dirname, 'public', 'img', 'products')) || fs.readdirSync(path.join(__dirname, 'public', 'img', 'products')).length === 0) {
-  require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'scripts', 'generate-images.js')], { stdio: 'inherit' });
+  console.log(`[first boot] Seeded ${r.tests} tests, ${r.addons} add-ons and ${r.sampleCertificates} sample certificates.`);
 }
 
 app.listen(config.PORT, () => {
   console.log('');
   console.log(`  ${settings().brand_name} is running`);
-  console.log(`  Storefront   ${config.BASE_URL}/`);
+  console.log(`  Site         ${config.BASE_URL}/`);
   console.log(`  Verify       ${config.BASE_URL}/verify`);
   console.log(`  Admin        ${config.BASE_URL}/admin`);
   if (!get('SELECT 1 AS x FROM admin WHERE id = 1')) console.log(`  First-run admin setup: ${config.BASE_URL}/admin/setup  (setup token: ${config.ADMIN_SETUP_TOKEN})`);

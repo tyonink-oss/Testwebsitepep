@@ -1,8 +1,8 @@
 {
-  "name": "peptide-shop",
+  "name": "daltonproof",
   "version": "1.0.0",
   "private": true,
-  "description": "Research peptide shop with signed, publicly verifiable batch certificates",
+  "description": "Independent analytical testing service with signed, publicly verifiable certificates of analysis",
   "main": "server.js",
   "engines": {
     "node": ">=22.13"
@@ -11,18 +11,14 @@
     "dev": "node --watch-path=src --watch-path=server.js --disable-warning=ExperimentalWarning server.js",
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "seed": "node --disable-warning=ExperimentalWarning scripts/seed.js",
-    "images": "node scripts/generate-images.js",
     "test": "node --disable-warning=ExperimentalWarning tests/run.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",
-    "@fontsource-variable/geist": "^5.3.0",
-    "@fontsource-variable/geist-mono": "^5.3.0",
     "@fontsource/archivo": "^5.3.0",
     "@fontsource/doto": "^5.3.0",
     "@fontsource/geist-mono": "^5.3.0",
     "@fontsource/geist-sans": "^5.3.0",
-    "@fontsource/instrument-serif": "^5.3.0",
     "express": "^4.22.3",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.1",

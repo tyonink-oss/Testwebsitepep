@@ -1,75 +1,82 @@
 'use strict';
-const { get, all, run, tx, now, setting, setSetting, audit } = require('./db');
-const { token } = require('./util');
+const { get, all, run, tx, now, audit } = require('./db');
+const { randomChars } = require('./util');
 const mail = require('./mail');
-const certs = require('./certs');
 
-const STATUSES = ['pending', 'paid', 'packed', 'shipped', 'completed', 'refunded', 'cancelled'];
-// Which moves the admin may make from each status.
-const TRANSITIONS = {
-  pending: ['paid', 'cancelled'],
-  paid: ['packed', 'shipped', 'refunded'],
-  packed: ['shipped', 'refunded'],
-  shipped: ['completed', 'refunded'],
-  completed: ['refunded'],
-  refunded: [], cancelled: [],
+// The life of an order, in the order a customer sees it.
+const FLOW = ['awaiting_payment', 'paid', 'in_transit', 'received', 'in_analysis', 'analysis_complete', 'certificate_issued'];
+const LABELS = {
+  awaiting_payment: 'Awaiting payment', paid: 'Payment confirmed', in_transit: 'Sample in transit', received: 'Sample received',
+  in_analysis: 'In analysis', analysis_complete: 'Analysis complete', certificate_issued: 'Certificate issued', cancelled: 'Cancelled', refunded: 'Refunded',
 };
-const EMAIL_FOR = { paid: 'paid', packed: 'packed', shipped: 'shipped', completed: 'completed', refunded: 'refunded', cancelled: 'cancelled' };
-
-function nextOrderNo() {
-  const n = (parseInt(setting('order_seq'), 10) || 100400) + 1 + Math.floor(Math.random() * 6);
-  setSetting('order_seq', n);
-  return String(n);
+const STATUSES = FLOW.concat(['cancelled', 'refunded']);
+// Allowed moves: forward along the flow (steps may be skipped), cancel before payment, refund after it.
+function allowed(from) {
+  if (from === 'cancelled' || from === 'refunded') return [];
+  const i = FLOW.indexOf(from);
+  const next = FLOW.slice(i + 1);
+  if (from === 'awaiting_payment') return ['paid', 'cancelled'];
+  return next.concat(['refunded']);
 }
 
-// Creates the order and reserves stock in one transaction.
-function createOrder({ customer, lines, totals, pay }) {
+const normalizeOrderNo = (input) => {
+  let s = String(input || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (s.startsWith('ORD')) s = s.slice(3);
+  return s.length === 5 ? `ORD-${s}` : '';
+};
+
+// lines: [{ test, addons:[{slug,name,price_cents}], declared_amount, lot, manufacturer, line_cents }]
+function createOrder({ email, notes, lines, subtotal, pay }) {
   return tx(() => {
-    for (const l of lines) {
-      const v = get('SELECT stock FROM variants WHERE id = ?', l.variant.id);
-      if (!v || v.stock < l.qty) throw Object.assign(new Error(`${l.variant.product_name} ${l.variant.label} is no longer available in that quantity.`), { expose: true, status: 409 });
-    }
-    const orderNo = nextOrderNo();
+    let orderNo;
+    do { orderNo = `ORD-${randomChars(5)}`; } while (get('SELECT 1 AS x FROM orders WHERE order_no = ?', orderNo));
     const at = now();
-    const total = totals.total + (pay.adjustCents || 0);
-    const info = run(`INSERT INTO orders (order_no, token, email, name, address1, address2, city, region, postal, country, phone, notes,
-        subtotal_cents, shipping_cents, adjust_cents, total_cents, pay_method, pay_asset, pay_amount, pay_address, pay_network, pay_rate, status, created_at, updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,?)`,
-      orderNo, token(18), customer.email, customer.name, customer.address1, customer.address2, customer.city, customer.region, customer.postal, customer.country, customer.phone, customer.notes,
-      totals.subtotal, totals.shipping, pay.adjustCents || 0, total, pay.method, pay.asset || '', pay.amount || '', pay.address || '', pay.network || '', pay.rate || '', at, at);
+    const info = run(`INSERT INTO orders (order_no, email, notes, subtotal_cents, adjust_cents, total_cents, pay_method, pay_asset, pay_amount, pay_address, pay_network, pay_rate, status, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'awaiting_payment',?,?)`,
+      orderNo, email || '', notes || '', subtotal, pay.adjustCents || 0, subtotal + (pay.adjustCents || 0), pay.method, pay.asset || '', pay.amount || '', pay.address || '', pay.network || '', pay.rate || '', at, at);
     const orderId = Number(info.lastInsertRowid);
-    for (const l of lines) {
-      const cert = certs.currentForProduct(l.variant.pid);
-      run('INSERT INTO order_items (order_id, variant_id, product_name, variant_label, sku, unit_cents, qty, batch_no, cert_id) VALUES (?,?,?,?,?,?,?,?,?)',
-        orderId, l.variant.id, l.variant.product_name, l.variant.label, l.variant.sku, l.variant.price_cents, l.qty,
-        cert ? cert.current.data.batch.number : '', cert ? cert.cert.public_id : '');
-      run('UPDATE variants SET stock = stock - ? WHERE id = ?', l.qty, l.variant.id);
-    }
+    lines.forEach((l, i) => {
+      run('INSERT INTO order_samples (order_id, sample_code, test_id, test_slug, test_name, price_cents, addons, declared_amount, lot, manufacturer) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        orderId, `${orderNo}-${i + 1}`, l.test.id, l.test.slug, l.test.name, l.test.price_cents, JSON.stringify(l.addons), l.declared_amount || '', l.lot || '', l.manufacturer || '');
+    });
+    run('INSERT INTO order_events (order_id, status, at, note) VALUES (?,?,?,?)', orderId, 'awaiting_payment', at, 'Order placed');
     return get('SELECT * FROM orders WHERE id = ?', orderId);
   });
 }
 
-function restock(orderId) {
-  for (const i of all('SELECT * FROM order_items WHERE order_id = ?', orderId)) {
-    if (i.variant_id) run('UPDATE variants SET stock = stock + ? WHERE id = ?', i.qty, i.variant_id);
-  }
+function samplesOf(orderId) {
+  return all('SELECT * FROM order_samples WHERE order_id = ? ORDER BY id', orderId).map((s) => {
+    let addons = []; try { addons = JSON.parse(s.addons); } catch { /* shown without add-ons */ }
+    const cert = get("SELECT public_id, status FROM certificates WHERE sample_id = ? ORDER BY id DESC LIMIT 1", s.id);
+    return { ...s, addons, line_cents: s.price_cents + addons.reduce((n, a) => n + a.price_cents, 0), cert };
+  });
 }
+const eventsOf = (orderId) => all('SELECT * FROM order_events WHERE order_id = ? ORDER BY id', orderId);
 
-// Moves an order to a new status, restocks on cancel, and sends the matching email.
-async function setStatus(orderId, status, { actor = 'system', ip = '', reference, tracking_carrier, tracking_no, notify = true } = {}) {
+// Moves an order to a new status, records the timestamped event and sends the matching email.
+async function setStatus(orderId, status, { actor = 'system', ip = '', note = '', reference, carrier, tracking, notify = true } = {}) {
   const order = get('SELECT * FROM orders WHERE id = ?', orderId);
   if (!order) throw new Error('Order not found');
   if (order.status === status) return order;
-  if (!TRANSITIONS[order.status].includes(status)) throw Object.assign(new Error(`An order that is ${order.status} cannot be moved to ${status}.`), { expose: true, status: 409 });
+  if (!allowed(order.status).includes(status)) throw Object.assign(new Error(`An order that is "${LABELS[order.status]}" cannot be moved to "${LABELS[status]}".`), { expose: true, status: 409 });
   tx(() => {
     run('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?', status, now(), orderId);
-    if (status === 'paid') run('UPDATE orders SET paid_at = ?, pay_reference = CASE WHEN ? != \'\' THEN ? ELSE pay_reference END WHERE id = ?', now(), reference || '', reference || '', orderId);
-    if (status === 'shipped') run('UPDATE orders SET tracking_carrier = ?, tracking_no = ? WHERE id = ?', tracking_carrier || order.tracking_carrier, tracking_no || order.tracking_no, orderId);
-    if (status === 'cancelled') restock(orderId);
-    audit(actor, `order.${status}`, 'order', order.order_no, reference || tracking_no || '', ip);
+    if (status === 'paid' && reference) run('UPDATE orders SET pay_reference = ? WHERE id = ?', reference, orderId);
+    if (status === 'in_transit' && (carrier || tracking)) run('UPDATE orders SET inbound_carrier = ?, inbound_tracking = ? WHERE id = ?', carrier || '', tracking || '', orderId);
+    run('INSERT INTO order_events (order_id, status, at, note) VALUES (?,?,?,?)', orderId, status, now(), String(note || '').slice(0, 300));
+    audit(actor, `order.${status}`, 'order', order.order_no, reference || tracking || note || '', ip);
   });
-  if (notify && EMAIL_FOR[status]) await mail.sendOrderEmail(orderId, EMAIL_FOR[status]);
+  if (notify && order.email) await mail.sendOrderEmail(orderId, status);
   return get('SELECT * FROM orders WHERE id = ?', orderId);
 }
 
-module.exports = { STATUSES, TRANSITIONS, createOrder, setStatus };
+// Called after a certificate is issued: once every sample has one, the order is complete.
+async function syncCertificateStatus(orderId, actor = 'system') {
+  const order = get('SELECT * FROM orders WHERE id = ?', orderId);
+  if (!order || ['cancelled', 'refunded', 'awaiting_payment', 'certificate_issued'].includes(order.status)) return order;
+  const open = get(`SELECT COUNT(*) AS n FROM order_samples s WHERE s.order_id = ? AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active')`, orderId).n;
+  if (open === 0) return setStatus(orderId, 'certificate_issued', { actor, note: 'All certificates issued' });
+  return order;
+}
+
+module.exports = { FLOW, LABELS, STATUSES, allowed, normalizeOrderNo, createOrder, samplesOf, eventsOf, setStatus, syncCertificateStatus };

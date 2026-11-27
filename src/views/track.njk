@@ -1,0 +1,25 @@
+{% extends "layout.njk" %}
+{% block head %}<link rel="stylesheet" href="/static/css/cert.css?v=20">{% endblock %}
+{% block main %}
+<section class="verify-hero">
+  <div class="wrap">
+    <p class="eyebrow">Order tracking // no account needed</p>
+    <h1 style="margin-top:18px"><span data-scramble>Track an order</span></h1>
+    <p class="lede">Enter the order ID you received at checkout. You will see every step with its date, from payment to the issued certificate.</p>
+    <form class="vform fr" action="/track" method="get">
+      <span class="pr" aria-hidden="true">&gt;</span>
+      <label class="sr" for="tid">Order ID</label>
+      <input id="tid" name="id" type="text" value="{{ query }}" placeholder="ORD-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus>
+      <button type="submit">Track →</button>
+    </form>
+    {% if notFound %}<p class="msg" role="alert">No order matches “{{ query }}”. Order IDs have the form ORD-XXXXX and never contain the letters I, L, O or the digits 0 and 1.</p>{% endif %}
+    {% if error %}<p class="msg" role="alert">{{ error }}</p>{% endif %}
+  </div>
+</section>
+<section>
+  <div class="wrap two">
+    <div><p class="eyebrow">Looking for a result?</p><h2 style="margin:14px 0 18px">Certificates have their own ID.</h2><p class="lede">Once your analysis is issued, the certificate ID appears on your order page. Anyone you share it with can check it.</p><p style="margin-top:22px"><a class="link" href="/verify">Verify a certificate →</a></p></div>
+    <div><p class="eyebrow">Not ordered yet?</p><h2 style="margin:14px 0 18px">Start with a test.</h2><p class="lede">Choose the substance, pay, and you receive the address and a sample code within minutes.</p><p style="margin-top:22px"><a class="link" href="/tests">Open the test catalog →</a></p></div>
+  </div>
+</section>
+{% endblock %}

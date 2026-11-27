@@ -1,15 +1,16 @@
 {% extends "layout.njk" %}
 {% block main %}
-<div class="page-head"><div class="wrap"><p class="eyebrow">Terms of sale</p><h1 style="margin-top:12px">Terms</h1></div></div>
+<div class="page-head"><div class="wrap"><p class="eyebrow">Terms of service</p><h1 style="margin-top:14px">Terms</h1></div></div>
 <div class="wrap prose">
-  <p class="note">These terms are a working template. Have them reviewed for the jurisdiction the company operates in before the shop opens.</p>
-  <h2>1. Seller</h2><p>{% if S.company_name %}{{ S.company_name }}, {{ S.company_address }}{% if S.company_reg %}, registration {{ S.company_reg }}{% endif %}.{% else %}Company details coming soon.{% endif %}</p>
-  <h2>2. Research use only</h2><p>All products are sold exclusively for laboratory research. They are not medicines, foods, dietary supplements or cosmetics and must not be used in or on humans or animals. By ordering you confirm that you are at least 18 years old, that you buy for research purposes and that you are permitted to receive the materials at the delivery address.</p>
-  <h2>3. Orders and prices</h2><p>Prices are in US dollars. An order is accepted when payment has been confirmed. We may decline or cancel an order, in which case any payment received is returned.</p>
-  <h2>4. Payment</h2><p>Payment methods are shown at checkout. Crypto payments must be made in a single transaction for the exact amount shown. Network fees are paid by the sender.</p>
-  <h2>5. Delivery</h2><p>Risk passes to the buyer on handover to the carrier. Delivery times are estimates. See <a href="/shipping">shipping</a>.</p>
-  <h2>6. Returns and refunds</h2><p>Because the materials are sealed research products, opened items cannot be returned. Unopened items damaged in transit, or items that do not match the order, are replaced or refunded when reported within 14 days of delivery.</p>
-  <h2>7. Certificates</h2><p>Certificates describe the batch named on them at the time of analysis. They are published at <a href="/verify">/verify</a>; the live record prevails over any printed copy.</p>
-  <h2>8. Liability</h2><p>To the extent permitted by law, liability is limited to the price paid for the products concerned. Nothing in these terms limits liability that cannot be limited by law.</p>
+  <p class="note">These terms are a working template. Have them reviewed for the jurisdiction the company operates in before the service opens.</p>
+  <h2>1. Provider</h2><p>{% if S.company_name %}{{ S.company_name }}, {{ S.company_address }}{% if S.company_reg %}, registration {{ S.company_reg }}{% endif %}.{% else %}Company details coming soon.{% endif %}</p>
+  <h2>2. The service</h2><p>We perform analytical tests on samples submitted by customers and report the results as certificates of analysis. We do not sell, supply or broker any substance.</p>
+  <h2>3. Your samples</h2><p>By submitting a sample you confirm that it is yours to submit, that you may lawfully possess and post it where you are, and that it is packaged as instructed. We may refuse or dispose of samples that arrive damaged, unlabelled or unsafe to handle.</p>
+  <h2>4. Orders and payment</h2><p>Prices are in US dollars. An analysis is scheduled once payment is confirmed and the sample has arrived. Crypto payments must be made in one transaction for the exact amount shown; network fees are paid by the sender.</p>
+  <h2>5. Results</h2><p>Results relate only to the sample as received. Lot numbers and manufacturer names are reproduced as declared by the submitter and are not verified. A certificate is not a statement about safety, legality or suitability for any use, and is not medical advice.</p>
+  <h2>6. Certificates</h2><p>Certificates are issued as signed digital records; the live record prevails over any printed or saved copy. We may issue a corrected revision or revoke a certificate if an error is found; both remain visible.</p>
+  <h2>7. Refunds</h2><p>An order can be cancelled and refunded in full until the sample has been received. After analysis has started, fees are not refundable; if a measurement fails for a reason on our side, it is repeated at no charge.</p>
+  <h2>8. Sample retention</h2><p>Remaining material is kept for 30 days after the certificate is issued and then destroyed. Samples are not returned.</p>
+  <h2>9. Liability</h2><p>To the extent permitted by law, liability is limited to the fee paid for the analysis concerned. Nothing in these terms limits liability that cannot be limited by law.</p>
 </div>
 {% endblock %}

@@ -26,57 +26,95 @@ CREATE TABLE IF NOT EXISTS categories (
   sort INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE IF NOT EXISTS products (
+-- An orderable analysis: one substance (or a blind screening) with its method and price.
+CREATE TABLE IF NOT EXISTS tests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   slug TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
   category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
-  kind TEXT NOT NULL DEFAULT 'peptide',          -- peptide | water | supply
-  art TEXT NOT NULL DEFAULT 'vial',              -- which line-art placeholder family is used
+  kind TEXT NOT NULL DEFAULT 'substance',        -- substance | blend | blind
   cas TEXT NOT NULL DEFAULT '',
   formula TEXT NOT NULL DEFAULT '',
   mol_weight REAL,
-  sequence TEXT NOT NULL DEFAULT '',
+  aka TEXT NOT NULL DEFAULT '',
   summary TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',
-  storage TEXT NOT NULL DEFAULT '',
-  image TEXT NOT NULL DEFAULT '',                -- base filename without extension
+  method TEXT NOT NULL DEFAULT '',
+  detection_limit TEXT NOT NULL DEFAULT '',
+  sample_requirement TEXT NOT NULL DEFAULT '',
+  price_cents INTEGER NOT NULL,
+  turnaround_days INTEGER NOT NULL DEFAULT 5,
   active INTEGER NOT NULL DEFAULT 1,
   sort INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS variants (
+CREATE TABLE IF NOT EXISTS addons (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-  sku TEXT NOT NULL UNIQUE,
-  label TEXT NOT NULL,
-  amount_mg REAL,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
   price_cents INTEGER NOT NULL,
-  stock INTEGER NOT NULL DEFAULT 0,
-  sort INTEGER NOT NULL DEFAULT 0,
-  active INTEGER NOT NULL DEFAULT 1
+  active INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE IF NOT EXISTS batches (
+CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-  variant_id INTEGER REFERENCES variants(id) ON DELETE SET NULL,
-  batch_no TEXT NOT NULL UNIQUE,
-  manufactured_on TEXT NOT NULL DEFAULT '',
-  tested_on TEXT NOT NULL DEFAULT '',
-  is_current INTEGER NOT NULL DEFAULT 1,
-  is_demo INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
+  order_no TEXT NOT NULL UNIQUE,                 -- ORD-XXXXX, the only handle a customer needs
+  email TEXT NOT NULL DEFAULT '',                -- optional
+  notes TEXT NOT NULL DEFAULT '',
+  subtotal_cents INTEGER NOT NULL,
+  adjust_cents INTEGER NOT NULL DEFAULT 0,       -- matching offset applied to crypto payments
+  total_cents INTEGER NOT NULL,
+  pay_method TEXT NOT NULL,                      -- crypto | card | bank
+  pay_asset TEXT NOT NULL DEFAULT '',
+  pay_amount TEXT NOT NULL DEFAULT '',
+  pay_address TEXT NOT NULL DEFAULT '',
+  pay_network TEXT NOT NULL DEFAULT '',
+  pay_rate TEXT NOT NULL DEFAULT '',
+  pay_reference TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'awaiting_payment',
+  inbound_carrier TEXT NOT NULL DEFAULT '',      -- how the customer shipped the sample
+  inbound_tracking TEXT NOT NULL DEFAULT '',
+  stripe_session TEXT NOT NULL DEFAULT '',
+  admin_note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- One row per sample the customer sends in. sample_code goes on the vial.
+CREATE TABLE IF NOT EXISTS order_samples (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  sample_code TEXT NOT NULL UNIQUE,
+  test_id INTEGER,
+  test_slug TEXT NOT NULL,
+  test_name TEXT NOT NULL,
+  price_cents INTEGER NOT NULL,
+  addons TEXT NOT NULL DEFAULT '[]',             -- JSON [{slug,name,price_cents}]
+  declared_amount TEXT NOT NULL DEFAULT '',
+  lot TEXT NOT NULL DEFAULT '',
+  manufacturer TEXT NOT NULL DEFAULT ''
+);
+
+-- Timestamped status history shown on the tracking page.
+CREATE TABLE IF NOT EXISTS order_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  at TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT ''
 );
 
 -- A certificate is a public ID plus an append-only chain of signed revisions.
 CREATE TABLE IF NOT EXISTS certificates (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   public_id TEXT NOT NULL UNIQUE,
-  batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+  sample_id INTEGER REFERENCES order_samples(id) ON DELETE SET NULL,
   status TEXT NOT NULL DEFAULT 'active',         -- active | revoked
   is_demo INTEGER NOT NULL DEFAULT 0,
+  is_public INTEGER NOT NULL DEFAULT 0,          -- listed on the public results page
   revoked_at TEXT NOT NULL DEFAULT '',
   revoke_reason TEXT NOT NULL DEFAULT '',
   lab_report_file TEXT NOT NULL DEFAULT '',
@@ -102,54 +140,6 @@ BEGIN SELECT RAISE(ABORT, 'certificate revisions are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS cert_revisions_no_delete BEFORE DELETE ON cert_revisions
 WHEN (SELECT is_demo FROM certificates WHERE id = OLD.certificate_id) = 0
 BEGIN SELECT RAISE(ABORT, 'certificate revisions are immutable'); END;
-
-CREATE TABLE IF NOT EXISTS orders (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  order_no TEXT NOT NULL UNIQUE,
-  token TEXT NOT NULL UNIQUE,
-  email TEXT NOT NULL,
-  name TEXT NOT NULL,
-  address1 TEXT NOT NULL,
-  address2 TEXT NOT NULL DEFAULT '',
-  city TEXT NOT NULL,
-  region TEXT NOT NULL DEFAULT '',
-  postal TEXT NOT NULL,
-  country TEXT NOT NULL,
-  phone TEXT NOT NULL DEFAULT '',
-  notes TEXT NOT NULL DEFAULT '',
-  subtotal_cents INTEGER NOT NULL,
-  shipping_cents INTEGER NOT NULL,
-  adjust_cents INTEGER NOT NULL DEFAULT 0,       -- matching offset applied to crypto payments
-  total_cents INTEGER NOT NULL,
-  pay_method TEXT NOT NULL,                      -- crypto | card | bank
-  pay_asset TEXT NOT NULL DEFAULT '',            -- BTC | USDT | USDC
-  pay_amount TEXT NOT NULL DEFAULT '',           -- exact amount in the asset, as shown to the customer
-  pay_address TEXT NOT NULL DEFAULT '',
-  pay_network TEXT NOT NULL DEFAULT '',
-  pay_rate TEXT NOT NULL DEFAULT '',
-  pay_reference TEXT NOT NULL DEFAULT '',        -- tx hash, Stripe payment intent, bank reference
-  status TEXT NOT NULL DEFAULT 'pending',        -- pending | paid | packed | shipped | completed | refunded | cancelled
-  paid_at TEXT NOT NULL DEFAULT '',
-  tracking_carrier TEXT NOT NULL DEFAULT '',
-  tracking_no TEXT NOT NULL DEFAULT '',
-  stripe_session TEXT NOT NULL DEFAULT '',
-  admin_note TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS order_items (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  variant_id INTEGER,
-  product_name TEXT NOT NULL,
-  variant_label TEXT NOT NULL,
-  sku TEXT NOT NULL,
-  unit_cents INTEGER NOT NULL,
-  qty INTEGER NOT NULL,
-  batch_no TEXT NOT NULL DEFAULT '',
-  cert_id TEXT NOT NULL DEFAULT ''
-);
 
 CREATE TABLE IF NOT EXISTS emails (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -182,11 +172,11 @@ CREATE TABLE IF NOT EXISTS verify_log (
   found INTEGER NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_variants_product ON variants(product_id);
-CREATE INDEX IF NOT EXISTS idx_batches_product ON batches(product_id);
+CREATE INDEX IF NOT EXISTS idx_tests_cat ON tests(category_id);
+CREATE INDEX IF NOT EXISTS idx_samples_order ON order_samples(order_id);
+CREATE INDEX IF NOT EXISTS idx_events_order ON order_events(order_id);
 CREATE INDEX IF NOT EXISTS idx_revs_cert ON cert_revisions(certificate_id);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
-CREATE INDEX IF NOT EXISTS idx_items_order ON order_items(order_id);
 `);
 
 // ---- tiny query helpers -------------------------------------------------------------------
@@ -211,7 +201,7 @@ const DEFAULTS = {
   cert_prefix: config.CERT_PREFIX,
   company_name: '', company_address: '', company_reg: '', company_vat: '', company_country: '',
   contact_email: '',
-  lab_name: '', lab_accreditation: '',
+  lab_address: '', lab_accreditation: '', turnaround_target_days: '5',
   pay_crypto_enabled: '1', pay_card_enabled: '0', pay_bank_enabled: '0',
   btc_address: '', usdt_address: '', usdt_network: 'TRC-20 (Tron)', usdc_address: '', usdc_network: 'ERC-20 (Ethereum)',
   wallets_are_placeholders: '0',
@@ -219,9 +209,6 @@ const DEFAULTS = {
   stripe_secret_key: '', stripe_publishable_key: '', stripe_webhook_secret: '',
   bank_holder: '', bank_iban: '', bank_bic: '', bank_name: '',
   smtp_host: '', smtp_port: '587', smtp_user: '', smtp_pass: '', smtp_secure: '0', mail_from: '',
-  shipping_flat_cents: '995', shipping_free_over_cents: '15000',
-  low_stock_threshold: '5',
-  order_seq: '100400',
 };
 function setting(key) {
   const row = get('SELECT value FROM settings WHERE key = ?', key);

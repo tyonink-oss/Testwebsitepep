@@ -4,7 +4,21 @@
 // rendering of it, so the same record always draws the same chromatogram.
 const { mulberry32 } = require('./util');
 
+// A trace exported from the instrument is plotted as it is; peak heights are read off the data.
+function fromInstrument(hplc) {
+  const points = hplc.trace.map((p) => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 10) / 10]);
+  const run = Number(hplc.run_min) || Math.ceil(points[points.length - 1][0]);
+  const yMax = Math.max(...points.map((p) => p[1]));
+  const list = (hplc.peaks || []).map((p) => ({ rt: Number(p.rt), area_pct: Number(p.area_pct), name: p.name || '' })).filter((p) => p.rt > 0 && p.area_pct > 0).sort((a, b) => a.rt - b.rt);
+  const main = list.reduce((m, p) => (p.area_pct > (m ? m.area_pct : 0) ? p : m), null);
+  return {
+    run, points, yMax,
+    peaks: list.map((p) => ({ ...p, height: Math.max(0, ...points.filter((q) => Math.abs(q[0] - p.rt) <= 0.15).map((q) => q[1])), is_main: p === main })),
+  };
+}
+
 function buildTrace(hplc) {
+  if (Array.isArray(hplc.trace) && hplc.trace.length > 10) return fromInstrument(hplc);
   const run = Number(hplc.run_min) || 20;
   const peaks = (hplc.peaks || []).map((p) => ({ ...p, rt: Number(p.rt), area_pct: Number(p.area_pct) }))
     .filter((p) => p.rt > 0 && p.rt < run && p.area_pct > 0).sort((a, b) => a.rt - b.rt);

@@ -1,0 +1,35 @@
+{% extends "layout.njk" %}
+{% block main %}
+<div class="page-head"><div class="wrap">
+  <p class="crumbs"><a href="/">Home</a><span>/</span><a href="/tests">Tests</a>{% if cat %}<span>/</span>{{ cat.name }}{% endif %}</p>
+  <h1>{% if cat %}{{ cat.name }}{% elif q %}Results for “{{ q }}”{% else %}Test catalog{% endif %}</h1>
+  <p class="lede">{% if cat %}{{ cat.blurb }}{% else %}One analysis per sample. Every test reports identity and purity; add endotoxin, sterility, heavy metals or contamination screening on the next step.{% endif %}</p>
+</div></div>
+<div class="wrap shop">
+  <aside class="filters" aria-label="Substance classes">
+    <h4>Substance class</h4>
+    <ul>
+      <li><a href="/tests" {% if not cat %}aria-current="true"{% endif %}>All tests</a></li>
+      {% for c in categories %}<li><a href="/tests/{{ c.slug }}" {% if cat and cat.slug == c.slug %}aria-current="true"{% endif %}>{{ c.name }}</a></li>{% endfor %}
+    </ul>
+    <h4>Not sure what you have?</h4>
+    <p class="muted" style="font-size:.86rem">A <a class="ilink" href="/tests/blind-screening">blind screening</a> identifies the compound first and quantifies it after.</p>
+  </aside>
+  <div>
+    <div class="toolbar">
+      <span class="eyebrow">{{ total }} test{% if total != 1 %}s{% endif %}</span>
+      <form method="get" action="{{ path }}">
+        <label class="sr" for="fq">Search</label><input id="fq" type="search" name="q" value="{{ q }}" placeholder="Substance, CAS or alias">
+        <label class="sr" for="sort">Sort</label>
+        <select id="sort" name="sort" data-autosubmit>
+          <option value="" {% if not sort %}selected{% endif %}>Catalog order</option><option value="name" {% if sort == 'name' %}selected{% endif %}>Name A–Z</option>
+          <option value="price-asc" {% if sort == 'price-asc' %}selected{% endif %}>Price, low to high</option><option value="price-desc" {% if sort == 'price-desc' %}selected{% endif %}>Price, high to low</option>
+        </select>
+        <noscript><button class="btn small" type="submit">Apply</button></noscript>
+      </form>
+    </div>
+    {% if items.length %}<div class="grid three">{% for t in items %}{% include "partials/tcard.njk" %}{% endfor %}</div>
+    {% else %}<div class="empty"><h3>No test matches</h3><p class="muted" style="margin-top:12px">Try another name or CAS number, <a class="ilink" href="/tests">view the full catalog</a>, or order a <a class="ilink" href="/tests/blind-screening">blind screening</a>.</p></div>{% endif %}
+  </div>
+</div>
+{% endblock %}
