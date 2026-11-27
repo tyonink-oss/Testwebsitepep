@@ -12,7 +12,7 @@
 .led.bad { color: #000; background: var(--sig); } .led.bad i { background: #000; } .led.dim i { background: var(--dim); } .led.dim { color: var(--muted); }
 .readout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 0; border-bottom: 1px solid var(--line-2); }
 .readout > div:first-child { padding: clamp(34px, 5vw, 70px) clamp(20px, 4vw, 56px) clamp(30px, 4vw, 52px) 0; border-right: 1px solid var(--line-2); }
-.readout h1 { font-size: clamp(2.4rem, 6.6vw, 6rem); margin: 18px 0 14px; overflow-wrap: anywhere; }
+.readout h1 { font-size: clamp(2rem, 4.3vw, 4.3rem); margin: 18px 0 14px; overflow-wrap: break-word; }
 .readout .pres { font-family: var(--mono); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .verdict { display: inline-flex; align-items: center; gap: 16px; margin-top: 30px; background: var(--ink); color: #000; padding: 14px 22px 14px 18px; font-family: var(--display); font-weight: 760; font-stretch: 125%; font-size: 1.05rem; letter-spacing: .06em; text-transform: uppercase; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
 .verdict::before { content: ""; width: 12px; height: 12px; background: var(--sig); }
@@ -42,7 +42,7 @@
 .finger { padding: 20px 0 20px 26px; border-left: 1px solid var(--line-2); display: flex; gap: 18px; align-items: center; }
 .finger svg { width: 132px; height: 132px; } .finger rect { fill: var(--ink); } .finger rect.o { fill: var(--sig); }
 .js .finger rect { opacity: 0; transition: opacity .3s; } .js .finger.on rect { opacity: 1; }
-.finger p { font-family: var(--mono); font-size: .58rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 0; max-width: 17ch; line-height: 1.8; } .finger p b { color: var(--ink); font-weight: 400; display: block; }
+.finger p { font-family: var(--mono); font-size: .58rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0; width: 190px; line-height: 1.8; } .finger p b { color: var(--ink); font-weight: 400; display: block; }
 /* tiles */
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line-2); }
 .tile { padding: 22px 22px 24px; border-right: 1px solid var(--line-2); position: relative; min-width: 0; transition: background .3s; } .tile:first-child { padding-left: 0; } .tile:last-child { border-right: 0; } .tile:hover { background: var(--panel); }

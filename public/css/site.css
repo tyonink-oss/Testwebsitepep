@@ -259,7 +259,7 @@ section { padding: clamp(60px, 8vw, 120px) 0; position: relative; }
 .gallery .main img { width: 100%; height: 100%; object-fit: cover; transition: opacity .3s; }
 .thumbs { display: flex; gap: 8px; margin-top: 8px; }
 .thumbs button { width: 88px; aspect-ratio: 1; padding: 0; border: 1px solid var(--line-2); background: var(--bg-2); cursor: pointer; overflow: hidden; transition: border-color .2s; } .thumbs button[aria-pressed=true] { border-color: var(--sig); }
-.pdp h1 { font-size: clamp(2.1rem, 4.4vw, 3.9rem); margin: 6px 0 16px; overflow-wrap: anywhere; }
+.pdp h1 { font-size: clamp(1.9rem, 3.6vw, 3.4rem); margin: 6px 0 16px; overflow-wrap: break-word; }
 .sizes { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 22px; }
 .sizes label { margin: 0; cursor: pointer; } .sizes input { position: absolute; opacity: 0; pointer-events: none; }
 .sizes span { display: flex; flex-direction: column; gap: 5px; min-width: 112px; padding: 12px 14px; border: 1px solid var(--line-2); background: var(--bg-2); font-family: var(--mono); font-size: .86rem; letter-spacing: .04em; text-transform: none; color: var(--ink); transition: border-color .2s, background .2s, color .2s; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
@@ -433,7 +433,8 @@ legend.small::before { content: ""; width: 6px; height: 6px; background: var(--s
 @media (max-width: 560px) { .flow, .addgrid { grid-template-columns: 1fr; } .sline { grid-template-columns: auto 1fr; } .sline .amt { grid-column: 2; } .tcard { min-height: 0; } }
 
 /* Doto draws "." and "," as a cross of dots, which reads as a plus sign. Those two glyphs come from the mono face instead. */
-@font-face { font-family: "Doto"; src: url("/fonts/geist-mono/geist-mono-latin-800-normal.woff2") format("woff2"); font-weight: 700 900; font-display: swap; unicode-range: U+002C, U+002E; }
+@font-face { font-family: "Doto"; src: url("/fonts/geist-mono/geist-mono-latin-800-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+002C, U+002E; }
+@font-face { font-family: "Doto"; src: url("/fonts/geist-mono/geist-mono-latin-800-normal.woff2") format("woff2"); font-weight: 900; font-display: swap; unicode-range: U+002C, U+002E; }
 
 /* hairline grids without filler cells: borders on the cells, not a background on the container */
 .grid, .cats, .addgrid, .flow, .steps { background: none; border: 0; gap: 0; padding: 0 1px 1px 0; }
