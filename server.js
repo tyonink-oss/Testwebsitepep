@@ -41,7 +41,8 @@ const staticOpts = { maxAge: config.IS_PROD ? '7d' : 0, index: false };
 app.use('/static', express.static(path.join(__dirname, 'public'), staticOpts));
 app.use('/media/products', express.static(path.join(config.DATA_DIR, 'uploads', 'products'), staticOpts));
 const fontDir = path.join(__dirname, 'node_modules', '@fontsource');
-for (const pkg of ['instrument-serif', 'geist-sans', 'geist-mono']) {
+app.use('/fonts/archivo-var', express.static(path.join(__dirname, 'node_modules', '@fontsource-variable', 'archivo', 'files'), { maxAge: '365d', immutable: true, index: false }));
+for (const pkg of ['doto', 'geist-sans', 'geist-mono']) {
   app.use(`/fonts/${pkg}`, express.static(path.join(fontDir, pkg, 'files'), { maxAge: '365d', immutable: true, index: false }));
 }
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/static/img/site/favicon.svg'));
@@ -82,6 +83,17 @@ app.use((req, res, next) => {
   next();
 });
 
+// Latest ledger entries for the status bar, refreshed every 30 s.
+let tickerCache = { at: 0, items: [] };
+function tickerItems() {
+  if (Date.now() - tickerCache.at < 30000) return tickerCache.items;
+  const rows = all(`SELECT c.public_id, c.is_demo, (SELECT payload FROM cert_revisions WHERE certificate_id = c.id ORDER BY rev DESC LIMIT 1) AS payload
+    FROM certificates c WHERE c.status = 'active' ORDER BY c.created_at DESC LIMIT 10`);
+  const items = rows.map((r) => { try { const d = JSON.parse(r.payload); return { id: r.public_id, name: d.product.name, purity: d.results.hplc_purity_pct, sample: !!r.is_demo }; } catch { return null; } }).filter(Boolean);
+  tickerCache = { at: Date.now(), items };
+  return items;
+}
+
 // ---- per-request template context ---------------------------------------------------------
 app.use((req, res, next) => {
   const S = settings();
@@ -94,6 +106,7 @@ app.use((req, res, next) => {
   res.locals.navCategories = all('SELECT slug, name FROM categories ORDER BY sort');
   res.locals.flash = req.session.flash || null;
   res.locals.year = new Date().getUTCFullYear();
+  res.locals.ticker = tickerItems();
   res.locals.hasSampleData = !!get('SELECT 1 AS x FROM certificates WHERE is_demo = 1 LIMIT 1');
   if (req.session.flash) delete req.session.flash;
   req.flash = (type, text) => { req.session.flash = { type, text }; };

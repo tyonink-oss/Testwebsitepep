@@ -1,12 +1,13 @@
 {% extends "layout.njk" %}
-{% block head %}<link rel="stylesheet" href="/static/css/cert.css?v=7">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/cert.css?v=12">{% endblock %}
 {% block main %}
 <section class="verify-hero">
   <div class="wrap">
-    <p class="eyebrow">Certificate lookup · no account needed</p>
-    <h1 style="margin-top:14px">Verify a certificate</h1>
+    <p class="eyebrow">Certificate lookup // no account needed</p>
+    <h1 style="margin-top:18px"><span data-scramble>Verify a certificate</span></h1>
     <p class="lede">Enter the ID printed on the vial label or the certificate, or the batch number. The record is loaded from the ledger and its signature is checked again as the page loads.</p>
-    <form class="vform" action="/verify" method="get">
+    <form class="vform fr" action="/verify" method="get">
+      <span class="pr" aria-hidden="true">&gt;</span>
       <label class="sr" for="vid">Certificate ID or batch number</label>
       <input id="vid" name="id" type="text" value="{{ query }}" placeholder="{{ prefix }}-XXXXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus>
       <button type="submit">Verify →</button>

@@ -35,6 +35,37 @@ router.get('/verify', (req, res) => {
   res.status(404).render('verify', { title: 'Verify a certificate', prefix: prefix(), recent: recentCertificates(5), query: raw, notFound: true });
 });
 
+// Fractions (0..1) for the three gauge rings.
+function gaugeValues(data) {
+  const R = data.results, spec = data.specification;
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  return {
+    purity: clamp(((R.hplc_purity_pct || 0) - 95) / 5).toFixed(4),
+    content: R.content_mg !== null && R.label_mg ? clamp(R.content_mg / R.label_mg / 1.2).toFixed(4) : '0',
+    endotoxin: R.endotoxin.value_eu_mg !== null ? clamp(1 - R.endotoxin.value_eu_mg / spec.endotoxin_max_eu_mg).toFixed(4) : '0',
+  };
+}
+// 16 x 16 cells from the 256 bits of the record hash; cells in the first two rows carry the accent.
+function fingerprint(hashHex) {
+  const cells = [];
+  const bytes = Buffer.from(hashHex, 'hex');
+  for (let i = 0; i < 256; i++) {
+    if ((bytes[i >> 3] >> (7 - (i & 7))) & 1) cells.push({ x: (i % 16) + 0.09, y: Math.floor(i / 16) + 0.09, o: bytes[i >> 3] % 7 === 0, d: Math.round((i % 16) * 22 + Math.floor(i / 16) * 34) });
+  }
+  return cells;
+}
+// Positions of the observed ions on an m/z axis.
+function msAxis(ions) {
+  if (!ions.length) return { ions: [], ticks: [] };
+  const mzs = ions.map((i) => i.mz);
+  const lo = Math.floor((Math.min(...mzs) - 120) / 100) * 100, hi = Math.ceil((Math.max(...mzs) + 120) / 100) * 100;
+  const x = (v) => Math.round((30 + (v - Math.max(0, lo)) / (hi - Math.max(0, lo)) * 750) * 10) / 10;
+  const step = (hi - lo) > 1600 ? 400 : (hi - lo) > 800 ? 200 : 100;
+  const ticks = [];
+  for (let v = Math.max(0, lo); v <= hi; v += step) ticks.push({ v, x: x(v) });
+  return { ions: ions.map((i) => ({ ...i, x: x(i.mz) })), ticks };
+}
+
 function pickRevision(c, revParam) {
   const n = parseInt(revParam, 10);
   return (n && c.revisions.find((r) => r.rev === n)) || c.current;
@@ -101,6 +132,10 @@ router.get('/verify/:id', (req, res) => {
     title: `${data.product.name} · ${id}`,
     c, rev, data, R: data.results, verifyUrl,
     isLatest: rev.rev === c.current.rev,
+    dots: ' . '.repeat(60),
+    gauge: gaugeValues(data),
+    finger: fingerprint(rev.hash),
+    ms: msAxis(data.results.ms.ions || []),
     mainRt: (trace.peaks.find((p) => p.is_main) || { rt: 0 }).rt,
     qrSvg: qr.svg(verifyUrl),
     chart: {

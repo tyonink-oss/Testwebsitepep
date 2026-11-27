@@ -34,7 +34,7 @@
     $$('[data-w]', el).forEach(function (b) { b.style.width = Math.max(0, Math.min(100, parseFloat(b.getAttribute('data-w')))) + '%'; });
     if (!reduce) $$('[data-draw]', el).forEach(function (p) { drawPath(p, 1400); });
   }
-  var watched = $$('[data-reveal], .stat, .tiles, .gauge, .hero-art');
+  var watched = $$('[data-reveal], .stat, .tiles, .stage, .gwrap');
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) { if (en.isIntersecting) { io.unobserve(en.target); activate(en.target); } });
@@ -42,12 +42,146 @@
     watched.forEach(function (el) { io.observe(el); });
   } else watched.forEach(activate);
 
-  // ---- purity gauge ----
+  // ---- gauge rings ----
   $$('[data-gauge]').forEach(function (g) {
-    var v = parseFloat(g.getAttribute('data-gauge')), min = parseFloat(g.getAttribute('data-min') || '95');
-    var arc = $('.arc', g), c = 2 * Math.PI * 78, frac = Math.max(0.02, Math.min(1, (v - min) / (100 - min)));
-    setTimeout(function () { arc.style.strokeDashoffset = c * (1 - frac); }, reduce ? 0 : 250);
+    $$('[data-arc]', g).forEach(function (arc, i) {
+      var r = parseFloat(arc.getAttribute('r')), c = 2 * Math.PI * r, frac = Math.max(0.004, Math.min(1, parseFloat(arc.getAttribute('data-arc')) || 0));
+      arc.style.strokeDasharray = c; arc.style.strokeDashoffset = c;
+      setTimeout(function () { arc.style.strokeDashoffset = c * (1 - frac); }, reduce ? 0 : 300 + i * 220);
+    });
   });
+
+  // ---- console chrome: UTC clock, scroll position marker ----
+  var clock = $('[data-clock]');
+  if (clock) {
+    var tickClock = function () { var d = new Date(); clock.textContent = 'UTC ' + d.toISOString().slice(11, 19); };
+    tickClock(); setInterval(tickClock, 1000);
+  }
+  var pos = $('[data-scrollpos]');
+  if (pos) {
+    var onScroll = function () {
+      var max = doc.documentElement.scrollHeight - window.innerHeight, f = max > 0 ? window.scrollY / max : 0;
+      pos.style.top = (f * (window.innerHeight - 2)) + 'px';
+      pos.setAttribute('data-v', ('00' + Math.round(f * 100)).slice(-3));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onScroll); onScroll();
+  }
+
+  // ---- decode effect on headings: characters resolve left to right ----
+  var GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789/<>+=';
+  function scramble(el) {
+    var nodes = [], w = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) nodes.push({ node: n, text: n.nodeValue });
+    var total = nodes.reduce(function (a, x) { return a + x.text.length; }, 0), t0 = null, dur = Math.min(1100, 380 + total * 26);
+    function frame(t) {
+      if (!t0) t0 = t;
+      var k = Math.min(1, (t - t0) / dur), done = Math.floor(k * total), seen = 0;
+      nodes.forEach(function (x) {
+        var out = '';
+        for (var i = 0; i < x.text.length; i++, seen++) {
+          var ch = x.text[i];
+          out += (seen < done || ch === ' ' || ch === ' ') ? ch : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+        }
+        x.node.nodeValue = out;
+      });
+      if (k < 1) requestAnimationFrame(frame); else nodes.forEach(function (x) { x.node.nodeValue = x.text; });
+    }
+    requestAnimationFrame(frame);
+  }
+  if (!reduce) $$('[data-scramble]').forEach(function (el) {
+    var delay = parseInt(el.getAttribute('data-delay') || '0', 10);
+    el.style.visibility = 'hidden';
+    setTimeout(function () { el.style.visibility = ''; scramble(el); }, 120 + delay);
+  });
+
+  // ---- verification log and fingerprint on the certificate ----
+  var log = $('[data-bootlog]');
+  if (log) {
+    var lines = $$('.ln', log);
+    lines.forEach(function (ln, i) { setTimeout(function () { ln.classList.add('on'); }, reduce ? 0 : 260 + i * 330); });
+    var fin = $('[data-finger]'); if (fin) setTimeout(function () { fin.classList.add('on'); }, reduce ? 0 : 500);
+  }
+
+  // ---- hero: rotating wireframe vial with a scan plane ----
+  var cv = $('[data-vial]');
+  if (cv && cv.getContext) {
+    var ctx = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), CW = 0, CH = 0, running = false, mx = 0, my = 0, tStart = performance.now();
+    // lathe profile: [radius, height]
+    var PROF = [[0, 0], [0.6, 0], [0.66, 0.07], [0.66, 1.5], [0.61, 1.68], [0.36, 1.86], [0.3, 1.92], [0.3, 2.04], [0.41, 2.06], [0.41, 2.28], [0.45, 2.28], [0.45, 2.44], [0, 2.44]];
+    var SEG = 36, MID = 1.22, TAU = 6.2832;
+    var size = function () { var r = cv.getBoundingClientRect(); CW = r.width; CH = r.height; cv.width = CW * dpr; cv.height = CH * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    var proj = function (x, y, z, ay, ax, sc) {
+      var x1 = x * Math.cos(ay) + z * Math.sin(ay), z1 = -x * Math.sin(ay) + z * Math.cos(ay);
+      var y1 = y * Math.cos(ax) - z1 * Math.sin(ax), z2 = y * Math.sin(ax) + z1 * Math.cos(ax);
+      var f = 5.2 / (5.2 + z2);
+      return [CW * 0.5 + x1 * f * sc, CH * 0.52 - y1 * f * sc, z2];
+    };
+    var seg = function (a, b, col, alpha, lw) { ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineWidth = lw || 1; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
+    var draw = function (now) {
+      var t = (now - tStart) / 1000, ay = t * 0.42 + mx * 0.5, ax = -0.2 + my * 0.16, sc = Math.min(CW, CH) * 0.29;
+      ctx.clearRect(0, 0, CW, CH);
+      var i, j, a, b, ang, r, y;
+      // measurement ring on the floor
+      for (i = 0; i < 120; i++) {
+        ang = i / 120 * TAU; var long = i % 10 === 0, r1 = 1.5, r2 = long ? 1.66 : 1.57;
+        a = proj(Math.cos(ang) * r1, -MID, Math.sin(ang) * r1, ay * 0.35, ax, sc); b = proj(Math.cos(ang) * r2, -MID, Math.sin(ang) * r2, ay * 0.35, ax, sc);
+        seg(a, b, '#40524e', long ? 0.9 : 0.5, 1);
+      }
+      // profile rings
+      for (i = 1; i < PROF.length - 1; i++) {
+        r = PROF[i][0]; y = PROF[i][1] - MID; var capPart = PROF[i][1] >= 2.05;
+        for (j = 0; j < SEG; j++) {
+          a = proj(Math.cos(j / SEG * TAU) * r, y, Math.sin(j / SEG * TAU) * r, ay, ax, sc);
+          b = proj(Math.cos((j + 1) / SEG * TAU) * r, y, Math.sin((j + 1) / SEG * TAU) * r, ay, ax, sc);
+          seg(a, b, capPart ? '#ff5a1f' : '#edf2ef', (a[2] < 0 ? 0.85 : 0.22), 1);
+        }
+      }
+      // body rings for volume
+      for (y = 0.22; y < 1.5; y += 0.16) for (j = 0; j < SEG; j++) {
+        a = proj(Math.cos(j / SEG * TAU) * 0.66, y - MID, Math.sin(j / SEG * TAU) * 0.66, ay, ax, sc);
+        b = proj(Math.cos((j + 1) / SEG * TAU) * 0.66, y - MID, Math.sin((j + 1) / SEG * TAU) * 0.66, ay, ax, sc);
+        seg(a, b, '#6f807a', a[2] < 0 ? 0.42 : 0.1, 1);
+      }
+      // meridians
+      for (j = 0; j < 12; j++) {
+        ang = j / 12 * TAU;
+        for (i = 1; i < PROF.length - 2; i++) {
+          a = proj(Math.cos(ang) * PROF[i][0], PROF[i][1] - MID, Math.sin(ang) * PROF[i][0], ay, ax, sc);
+          b = proj(Math.cos(ang) * PROF[i + 1][0], PROF[i + 1][1] - MID, Math.sin(ang) * PROF[i + 1][0], ay, ax, sc);
+          seg(a, b, PROF[i][1] >= 2.05 ? '#ff5a1f' : '#edf2ef', a[2] < 0 ? 0.6 : 0.13, 1);
+        }
+      }
+      // lyophilised cake: points near the bottom
+      ctx.fillStyle = '#edf2ef';
+      for (i = 0; i < 150; i++) {
+        var rr = 0.6 * Math.sqrt(((i * 73) % 100) / 100), aa = i * 2.399, yy = 0.03 + ((i * 37) % 30) / 100 * (1 - rr * 0.6);
+        a = proj(Math.cos(aa) * rr, yy - MID, Math.sin(aa) * rr, ay, ax, sc);
+        ctx.globalAlpha = a[2] < 0 ? 0.75 : 0.3; ctx.fillRect(a[0], a[1], 1.6, 1.6);
+      }
+      // scan plane
+      var sy = 0.1 + (Math.sin(t * 0.9) * 0.5 + 0.5) * 1.35, sr = 0.82;
+      for (j = 0; j < 48; j++) {
+        a = proj(Math.cos(j / 48 * TAU) * sr, sy - MID, Math.sin(j / 48 * TAU) * sr, ay, ax, sc);
+        b = proj(Math.cos((j + 1) / 48 * TAU) * sr, sy - MID, Math.sin((j + 1) / 48 * TAU) * sr, ay, ax, sc);
+        seg(a, b, '#ff5a1f', 0.95, 1.4);
+      }
+      a = proj(sr, sy - MID, 0, 0, ax, sc); b = [CW - 26, a[1]];
+      seg(a, b, '#ff5a1f', 0.7, 1);
+      ctx.globalAlpha = 1; ctx.fillStyle = '#ff5a1f'; ctx.font = '10px "Geist Mono", monospace'; ctx.textAlign = 'right';
+      ctx.fillText('Z ' + (sy * 20).toFixed(1) + ' MM', CW - 26, a[1] - 7);
+      // dimension line on the left
+      a = proj(-1.05, -MID, 0, 0, ax, sc); b = proj(-1.05, 2.44 - MID, 0, 0, ax, sc);
+      seg(a, b, '#6f807a', 0.9, 1); seg([a[0] - 6, a[1]], [a[0] + 6, a[1]], '#6f807a', 0.9, 1); seg([b[0] - 6, b[1]], [b[0] + 6, b[1]], '#6f807a', 0.9, 1);
+      ctx.globalAlpha = 1; ctx.fillStyle = '#6f807a'; ctx.save(); ctx.translate(a[0] - 10, (a[1] + b[1]) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('H 48.8 MM', 0, 0); ctx.restore();
+      ctx.globalAlpha = 1;
+      if (running && !reduce) requestAnimationFrame(draw);
+    };
+    size(); window.addEventListener('resize', function () { size(); if (reduce || !running) draw(performance.now()); });
+    cv.parentNode.addEventListener('pointermove', function (e) { var r = cv.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width - 0.5; my = (e.clientY - r.top) / r.height - 0.5; });
+    if ('IntersectionObserver' in window && !reduce) {
+      new IntersectionObserver(function (es) { var vis = es[0].isIntersecting; if (vis && !running) { running = true; requestAnimationFrame(draw); } else if (!vis) running = false; }).observe(cv);
+    } else draw(performance.now());
+  }
 
   // ---- flash toast ----
   var flash = $('[data-flash]');
