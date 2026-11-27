@@ -45,6 +45,7 @@ app.use('/fonts/archivo-var', express.static(path.join(__dirname, 'node_modules'
 for (const pkg of ['doto', 'geist-sans', 'geist-mono']) {
   app.use(`/fonts/${pkg}`, express.static(path.join(fontDir, pkg, 'files'), { maxAge: '365d', immutable: true, index: false }));
 }
+app.get('/healthz', (req, res) => res.type('text/plain').send('ok'));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/static/img/site/favicon.svg'));
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nDisallow: /track\nSitemap: ${config.BASE_URL}/sitemap.xml\n`));
 

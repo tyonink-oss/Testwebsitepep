@@ -1,0 +1,37 @@
+# One command: docker compose up -d --build
+# The app keeps everything (SQLite database, signing key, uploads) in the "labdata" volume.
+# Caddy terminates TLS and obtains certificates for DOMAIN automatically.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "8090"
+      DATA_DIR: /data
+    volumes:
+      - labdata:/data
+      # Optional: site photographs that override the built-in drawings (see images.md)
+      - ./public/img/site:/app/public/img/site:ro
+    ports:
+      - "127.0.0.1:8090:8090"   # direct access on the server itself, e.g. over Tailscale or an SSH tunnel
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  labdata:
+  caddy_data:
+  caddy_config:
