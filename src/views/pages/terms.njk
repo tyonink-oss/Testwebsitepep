@@ -1,0 +1,15 @@
+{% extends "layout.njk" %}
+{% block main %}
+<div class="page-head"><div class="wrap"><p class="eyebrow">Terms of sale</p><h1 style="margin-top:12px">Terms</h1></div></div>
+<div class="wrap prose">
+  <p class="note">These terms are a working template. Have them reviewed for the jurisdiction the company operates in before the shop opens.</p>
+  <h2>1. Seller</h2><p>{% if S.company_name %}{{ S.company_name }}, {{ S.company_address }}{% if S.company_reg %}, registration {{ S.company_reg }}{% endif %}.{% else %}Company details coming soon.{% endif %}</p>
+  <h2>2. Research use only</h2><p>All products are sold exclusively for laboratory research. They are not medicines, foods, dietary supplements or cosmetics and must not be used in or on humans or animals. By ordering you confirm that you are at least 18 years old, that you buy for research purposes and that you are permitted to receive the materials at the delivery address.</p>
+  <h2>3. Orders and prices</h2><p>Prices are in US dollars. An order is accepted when payment has been confirmed. We may decline or cancel an order, in which case any payment received is returned.</p>
+  <h2>4. Payment</h2><p>Payment methods are shown at checkout. Crypto payments must be made in a single transaction for the exact amount shown. Network fees are paid by the sender.</p>
+  <h2>5. Delivery</h2><p>Risk passes to the buyer on handover to the carrier. Delivery times are estimates. See <a href="/shipping">shipping</a>.</p>
+  <h2>6. Returns and refunds</h2><p>Because the materials are sealed research products, opened items cannot be returned. Unopened items damaged in transit, or items that do not match the order, are replaced or refunded when reported within 14 days of delivery.</p>
+  <h2>7. Certificates</h2><p>Certificates describe the batch named on them at the time of analysis. They are published at <a href="/verify">/verify</a>; the live record prevails over any printed copy.</p>
+  <h2>8. Liability</h2><p>To the extent permitted by law, liability is limited to the price paid for the products concerned. Nothing in these terms limits liability that cannot be limited by law.</p>
+</div>
+{% endblock %}

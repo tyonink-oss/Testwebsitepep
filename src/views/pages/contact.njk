@@ -1,0 +1,30 @@
+{% extends "layout.njk" %}
+{% block main %}
+<div class="page-head"><div class="wrap"><p class="eyebrow">Contact</p><h1 style="margin-top:12px">Contact</h1><p class="lede">Questions about an order, a batch or a certificate. Include your order number if you have one.</p></div></div>
+<div class="wrap two" style="padding:48px 0 96px">
+  <div>
+    {% if sent %}<div class="note ok" role="status"><b>Message sent.</b> Thank you. We reply by email, normally within one business day.</div>
+    {% else %}
+    {% if errors %}<div class="errors" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+    <form method="post" action="/contact">
+      <div class="grid-2">
+        <div class="field"><label for="c-name">Name</label><input id="c-name" name="name" type="text" value="{{ form.name }}" autocomplete="name" required></div>
+        <div class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" value="{{ form.email }}" autocomplete="email" required></div>
+      </div>
+      <div class="field"><label for="c-order">Order number <span style="opacity:.6">optional</span></label><input id="c-order" name="order_no" type="text" value="{{ form.order_no }}"></div>
+      <div class="field"><label for="c-msg">Message</label><textarea id="c-msg" name="message" required>{{ form.message }}</textarea></div>
+      <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="c-web">Website</label><input id="c-web" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+      <button class="btn" type="submit">Send message <span class="arr">→</span></button>
+    </form>
+    {% endif %}
+  </div>
+  <div>
+    <dl class="dl">
+      <dt>Email</dt><dd style="font-family:var(--sans)">{% if S.contact_email %}<a href="mailto:{{ S.contact_email }}">{{ S.contact_email }}</a>{% else %}Use the form on this page{% endif %}</dd>
+      <dt>Company</dt><dd style="font-family:var(--sans)">{% if S.company_name %}{{ S.company_name }}<br>{{ S.company_address }}{% else %}Company details coming soon{% endif %}</dd>
+      <dt>Certificates</dt><dd style="font-family:var(--sans)"><a href="/verify">Verify a certificate</a></dd>
+    </dl>
+    <p class="muted" style="font-size:.88rem;margin-top:18px">We cannot answer questions about dosing or use in people or animals. See the <a href="/research-use">research use policy</a>.</p>
+  </div>
+</div>
+{% endblock %}

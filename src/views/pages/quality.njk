@@ -1,0 +1,34 @@
+{% extends "layout.njk" %}
+{% block main %}
+<div class="page-head"><div class="wrap"><p class="eyebrow">Quality &amp; testing</p><h1 style="margin-top:12px">What is measured, and how you can check it.</h1><p class="lede">Each certificate reports the same set of tests against the same specification. This page explains what every line means.</p></div></div>
+<div class="wrap" style="padding:48px 0 0">
+  <div class="scroll-x"><table class="tbl">
+    <thead><tr><th>Test</th><th>Method</th><th>What it tells you</th><th>Specification</th></tr></thead>
+    <tbody>
+      <tr><td><b>Purity</b></td><td>HPLC-UV at 220 nm</td><td>The share of the total UV signal that belongs to the main compound, by peak-area integration.</td><td class="mono">≥ {{ spec.purity_min_pct | fixed(1) }} %</td></tr>
+      <tr><td><b>Identity</b></td><td>LC-MS, intact mass</td><td>Whether the measured molecular mass matches the expected mass of the compound.</td><td class="mono">± {{ spec.mass_tolerance_da }} Da</td></tr>
+      <tr><td><b>Content</b></td><td>HPLC against a reference standard</td><td>How many milligrams are actually in the vial, compared with the label.</td><td class="mono">label ± {{ spec.content_tolerance_pct }} %</td></tr>
+      <tr><td><b>Related impurities</b></td><td>LC-MS</td><td>What the minor peaks are, identified by their mass shift from the parent: oxidation, deamidation, truncations.</td><td class="mono">Reported</td></tr>
+      <tr><td><b>Contamination screen</b></td><td>LC-MS</td><td>Synthesis residuals such as TFA and tBu adducts, and a screen for high-concern adulterants.</td><td class="mono">Reported</td></tr>
+      <tr><td><b>Bacterial endotoxin</b></td><td>LAL, kinetic chromogenic</td><td>Endotoxin load per milligram. A compound can be chromatographically pure and still carry endotoxin.</td><td class="mono">≤ {{ spec.endotoxin_max_eu_mg | fixed(1) }} EU/mg</td></tr>
+    </tbody>
+  </table></div>
+</div>
+<div class="wrap prose">
+  <h2>UV purity and MS purity</h2>
+  <p>Two purity figures can appear on a certificate. UV purity is the conventional number: the main peak as a percentage of everything that absorbs at 220 nm. MS purity is the same idea measured on the mass spectrometer's total ion current. They do not always agree, because compounds ionise and absorb differently. Both are reported so you can see the difference instead of guessing at it.</p>
+  <h2>How a certificate is issued</h2>
+  <ol>
+    <li>A batch is registered with its number, manufacturing date and the vial size it was filled into.</li>
+    <li>The results are entered with the name of the laboratory and its report number. The laboratory's own report can be attached and is then offered next to the record.</li>
+    <li>The record is frozen, hashed with SHA-256 and signed with Ed25519. It receives an ID of the form <span class="mono">{{ S.cert_prefix }}-XXXXXX-XXXX</span>.</li>
+    <li>The ID and a QR code go on the vial label. Both lead to the same live record.</li>
+  </ol>
+  <h2>What "signed" protects against</h2>
+  <p>The signature covers the exact bytes of the record. If a single digit were changed in the database afterwards, the signature check on the certificate page would fail and the page would say so. Corrections are possible, but only as a new revision that points to the hash of the previous one, so the history is always visible. Revisions cannot be updated or deleted at the database level.</p>
+  <p>You do not have to take the page's word for it. Every certificate offers its signed record as JSON and the <a href="/verify/public-key.pem">public key</a> is published, so the check can be repeated with any Ed25519 implementation.</p>
+  <h2>What a signature does not prove</h2>
+  <p>A signature proves that a record has not been altered since it was issued and that it was issued by the holder of the signing key. It does not make a measurement correct. That is why every certificate names the laboratory behind the numbers and why sample entries are labelled as samples.</p>
+  <p style="margin-top:28px"><a class="btn" href="/verify">Verify a certificate <span class="arr">→</span></a></p>
+</div>
+{% endblock %}

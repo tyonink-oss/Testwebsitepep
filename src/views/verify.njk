@@ -1,0 +1,36 @@
+{% extends "layout.njk" %}
+{% block head %}<link rel="stylesheet" href="/static/css/cert.css?v=7">{% endblock %}
+{% block main %}
+<section class="verify-hero">
+  <div class="wrap">
+    <p class="eyebrow">Certificate lookup · no account needed</p>
+    <h1 style="margin-top:14px">Verify a certificate</h1>
+    <p class="lede">Enter the ID printed on the vial label or the certificate, or the batch number. The record is loaded from the ledger and its signature is checked again as the page loads.</p>
+    <form class="vform" action="/verify" method="get">
+      <label class="sr" for="vid">Certificate ID or batch number</label>
+      <input id="vid" name="id" type="text" value="{{ query }}" placeholder="{{ prefix }}-XXXXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus>
+      <button type="submit">Verify →</button>
+    </form>
+    {% if notFound %}<p class="msg" role="alert">No certificate matches “{{ query }}”. Check the characters against the label: IDs use the form {{ prefix }}-XXXXXX-XXXX and never contain the letters I, L, O or the digits 0 and 1. A certificate that cannot be found here was not issued by {{ brand }}.</p>{% endif %}
+    {% if error %}<p class="msg" role="alert">{{ error }}</p>{% endif %}
+  </div>
+</section>
+<section>
+  <div class="wrap two">
+    <div>
+      <p class="eyebrow">What a lookup shows</p>
+      <h2 style="margin:12px 0 18px">The record, the signature and the history.</h2>
+      <p class="lede">Each certificate is a signed entry in an append-only ledger. The lookup shows the verdict, HPLC purity, mass confirmation, endotoxin result and chromatogram, and tells you whether the signature still matches the data.</p>
+      <p style="margin-top:22px"><a class="link" href="/quality">How batches are tested</a> &nbsp;·&nbsp; <a class="link" href="/certificates">Browse the ledger</a></p>
+    </div>
+    <div>
+      {% if recent.length %}
+      <p class="eyebrow" style="margin-bottom:14px">Recently issued</p>
+      <table class="tbl"><tbody>
+      {% for r in recent %}<tr><td class="mono"><a href="/verify/{{ r.public_id }}">{{ r.public_id }}</a></td><td>{{ r.product_name }}</td><td class="num">{% if r.status == 'revoked' %}<span class="tag warn">Revoked</span>{% elif r.is_demo %}<span class="tag sample">Sample</span>{% else %}<span class="tag ok">Active</span>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

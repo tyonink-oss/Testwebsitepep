@@ -1,0 +1,64 @@
+{% extends "layout.njk" %}
+{% macro field(name, label, type='text', auto='', req=true) %}
+<div class="field {% if errors[name] %}bad{% endif %}"><label for="f-{{ name }}">{{ label }}{% if not req %} <span style="opacity:.6">optional</span>{% endif %}</label>
+<input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ form[name] }}" autocomplete="{{ auto }}" {% if req %}required{% endif %}>
+{% if errors[name] %}<div class="err">{{ errors[name] }}</div>{% endif %}</div>
+{% endmacro %}
+{% block main %}
+<div class="page-head"><div class="wrap"><p class="crumbs"><a href="/cart">Cart</a><span>/</span>Checkout</p><h1>Checkout</h1></div></div>
+<div class="wrap">
+<form class="cart" method="post" action="/checkout" novalidate data-checkout>
+  <div>
+    {% if errors | length %}<div class="errors" role="alert">Please correct the highlighted fields.</div>{% endif %}
+    <fieldset>
+      <legend><span class="eyebrow">01</span>Contact</legend>
+      {{ field('email', 'Email address', 'email', 'email') }}
+      <p class="muted" style="font-size:.84rem;margin-top:-8px">Order confirmation, payment details and tracking are sent here.</p>
+    </fieldset>
+    <fieldset>
+      <legend><span class="eyebrow">02</span>Delivery</legend>
+      {{ field('name', 'Full name', 'text', 'name') }}
+      {{ field('address1', 'Street address', 'text', 'address-line1') }}
+      {{ field('address2', 'Apartment, unit, building', 'text', 'address-line2', false) }}
+      <div class="grid-3">{{ field('city', 'City', 'text', 'address-level2') }}{{ field('region', 'State / region', 'text', 'address-level1', false) }}{{ field('postal', 'Postal code', 'text', 'postal-code') }}</div>
+      <div class="grid-2">
+        <div class="field {% if errors.country %}bad{% endif %}"><label for="f-country">Country</label>
+          <select id="f-country" name="country" autocomplete="country" required><option value="">Select a country</option>{% for c in countries %}<option value="{{ c[0] }}" {% if form.country == c[0] %}selected{% endif %}>{{ c[1] }}</option>{% endfor %}</select>
+          {% if errors.country %}<div class="err">{{ errors.country }}</div>{% endif %}</div>
+        {{ field('phone', 'Phone for the carrier', 'tel', 'tel', false) }}
+      </div>
+      <div class="field"><label for="f-notes">Order note <span style="opacity:.6">optional</span></label><textarea id="f-notes" name="notes" style="min-height:76px">{{ form.notes }}</textarea></div>
+    </fieldset>
+    <fieldset>
+      <legend><span class="eyebrow">03</span>Payment</legend>
+      {% if m.any %}
+      <div class="pay-opts">
+        {% for c in m.crypto %}
+        <label class="pay-opt"><input type="radio" name="method" value="crypto:{{ c.asset }}" {% if form.method == 'crypto:' + c.asset %}checked{% endif %}><span><b>{{ c.name }} ({{ c.asset }})</b><small>{% if c.asset == 'BTC' %}Amount fixed at the current rate when you place the order.{% else %}1 {{ c.asset }} = $1.00. You pay an exact amount a few cents below the total.{% endif %}</small></span><span class="net">{{ c.network }}</span></label>
+        {% endfor %}
+        {% if m.card %}<label class="pay-opt"><input type="radio" name="method" value="card" {% if form.method == 'card' %}checked{% endif %}><span><b>Card</b><small>Visa, Mastercard, Amex, Apple Pay and Google Pay on the secure Stripe page.</small></span><span class="net">Stripe</span></label>{% endif %}
+        {% if m.bank %}<label class="pay-opt"><input type="radio" name="method" value="bank" {% if form.method == 'bank' %}checked{% endif %}><span><b>Bank transfer</b><small>Transfer details and your payment reference follow on the next page.</small></span><span class="net">SEPA / wire</span></label>{% endif %}
+      </div>
+      {% if errors.method %}<div class="field bad"><div class="err">{{ errors.method }}</div></div>{% endif %}
+      {% if m.crypto.length %}<p class="muted" style="font-size:.84rem;margin-top:14px">Crypto orders are matched by amount. After you place the order you get one address and one exact figure; sending exactly that figure is what links the payment to your order, so no memo is needed.</p>{% endif %}
+      {% else %}
+      <p class="note warn">No payment method is available at the moment. Please contact us to place this order.</p>
+      {% endif %}
+    </fieldset>
+    <div class="field {% if errors.confirm %}bad{% endif %}">
+      <label class="check"><input type="checkbox" name="confirm" value="1" {% if form.confirm %}checked{% endif %} required><span>I am at least 18 years old and I am buying these materials for laboratory research only. I understand they are not medicines, foods or cosmetics and are not for human or veterinary use. I accept the <a href="/terms" target="_blank" rel="noopener">terms of sale</a> and the <a href="/research-use" target="_blank" rel="noopener">research use policy</a>.</span></label>
+      {% if errors.confirm %}<div class="err">{{ errors.confirm }}</div>{% endif %}
+    </div>
+  </div>
+  <aside class="summary">
+    <h2>Your order</h2>
+    {% for l in lines %}<div class="mini"><div class="th"><img src="{{ img(l.variant.product_image) }}" alt="" width="52" height="52"></div><div>{{ l.variant.product_name }}<br><span class="muted mono" style="font-size:.76rem">{{ l.variant.label }} × {{ l.qty }}</span></div><b>{{ l.line_cents | money }}</b></div>{% endfor %}
+    <div class="sumrow" style="margin-top:12px"><span>Subtotal</span><b>{{ totals.subtotal | money }}</b></div>
+    <div class="sumrow"><span>Shipping</span><b>{% if totals.shipping %}{{ totals.shipping | money }}{% else %}Free{% endif %}</b></div>
+    <div class="sumrow total"><span>Total</span><b>{{ totals.total | money }}</b></div>
+    <button class="btn block" type="submit" style="margin-top:20px" {% if not m.any %}disabled{% endif %}>Place order <span class="arr">→</span></button>
+    <p class="muted" style="font-size:.8rem;margin:14px 0 0">Stock is reserved for you when the order is placed.</p>
+  </aside>
+</form>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+<a class="card" href="/product/{{ p.slug }}" data-reveal style="--d: {{ (loop.index0 % 4) * 70 }}ms">
+  <div class="ph"><img src="{{ img(p.image) }}" alt="{{ p.name }}" width="600" height="600" loading="lazy"></div>
+  {% if not p.in_stock %}<span class="tag flag">Out of stock</span>{% endif %}
+  <span class="go" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12 12 2M5 2h7v7"/></svg></span>
+  <div class="body">
+    <span class="cat">{{ p.category_name }}</span>
+    <h3>{{ p.name }}</h3>
+    <p class="sum">{{ p.summary }}</p>
+    <div class="foot">
+      <span class="price"><small>from</small>{{ p.from_cents | money }}</span>
+      {% if p.cert %}<span class="pur">{% if p.cert.sample %}sample {% endif %}{{ p.cert.purity | fixed(2) }} % HPLC</span>{% else %}<span class="cat">{{ p.sizes | join(' / ') }}</span>{% endif %}
+    </div>
+  </div>
+</a>

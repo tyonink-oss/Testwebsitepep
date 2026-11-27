@@ -1,0 +1,83 @@
+{% extends "layout.njk" %}
+{% block main %}
+<div class="wrap pdp">
+  <div class="gallery" data-gallery>
+    <div class="main"><img data-gallery-main src="{{ img(p.image) }}" alt="{{ p.name }}" width="900" height="900" fetchpriority="high"></div>
+    <div class="thumbs">
+      <button type="button" aria-pressed="true" data-src="{{ img(p.image) }}" aria-label="Product image"><img src="{{ img(p.image) }}" alt="" width="84" height="84"></button>
+      <button type="button" aria-pressed="false" data-src="{{ img(p.image, 2) }}" aria-label="Specification"><img src="{{ img(p.image, 2) }}" alt="" width="84" height="84" loading="lazy"></button>
+    </div>
+  </div>
+  <div>
+    <p class="crumbs"><a href="/shop">Catalog</a><span>/</span><a href="/shop/{{ p.category_slug }}">{{ p.category_name }}</a></p>
+    <h1>{{ p.name }}</h1>
+    <p class="lede">{{ p.summary }}</p>
+    <form method="post" action="/cart/add" data-add-form>
+      <div class="price-line"><span class="p" data-price>{{ p.variants[0].price_cents | money }}</span><span class="muted mono" style="font-size:.8rem" data-stock></span></div>
+      <label style="margin-top:18px">Size</label>
+      <div class="sizes" role="radiogroup" aria-label="Size">
+        {% for v in p.variants %}
+        <label><input type="radio" name="variant_id" value="{{ v.id }}" data-price="{{ v.price_cents | money }}" data-stock="{{ v.stock }}" data-sku="{{ v.sku }}" {% if v.stock < 1 %}disabled{% endif %} {% if v.id == firstAvailable or (not firstAvailable and loop.first) %}checked{% endif %}><span>{{ v.label }}<small>{{ v.price_cents | money }}</small></span></label>
+        {% endfor %}
+      </div>
+      <div class="buy">
+        <div class="qty" data-qty><button type="button" data-step="-1" aria-label="Decrease quantity">−</button><input type="number" name="qty" value="1" min="1" max="50" aria-label="Quantity"><button type="button" data-step="1" aria-label="Increase quantity">+</button></div>
+        <button class="btn block" type="submit" {% if not p.in_stock %}disabled{% endif %}>{% if p.in_stock %}Add to cart{% else %}Out of stock{% endif %}</button>
+      </div>
+      <p class="muted mono" style="font-size:.76rem">SKU <span data-sku>{{ p.variants[0].sku }}</span> · Ships within one business day of payment</p>
+    </form>
+
+    {% if cert %}
+    <div class="vblock">
+      <div class="info">
+        <p class="eyebrow">{% if cert.cert.is_demo %}Sample batch record{% else %}Verified batch{% endif %}</p>
+        <div class="vals">
+          <div><span>Batch</span><b>{{ cert.current.data.batch.number }}</b></div>
+          <div><span>HPLC purity</span><b class="sig">{{ cert.current.data.results.hplc_purity_pct | fixed(2) }} %</b></div>
+          <div><span>Identity (MS)</span><b>{{ cert.current.data.results.ms.result }}</b></div>
+          <div><span>Endotoxin</span><b>{{ cert.current.data.results.endotoxin.value_eu_mg | fixed(2) }} EU/mg</b></div>
+          <div><span>Analysed</span><b>{{ cert.current.data.batch.tested_on | date }}</b></div>
+          <div><span>Signature</span><b class="sig">Valid</b></div>
+        </div>
+        <a class="vlink" href="/verify/{{ cert.cert.public_id }}">View certificate {{ cert.cert.public_id }} →</a>
+        {% if cert.cert.is_demo %}<p style="margin:14px 0 0;font-size:.8rem;color:var(--panel-muted)">Sample record: generated example data, not an analytical result.</p>{% endif %}
+      </div>
+      <a class="qr" href="/verify/{{ cert.cert.public_id }}" aria-label="Open certificate {{ cert.cert.public_id }}">{{ verifyQr | safe }}<small>Scan to verify</small></a>
+    </div>
+    {% elif p.kind == 'peptide' or p.kind == 'blend' %}
+    <p class="note" style="margin-top:30px">No certificate is published for the current batch of this product yet. {% if p.kind == 'blend' %}Blends are certified per component.{% endif %}</p>
+    {% endif %}
+
+    <div class="spec">
+      <h2 style="font-size:1.9rem;margin-bottom:14px">Description</h2>
+      <p>{{ p.description }}</p>
+      {% if p.sequence %}<label style="margin-top:22px">{% if p.kind == 'blend' %}Composition{% else %}Sequence / structure{% endif %}</label><div class="seq">{{ p.sequence }}</div>{% endif %}
+      <dl class="dl" style="margin-top:26px">
+        {% if p.cas %}<dt>CAS number</dt><dd>{{ p.cas }}</dd>{% endif %}
+        {% if p.formula %}<dt>Formula</dt><dd>{{ p.formula }}</dd>{% endif %}
+        {% if p.mol_weight %}<dt>Molecular weight</dt><dd>{{ p.mol_weight | fixed(2) }} g/mol</dd>{% endif %}
+        <dt>Presentation</dt><dd>{% if p.kind == 'water' %}Sterile liquid, multi-entry vial{% elif p.kind == 'supply' %}Sterile consumable{% else %}Lyophilised powder, sealed vial{% endif %}</dd>
+        {% if p.storage %}<dt>Storage</dt><dd style="font-family:var(--sans)">{{ p.storage }}</dd>{% endif %}
+        <dt>Use</dt><dd style="font-family:var(--sans)">Laboratory research only</dd>
+      </dl>
+    </div>
+
+    {% if history.length > 1 %}
+    <div class="spec">
+      <h2 style="font-size:1.9rem;margin-bottom:14px">Batch history</h2>
+      <table class="tbl"><thead><tr><th>Batch</th><th>Analysed</th><th>Certificate</th><th class="num">Status</th></tr></thead><tbody>
+      {% for h in history %}<tr><td class="mono">{{ h.batch_no }}</td><td>{{ h.tested_on | date }}</td><td class="mono"><a href="/verify/{{ h.public_id }}">{{ h.public_id }}</a></td><td class="num">{% if h.status == 'revoked' %}<span class="tag warn">Revoked</span>{% elif h.is_demo %}<span class="tag sample">Sample</span>{% else %}<span class="tag ok">Active</span>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% if related.length %}
+<section style="padding-top:20px;border-top:1px solid var(--line)">
+  <div class="wrap">
+    <div class="sec-head" style="margin-top:56px"><h2>More in {{ p.category_name }}</h2><a class="link" href="/shop/{{ p.category_slug }}">View category</a></div>
+    <div class="grid">{% for p in related %}{% include "partials/card.njk" %}{% endfor %}</div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

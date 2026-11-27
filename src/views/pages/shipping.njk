@@ -1,0 +1,18 @@
+{% extends "layout.njk" %}
+{% block main %}
+<div class="page-head"><div class="wrap"><p class="eyebrow">Shipping &amp; delivery</p><h1 style="margin-top:12px">Shipping</h1></div></div>
+<div class="wrap prose">
+  <h2>Rates</h2>
+  <p>Shipping is a flat {{ shipFlat | money }} per order.{% if shipFree %} Orders of {{ shipFree | money }} or more ship free.{% endif %} The rate is shown in the cart before you check out.</p>
+  <h2>Dispatch</h2>
+  <p>Orders are packed after payment is confirmed and normally leave within one business day. You receive an email at each step: order received, payment received, packed and shipped. The shipping email contains the carrier and tracking number.</p>
+  <h2>Packaging</h2>
+  <p>Lyophilised material is stable at ambient temperature for the duration of transit. Vials are packed upright in padded inserts, and each vial label carries the batch number and the certificate QR code.</p>
+  <h2>Payment timing</h2>
+  <p>Crypto payments are matched by their exact amount and confirmed manually, usually within a few hours. Stock is reserved for you from the moment the order is placed. An order that remains unpaid may be cancelled and its stock released.</p>
+  <h2>Problems with a delivery</h2>
+  <p>If a parcel arrives damaged or does not arrive, <a href="/contact">contact us</a> with your order number. Keep the packaging and take a photograph of any damage.</p>
+  <h2>Customs</h2>
+  <p>The recipient is responsible for knowing whether these materials may be imported at the delivery address and for any duties that apply.</p>
+</div>
+{% endblock %}

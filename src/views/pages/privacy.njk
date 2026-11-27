@@ -1,0 +1,18 @@
+{% extends "layout.njk" %}
+{% block main %}
+<div class="page-head"><div class="wrap"><p class="eyebrow">Privacy</p><h1 style="margin-top:12px">Privacy</h1></div></div>
+<div class="wrap prose">
+  <h2>What is collected</h2>
+  <p>To deliver an order we need the name, delivery address and email address you enter at checkout, and optionally a phone number for the carrier. No account is created and no password is stored.</p>
+  <h2>What is not collected</h2>
+  <p>This site sets one cookie, which holds your cart and is needed for the shop to work. There are no advertising cookies, no third-party analytics and no tracking pixels. All fonts, scripts and images are served from this site.</p>
+  <h2>Payments</h2>
+  <p>Card payments, when offered, are handled on Stripe's payment page; card numbers never reach this site. Crypto payments are matched by amount and carry no personal data from us.</p>
+  <h2>Certificate lookups</h2>
+  <p>Looking up a certificate is anonymous. The site counts how often each certificate is looked up; it does not record who looked.</p>
+  <h2>Retention and your rights</h2>
+  <p>Order records are kept for as long as accounting rules require. You can ask for a copy of your data or for its deletion where the law allows; use the <a href="/contact">contact form</a>.</p>
+  <h2>Controller</h2>
+  <p>{% if S.company_name %}{{ S.company_name }}, {{ S.company_address }}.{% else %}Company details coming soon.{% endif %}</p>
+</div>
+{% endblock %}

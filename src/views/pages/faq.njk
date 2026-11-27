@@ -1,0 +1,15 @@
+{% extends "layout.njk" %}
+{% block main %}
+<div class="page-head"><div class="wrap"><p class="eyebrow">Questions</p><h1 style="margin-top:12px">Frequently asked</h1></div></div>
+<div class="wrap prose faq">
+  <details open><summary>How do I verify a certificate?</summary><p>Scan the QR code on the vial label, or go to <a href="/verify">Verify</a> and type the ID printed next to it. The ID has the form {{ S.cert_prefix }}-XXXXXX-XXXX. You can also enter the batch number. No account is needed.</p></details>
+  <details><summary>What does "Signature valid" mean?</summary><p>Each record is signed when it is issued. Every time the certificate page loads, the signature is checked against the stored record. "Valid" means the record is byte-for-byte what was issued. If anything had been changed, the page would report a failed check.</p></details>
+  <details><summary>What is a "sample record"?</summary><p>A sample record is generated example data that shows how certificates look and work. It is not an analytical result and is marked as a sample everywhere it appears, including on the PDF.</p></details>
+  <details><summary>Can a certificate be changed?</summary><p>An issued revision cannot be edited or deleted. If a correction is needed, a new signed revision is added and the earlier one remains visible in the revision history. A certificate can also be revoked; a revoked certificate stays in the ledger and is clearly marked.</p></details>
+  <details><summary>Which payment methods do you accept?</summary><p>The methods currently available are listed at checkout. For crypto payments you receive one address and one exact amount; the exact amount is what links the payment to your order, so no memo or reference is needed.</p></details>
+  <details><summary>Why is the crypto amount slightly lower than my total?</summary><p>For stablecoins the amount is lowered by a few cents so that no two open orders ask for the same figure. That makes your payment identifiable on the blockchain without any personal data attached to it.</p></details>
+  <details><summary>Do I need an account?</summary><p>No. Checkout is as a guest. Your order page link, which is also in the confirmation email, is your record of the order.</p></details>
+  <details><summary>How should lyophilised material be stored?</summary><p>Store sealed vials at −20 °C, protected from light. Storage details for each product are on its product page.</p></details>
+  <details><summary>Are these products for human use?</summary><p>No. Everything in the catalog is sold for laboratory research only and is not for human or veterinary use. See the <a href="/research-use">research use policy</a>.</p></details>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "layout.njk" %}
+{% block main %}
+<div class="page-head"><div class="wrap"><p class="eyebrow">About</p><h1 style="margin-top:12px">A catalog built around the batch record.</h1><p class="lede">{{ brand }} supplies research peptides and the consumables needed to handle them. What sets the catalog apart is not the list of compounds; it is that every batch is published with its own signed certificate.</p></div></div>
+<div class="wrap prose">
+  <h2>Why we work this way</h2>
+  <p>A certificate of analysis is only useful if you can tell that it belongs to the vial in front of you and that nobody changed it after the fact. A PDF attached to a product page does neither. So each batch here gets one record with one ID, the ID is printed on the vial, and the record is served live from a ledger where it can be checked by anyone, without an account.</p>
+  <h2>What you can rely on</h2>
+  <ul>
+    <li><b>One certificate per batch.</b> Batch numbers are never reused, and the certificate names the batch it belongs to.</li>
+    <li><b>Signed at issue.</b> Records are signed with Ed25519 the moment they are issued. A later correction is added as a new revision; the earlier one stays visible.</li>
+    <li><b>Nothing is deleted.</b> The <a href="/certificates">ledger</a> lists every certificate ever issued, including any that were revoked.</li>
+    <li><b>Plain statements.</b> Each certificate names the laboratory that produced the results and its report number. Where an entry is example data it is marked as a sample.</li>
+  </ul>
+  <h2>Research use</h2>
+  <p>Everything in the catalog is sold for laboratory research only. The products are not medicines, foods or cosmetics and are not for human or veterinary use. See the <a href="/research-use">research use policy</a>.</p>
+  <h2>Company</h2>
+  {% if S.company_name %}<p>{{ S.company_name }}<br>{{ S.company_address }}{% if S.company_reg %}<br>Registration {{ S.company_reg }}{% endif %}{% if S.company_vat %}<br>VAT {{ S.company_vat }}{% endif %}</p>{% else %}<p class="note">Company details coming soon.</p>{% endif %}
+  <p style="margin-top:28px"><a class="btn" href="/shop">Browse the catalog <span class="arr">→</span></a></p>
+</div>
+{% endblock %}

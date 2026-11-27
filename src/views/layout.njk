@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if title %}{{ title }} · {% endif %}{{ brand }}{% if not title %} · Research peptides with signed batch certificates{% endif %}</title>
+<meta name="description" content="{{ metaDescription or 'Research peptides supplied with a signed, publicly verifiable certificate of analysis for every batch. For laboratory research use only.' }}">
+{% if noindex %}<meta name="robots" content="noindex">{% endif %}
+<meta name="theme-color" content="#f4f1e9">
+<link rel="icon" href="/static/img/site/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/instrument-serif/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/geist-sans/geist-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/css/site.css?v=7">
+{% block head %}{% endblock %}
+<script src="/static/js/site.js?v=7" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="notice"><div class="wrap"><span>For laboratory research use only · Not for human or veterinary use</span><span>Every batch carries a signed certificate · <a href="/verify">Verify one</a></span></div></div>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="{{ brand }} home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 17h4l2.4-10 2.6 14 2.6-9 1.6 5H22"/></svg>{{ brand }}
+    </a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-menu>Menu</button>
+    <nav class="nav" id="nav" aria-label="Primary">
+      <a href="/shop" {% if path.startsWith('/shop') or path.startsWith('/product') %}aria-current="page"{% endif %}>Catalog</a>
+      <a href="/verify" {% if path.startsWith('/verify') %}aria-current="page"{% endif %}>Verify</a>
+      <a href="/certificates" {% if path == '/certificates' %}aria-current="page"{% endif %}>Certificates</a>
+      <a href="/quality" {% if path == '/quality' %}aria-current="page"{% endif %}>Quality</a>
+      <a href="/about" {% if path == '/about' %}aria-current="page"{% endif %}>About</a>
+    </nav>
+    <div class="head-tools">
+      <form class="search" action="/shop" method="get" role="search">
+        <label class="sr" for="q">Search the catalog</label>
+        <input id="q" name="q" type="search" placeholder="Search name or CAS" autocomplete="off">
+        <button type="submit" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6 14 14"/></svg></button>
+      </form>
+      <a class="cart-link" href="/cart">Cart <span class="cart-count" data-cart-count>{{ cartCount }}</span></a>
+    </div>
+  </div>
+</header>
+<main id="main">
+{% block main %}{% endblock %}
+</main>
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="/">{{ brand }}</a>
+        <p>Research peptides with a signed, publicly verifiable certificate of analysis for every batch.</p>
+      </div>
+      <div><h4>Catalog</h4><ul>{% for c in navCategories %}{% if loop.index <= 6 %}<li><a href="/shop/{{ c.slug }}">{{ c.name }}</a></li>{% endif %}{% endfor %}<li><a href="/shop">All products</a></li></ul></div>
+      <div><h4>Verification</h4><ul><li><a href="/verify">Verify a certificate</a></li><li><a href="/certificates">Certificate ledger</a></li><li><a href="/quality">Quality &amp; testing</a></li><li><a href="/verify/public-key.pem">Signing key</a></li></ul></div>
+      <div><h4>Company</h4><ul><li><a href="/about">About</a></li><li><a href="/shipping">Shipping</a></li><li><a href="/faq">Questions</a></li><li><a href="/contact">Contact</a></li><li><a href="/research-use">Research use policy</a></li><li><a href="/terms">Terms</a></li><li><a href="/privacy">Privacy</a></li></ul></div>
+    </div>
+    <div class="foot-base">
+      <span>© {{ year }} {{ S.company_name or brand }} · {% if S.company_name %}{{ S.company_address }}{% if S.company_reg %} · Reg. {{ S.company_reg }}{% endif %}{% else %}Company details coming soon{% endif %}</span>
+      <span>For laboratory research use only</span>
+    </div>
+  </div>
+</footer>
+{% if flash %}<div class="flash {{ flash.type }}" role="status" data-flash>{{ flash.text }}</div>{% endif %}
+</body>
+</html>
