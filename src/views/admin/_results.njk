@@ -1,0 +1,12 @@
+<dl class="dl pad-x">
+  <dt>HPLC purity</dt><dd>{{ R.hplc_purity_pct | fixed(2) }}{% if R.hplc_purity_pct != null %} %{% endif %}</dd>
+  <dt>MS purity</dt><dd>{% if R.ms_purity_pct != null %}{{ R.ms_purity_pct | fixed(2) }} %{% else %}not reported{% endif %}</dd>
+  <dt>Content</dt><dd>{% if R.content_mg != null %}{{ R.content_mg | fixed(2) }} mg{% if R.label_mg %} · {{ (R.content_mg / R.label_mg * 100) | fixed(1) }} % of the declared {{ R.label_mg }} mg{% endif %}{% else %}not reported{% endif %}</dd>
+  <dt>Identity (MS)</dt><dd>{% if R.ms.result == 'Confirmed' %}<span class="tag ok">Confirmed</span>{% else %}<span class="tag warn">{{ R.ms.result }}</span>{% endif %} observed {{ R.ms.observed_da | fixed(2) }}{% if R.ms.observed_da != null %} Da{% endif %} · expected {{ R.ms.expected_da | fixed(2) }}{% if R.ms.expected_da != null %} Da{% endif %}</dd>
+  {% if R.ms.ions.length %}<dt>Observed ions</dt><dd>{% for i in R.ms.ions %}{{ i.label }} {{ i.mz }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>{% endif %}
+  <dt>Endotoxin</dt><dd>{% if R.endotoxin.value_eu_mg != null %}{% if R.endotoxin.below_loq %}&lt; {% endif %}{{ R.endotoxin.value_eu_mg | fixed(2) }} EU/mg · {% if R.endotoxin.result == 'Fail' %}<span class="tag warn">Fail</span>{% else %}{{ R.endotoxin.result }}{% endif %}{% else %}Not tested{% endif %}</dd>
+  {% if R.appearance %}<dt>Appearance</dt><dd>{{ R.appearance }}</dd>{% endif %}
+  {% if R.impurities.length %}<dt>Impurities</dt><dd>{% for i in R.impurities %}{{ i.name }}{% if i.shift_da != null %} ({{ '+' if i.shift_da > 0 else '' }}{{ i.shift_da }} Da){% endif %} {{ i.pct }} %{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+  {% if R.contaminants.length %}<dt>Contaminants</dt><dd>{% for x in R.contaminants %}{{ x.name }}: {% if x.result == 'Detected' %}<b class="sigc">Detected</b>{% else %}Not detected{% endif %}{% if x.concern %} · high concern{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+  {% if R.notes %}<dt>Notes</dt><dd class="plain">{{ R.notes | nl2br }}</dd>{% endif %}
+</dl>

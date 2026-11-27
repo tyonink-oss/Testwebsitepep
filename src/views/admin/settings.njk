@@ -1,0 +1,61 @@
+{% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
+{% block main %}
+<div class="adm-head">
+  <div><p class="eyebrow">Configuration</p><h1>Settings</h1></div>
+  <nav class="acts jump" aria-label="Sections">{% for g in groups %}<a href="#{{ g.id }}">{{ g.title }}</a>{% endfor %}</nav>
+</div>
+{{ m.errors(errors) }}
+<form method="post" action="/admin/settings" novalidate autocomplete="off">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  {% for g in groups %}
+  <div class="panel" id="{{ g.id }}">
+    <header><h2>{{ g.title }}</h2>
+      {% if g.id == 'payments' %}<span class="tag {% if methodCount %}ok{% else %}st-act{% endif %}">{% if methodCount %}{{ methodCount }} method{{ '' if methodCount == 1 else 's' }} offered{% else %}No method available{% endif %}</span>{% endif %}
+    </header>
+    <div class="pad">
+      {% if g.note %}<p class="hint lead">{{ g.note }}</p>{% endif %}
+      {% if g.id == 'payments' and v.wallets_are_placeholders == '1' %}<p class="note warn" style="margin-bottom:16px">At least one wallet address is still a placeholder. Replace it with a real address, or clear the field so the asset is not offered.</p>{% endif %}
+      <div class="fgrid">
+      {% for f in g.fields %}
+        {% if f.type == 'head' %}
+        <p class="subhead">{{ f.label }}</p>
+        {% elif f.type == 'bool' %}
+        <div class="field c12"><label class="check"><input type="checkbox" name="{{ f.key }}" value="1" {% if v[f.key] == '1' %}checked{% endif %}> {{ f.label }}</label></div>
+        {% elif f.type == 'textarea' %}
+        <div class="field c12"><label for="{{ f.key }}">{{ f.label }}</label><textarea id="{{ f.key }}" name="{{ f.key }}" rows="4" maxlength="{{ f.max }}" class="plain">{{ v[f.key] }}</textarea>{% if f.hint %}<p class="hint">{{ f.hint }}</p>{% endif %}</div>
+        {% elif f.type == 'secret' %}
+        <div class="field c6"><label for="{{ f.key }}">{{ f.label }}</label>
+          <input id="{{ f.key }}" name="{{ f.key }}" type="password" value="" maxlength="{{ f.max }}" autocomplete="new-password" class="mono" placeholder="{% if stored[f.key] %}•••••••• stored · type to replace{% else %}not set{% endif %}">
+          <p class="hint">{% if env[f.key] %}Supplied through the environment. A value typed here takes over.{% elif stored[f.key] %}Stored. It is never shown again; leave the field empty to keep it.{% else %}Nothing stored.{% endif %}</p>
+          {% if stored[f.key] and not env[f.key] %}<label class="check"><input type="checkbox" name="clear_{{ f.key }}" value="1"> Remove the stored value</label>{% endif %}
+        </div>
+        {% else %}
+        <div class="field {% if f.wide %}c12{% else %}c6{% endif %}"><label for="{{ f.key }}">{{ f.label }}</label>
+          <input id="{{ f.key }}" name="{{ f.key }}" type="{% if f.type == 'number' %}number{% elif f.type == 'email' %}email{% else %}text{% endif %}" value="{{ v[f.key] }}" {% if f.type == 'number' %}min="{{ f.min }}" max="{{ f.max }}"{% else %}maxlength="{{ f.max }}"{% endif %} {% if f.mono %}class="mono"{% endif %} autocomplete="off" spellcheck="false">
+          {% if f.wallet %}<p class="hint">{% if v[f.key].startsWith('REPLACE-IN-ADMIN') %}<b class="sigc">Placeholder.</b> {% endif %}Leave empty to not offer this asset. Check every character: payments to a wrong address cannot be recovered.</p>
+          {% elif env[f.key] %}<p class="hint">Supplied through the environment. A different value typed here takes over.</p>
+          {% elif f.hint %}<p class="hint">{{ f.hint }}</p>{% endif %}
+        </div>
+        {% endif %}
+      {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  <div class="savebar">
+    <button class="btn" type="submit">Save settings</button>
+    <span class="hint">Changes apply immediately, everywhere on the site.</span>
+  </div>
+</form>
+
+<div class="panel" id="test-email">
+  <header><h2>Send a test email</h2>{% if lastTest %}<span class="muted mono">Last: {{ lastTest.created_at | datetime }} · {{ lastTest.status }}</span>{% endif %}</header>
+  <form method="post" action="/admin/settings/test-email" class="pad bar tight">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div><label for="to">Send to</label><input id="to" name="to" type="email" value="{{ admin.email }}" required autocomplete="off"></div>
+    <button class="btn small ghost" type="submit">Send test</button>
+    <p class="hint wide">Uses the saved mail settings. Save first if you changed them. Without SMTP the message is stored in the <a href="/admin/emails">outbox</a> only.</p>
+  </form>
+</div>
+{% endblock %}

@@ -11,7 +11,7 @@
   <div class="kpi"><span class="lab">Revenue today</span><span class="n">{{ revenue.today.cents | money }}</span><span class="k">{{ revenue.today.n }} paid · UTC day</span></div>
   <div class="kpi"><span class="lab">Revenue 30 days</span><span class="n">{{ revenue.month.cents | money }}</span><span class="k">{{ revenue.month.n }} paid orders</span></div>
   <div class="kpi"><span class="lab">Revenue all time</span><span class="n">{{ revenue.all.cents | money }}</span><span class="k">{{ revenue.all.n }} paid orders, refunds excluded</span></div>
-  <div class="kpi"><span class="lab">Average turnaround</span><span class="n">{% if turnaround != null %}{{ turnaround | fixed(1) }}<small>days</small>{% else %}n/a{% endif %}</span><span class="k">Received to certificate · target {{ target }} days</span></div>
+  <div class="kpi"><span class="lab">Average turnaround</span><span class="n">{% if turnaround != null %}{{ turnaround | fixed(1) }}<small>days</small>{% else %}—{% endif %}</span><span class="k">Received to certificate · target {{ target }} days</span></div>
 </div>
 
 <div class="pipe" aria-label="Orders per stage">

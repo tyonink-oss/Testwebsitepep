@@ -606,8 +606,9 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 // Multer runs after the session and CSRF checks (the token travels in the query string for multipart forms).
 const withUpload = (mw) => (req, res, next) => mw(req, res, (err) => {
   if (!err) return next();
-  const big = err.code === 'LIMIT_FILE_SIZE';
-  fail(res, big ? 413 : 400, 'Upload rejected', `${big ? 'The file is larger than 10 MB.' : 'The upload could not be read.'} Use the back button of the browser: your entries are still in the form.`);
+  const big = err.code === 'LIMIT_FILE_SIZE' || err.code === 'LIMIT_FIELD_VALUE';
+  const why = err.code === 'LIMIT_FILE_SIZE' ? 'The file is larger than 10 MB.' : err.code === 'LIMIT_FIELD_VALUE' ? 'The pasted text is too large. Upload the instrument trace as a file instead.' : 'The upload could not be read.';
+  fail(res, big ? 413 : 400, 'Upload rejected', `${why} Use the back button of the browser: your entries are still in the form.`);
 });
 const certUpload = withUpload(upload.fields([{ name: 'trace_file', maxCount: 1 }, { name: 'report_pdf', maxCount: 1 }]));
 
@@ -891,30 +892,39 @@ function bounce(req, res, r) {
   res.redirect(r.to || '/admin/certificates');
 }
 
-function certList(query) {
-  const q = clean(query.q, 80).toUpperCase();
+// Listing values are read with json_extract, so the (possibly large) signed payloads are never parsed here.
+function certList(query, per, offset) {
+  const q = clean(query.q, 80);
   const type = ['real', 'sample'].includes(query.type) ? query.type : '';
   const status = ['active', 'revoked'].includes(query.status) ? query.status : '';
-  const rows = all(`SELECT c.id, c.public_id, c.status, c.is_demo, c.is_public, c.created_at, c.lab_report_file, o.order_no,
-      (SELECT MAX(rev) FROM cert_revisions WHERE certificate_id = c.id) AS revs,
-      (SELECT payload FROM cert_revisions WHERE certificate_id = c.id ORDER BY rev DESC LIMIT 1) AS payload
-    FROM certificates c LEFT JOIN order_samples s ON s.id = c.sample_id LEFT JOIN orders o ON o.id = s.order_id ORDER BY c.created_at DESC, c.id DESC`)
-    .map((r) => {
-      let d = null; try { d = JSON.parse(r.payload); } catch { /* listed without values */ }
-      return { ...r, payload: undefined, substance: d ? d.sample.substance : '', sample_code: d ? d.sample.sample_code : '', order_no: r.order_no || (d ? d.sample.order_ref : ''), purity: d ? d.results.hplc_purity_pct : null, verdict: d ? d.verdict : '' };
-    })
-    .filter((r) => (!type || (type === 'sample') === !!r.is_demo) && (!status || r.status === status)
-      && (!q || r.public_id.includes(q) || r.substance.toUpperCase().includes(q) || r.sample_code.toUpperCase().includes(q) || String(r.order_no).toUpperCase().includes(q)));
-  return { rows, f: { q: clean(query.q, 80), type, status } };
+  let where = '1 = 1';
+  const params = [];
+  if (type) where += ` AND c.is_demo = ${type === 'sample' ? 1 : 0}`;
+  if (status) { where += ' AND c.status = ?'; params.push(status); }
+  if (q) {
+    where += ` AND (c.public_id LIKE ? ESCAPE '\\' OR o.order_no LIKE ? ESCAPE '\\' OR json_extract(r.payload, '$.sample.substance') LIKE ? ESCAPE '\\'
+      OR json_extract(r.payload, '$.sample.sample_code') LIKE ? ESCAPE '\\' OR json_extract(r.payload, '$.sample.order_ref') LIKE ? ESCAPE '\\')`;
+    const l = likeTerm(q); params.push(l, l, l, l, l);
+  }
+  const from = `FROM certificates c
+    LEFT JOIN cert_revisions r ON r.certificate_id = c.id AND r.rev = (SELECT MAX(rev) FROM cert_revisions WHERE certificate_id = c.id)
+    LEFT JOIN order_samples s ON s.id = c.sample_id LEFT JOIN orders o ON o.id = s.order_id WHERE ${where}`;
+  const total = get(`SELECT COUNT(*) AS n ${from}`, ...params).n;
+  const rows = all(`SELECT c.public_id, c.status, c.is_demo, c.is_public, c.created_at, r.rev AS revs,
+      COALESCE(o.order_no, json_extract(r.payload, '$.sample.order_ref'), '') AS order_no,
+      COALESCE(json_extract(r.payload, '$.sample.substance'), '') AS substance, COALESCE(json_extract(r.payload, '$.sample.sample_code'), '') AS sample_code,
+      json_extract(r.payload, '$.results.hplc_purity_pct') AS purity, COALESCE(json_extract(r.payload, '$.verdict'), '') AS verdict
+    ${from} ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?`, ...params, per, offset);
+  return { rows, total, f: { q, type, status } };
 }
 
 // ---- certificates: routes -----------------------------------------------------------------
 router.get('/certificates', (req, res) => {
-  const { rows, f } = certList(req.query);
   const { p, per, offset } = pageOf(req);
+  const { rows, total, f } = certList(req.query, per, offset);
   const waiting = all(`SELECT s.id, s.sample_code, s.test_name, s.declared_amount, o.order_no, o.status FROM order_samples s JOIN orders o ON o.id = s.order_id
     WHERE o.status IN ('received','in_analysis','analysis_complete') AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active') ORDER BY o.id, s.id`);
-  res.render('admin/certificates', { title: 'Certificates', rows: rows.slice(offset, offset + per), f, waiting, pg: pager(req, rows.length, p, per), demo: get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n });
+  res.render('admin/certificates', { title: 'Certificates', rows, f, waiting, pg: pager(req, total, p, per), demo: get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n });
 });
 
 router.get('/certificates/new-sample', (req, res) => {
@@ -1132,17 +1142,22 @@ const SETTING_GROUPS = [
   ] },
   { id: 'payments', title: 'Payments', fields: [
     { key: 'pay_crypto_enabled', label: 'Accept crypto payments', type: 'bool' },
+    { type: 'head', label: 'Bitcoin' },
     { key: 'btc_address', label: 'Bitcoin address', max: 120, mono: true, wallet: true },
-    { key: 'btc_usd_rate', label: 'BTC/USD manual rate', max: 20, mono: true, hint: 'Used when the live rate is off or unreachable.' },
+    { key: 'btc_usd_rate', label: 'BTC/USD manual rate', max: 20, mono: true, hint: 'Used when the live rate is off or cannot be reached.' },
     { key: 'btc_rate_auto', label: 'Use the live BTC/USD rate', type: 'bool' },
+    { type: 'head', label: 'Tether (USDT)' },
     { key: 'usdt_address', label: 'USDT address', max: 120, mono: true, wallet: true },
     { key: 'usdt_network', label: 'USDT network', max: 60 },
+    { type: 'head', label: 'USD Coin (USDC)' },
     { key: 'usdc_address', label: 'USDC address', max: 120, mono: true, wallet: true },
     { key: 'usdc_network', label: 'USDC network', max: 60 },
-    { key: 'pay_card_enabled', label: 'Accept card payments (Stripe)', type: 'bool' },
+    { type: 'head', label: 'Card (Stripe)' },
+    { key: 'pay_card_enabled', label: 'Accept card payments', type: 'bool' },
     { key: 'stripe_publishable_key', label: 'Stripe publishable key', max: 200, mono: true },
     { key: 'stripe_secret_key', label: 'Stripe secret key', type: 'secret', max: 200 },
     { key: 'stripe_webhook_secret', label: 'Stripe webhook secret', type: 'secret', max: 200 },
+    { type: 'head', label: 'Bank transfer' },
     { key: 'pay_bank_enabled', label: 'Accept bank transfers', type: 'bool' },
     { key: 'bank_holder', label: 'Account holder', max: 120 },
     { key: 'bank_iban', label: 'IBAN', max: 50, mono: true },
@@ -1158,7 +1173,7 @@ const SETTING_GROUPS = [
     { key: 'mail_from', label: 'From', max: 200, hint: 'For example: Daltonproof <results@example.com>' },
   ] },
 ];
-const SETTING_FIELDS = SETTING_GROUPS.flatMap((g) => g.fields);
+const SETTING_FIELDS = SETTING_GROUPS.flatMap((g) => g.fields).filter((f) => f.key);
 {
   const covered = new Set(SETTING_FIELDS.map((f) => f.key).concat(['wallets_are_placeholders']));
   const missing = Object.keys(DEFAULTS).filter((k) => !covered.has(k));
@@ -1170,7 +1185,7 @@ function settingsView(res, status, values, errors) {
   for (const k of SECRET_KEYS) stored[k] = setting(k) !== '';
   const env = {};
   for (const f of SETTING_FIELDS) env[f.key] = !!config.ENV_SETTINGS[f.key] && !get("SELECT 1 AS x FROM settings WHERE key = ? AND value != ''", f.key);
-  res.status(status).render('admin/settings', { title: 'Settings', groups: SETTING_GROUPS, v: values, stored, env, errors, methods: payments.methods(), lastTest: get("SELECT id, to_addr, status, error, created_at FROM emails WHERE kind = 'test' ORDER BY id DESC LIMIT 1") });
+  res.status(status).render('admin/settings', { title: 'Settings', groups: SETTING_GROUPS, v: values, stored, env, errors, methodCount: (() => { const m = payments.methods(); return m.crypto.length + (m.card ? 1 : 0) + (m.bank ? 1 : 0); })(), lastTest: get("SELECT id, to_addr, status, error, created_at FROM emails WHERE kind = 'test' ORDER BY id DESC LIMIT 1") });
 }
 // Secrets never travel back to the browser.
 function publicValues(S) {

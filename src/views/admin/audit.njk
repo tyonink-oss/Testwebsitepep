@@ -1,0 +1,28 @@
+{% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
+{% block main %}
+<div class="adm-head"><div><p class="eyebrow">Accountability</p><h1>Audit log</h1></div></div>
+<form class="bar" method="get" action="/admin/audit" role="search">
+  <div><label for="q">Action, actor, record or detail</label><input id="q" name="q" type="search" value="{{ f.q }}" data-search placeholder="certificate. · order. · ORD-…"></div>
+  <button class="btn small" type="submit">Filter</button>
+  {% if f.q %}<a class="btn small ghost" href="/admin/audit">Reset</a>{% endif %}
+</form>
+{% if rows.length %}
+<div class="panel flush">
+  <div class="scroll-x"><table class="tbl">
+    <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Record</th><th>Detail</th><th>Address</th></tr></thead>
+    <tbody>{% for a in rows %}<tr>
+      <td class="nowrap">{{ a.at | datetime }}</td>
+      <td class="clip">{{ a.actor }}</td>
+      <td class="mono">{{ a.action }}</td>
+      <td class="mono">{% if a.entity == 'order' and a.entity_id %}<a href="/admin/orders/{{ a.entity_id }}">{{ a.entity_id }}</a>{% elif a.entity == 'certificate' and a.entity_id %}<a href="/admin/certificates/{{ a.entity_id }}">{{ a.entity_id }}</a>{% elif a.entity_id %}{{ a.entity }} {{ a.entity_id }}{% else %}{{ a.entity or '—' }}{% endif %}</td>
+      <td>{{ a.detail or '—' }}</td>
+      <td class="mono">{{ a.ip or '—' }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{{ m.pager(pg) }}
+{% else %}
+<div class="empty"><p class="eyebrow plain">Nothing found</p><p class="muted">No entry matches.</p></div>
+{% endif %}
+{% endblock %}

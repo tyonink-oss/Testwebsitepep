@@ -1,0 +1,112 @@
+{% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
+{% block main %}
+<div class="adm-head">
+  <div><p class="eyebrow"><a href="/admin/certificates">Certificates</a></p><h1>{{ cert.public_id }}</h1></div>
+  <div class="acts">
+    {% if cert.status == 'revoked' %}<span class="tag warn">Revoked</span>{% else %}<span class="tag ok">Active</span>{% endif %}
+    {% if cert.is_demo %}<span class="tag sample">Sample record</span>{% endif %}
+    <span class="tag {% if not cert.is_public %}st-wait{% endif %}">{% if cert.is_public %}Public{% else %}Private{% endif %}</span>
+    <a class="btn small ghost" href="/verify/{{ cert.public_id }}" target="_blank" rel="noopener">Public page</a>
+    <a class="btn small ghost" href="/verify/{{ cert.public_id }}/certificate.pdf" target="_blank" rel="noopener">PDF</a>
+    <a class="btn small ghost" href="/verify/{{ cert.public_id }}.json" target="_blank" rel="noopener">JSON</a>
+    {% if cert.status == 'active' %}<a class="btn small" href="/admin/certificates/{{ cert.public_id }}/revise">Revise</a>{% endif %}
+  </div>
+</div>
+
+{% if cert.status == 'revoked' %}<div class="note warn big" role="note"><b>Revoked on {{ cert.revoked_at | datetime }}.</b> {{ cert.revoke_reason }}</div>{% endif %}
+{% if cert.is_demo %}<div class="note" role="note" style="margin-bottom:20px">This is a sample record. Its public page carries the marking "Sample record, not an analytical result".</div>{% endif %}
+{% if not chainValid %}<div class="errors" role="alert">The signature check failed for at least one revision. The stored record does not match what was signed. Do not rely on this certificate and investigate the database.</div>{% endif %}
+
+<div class="cols">
+  <div>
+    {% if data %}
+    <div class="panel verdict {% if data.verdict == 'CONFIRMED' %}good{% else %}bad{% endif %}">
+      <header><h2>Current revision · {{ cur.rev }}</h2><span class="muted mono">{{ cur.issued_at | datetime }}</span></header>
+      <div class="pad">
+        <p class="vd">{{ data.verdict }}</p>
+        {% if data.verdict_reasons.length %}<ul class="reasons">{% for r in data.verdict_reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      {% include "admin/_results.njk" %}
+    </div>
+    <div class="panel">
+      <header><h2>Chromatogram · {{ data.hplc.wavelength_nm }} nm</h2><span class="muted mono">{{ data.hplc.column }}</span></header>
+      {{ m.chart(chart, 'Chromatogram of the current revision') }}
+    </div>
+    {% endif %}
+
+    <div class="panel">
+      <header><h2>Revisions</h2><span class="tag {% if chainValid %}ok{% else %}warn{% endif %}">{% if chainValid %}Chain intact{% else %}Chain broken{% endif %}</span></header>
+      <div class="scroll-x"><table class="tbl">
+        <thead><tr><th class="num">Rev.</th><th>Signed</th><th>Note</th><th>SHA-256</th><th>Signature</th><th></th></tr></thead>
+        <tbody>{% for r in revisions %}<tr>
+          <td class="num mono">{{ r.rev }}</td>
+          <td>{{ r.issued_at | datetime }}</td>
+          <td>{{ r.change_note or '—' }}</td>
+          <td class="mono" title="{{ r.hash }}">{{ r.hash.slice(0, 12) }}…</td>
+          <td>{% if r.valid %}<span class="tag ok">Valid</span>{% else %}<span class="tag warn">{% if not r.hashOk %}Hash mismatch{% elif not r.sigOk %}Bad signature{% else %}Chain broken{% endif %}</span>{% endif %}</td>
+          <td class="num"><a class="more" href="/verify/{{ cert.public_id }}?rev={{ r.rev }}" target="_blank" rel="noopener">View</a></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="pad hint">Signed with Ed25519, key {{ keyId }}. Revisions are immutable: a correction adds a new signed revision that points at the hash of the one before.</p>
+    </div>
+  </div>
+
+  <div>
+    {% if data %}
+    <div class="panel">
+      <header><h2>Sample</h2></header>
+      <dl class="dl pad-x">
+        <dt>Substance</dt><dd>{{ data.sample.substance }}</dd>
+        <dt>Test</dt><dd>{{ data.sample.test }}</dd>
+        <dt>Declared</dt><dd>{{ data.sample.declared_amount or '—' }}</dd>
+        <dt>Lot</dt><dd>{{ data.sample.lot or '—' }}</dd>
+        <dt>Manufacturer</dt><dd>{{ data.sample.manufacturer or '—' }}</dd>
+        <dt>Sample code</dt><dd>{{ data.sample.sample_code or '—' }}</dd>
+        <dt>Order</dt><dd>{% if sample %}<a href="/admin/orders/{{ sample.order_no }}">{{ sample.order_no }}</a>{% else %}{{ data.sample.order_ref or 'none' }}{% endif %}</dd>
+        <dt>Received</dt><dd>{{ (data.sample.received_on | date) or '—' }}</dd>
+        <dt>Analysed</dt><dd>{{ (data.sample.analysed_on | date) or '—' }}</dd>
+        <dt>Public lookups</dt><dd>{{ lookups }}</dd>
+      </dl>
+    </div>
+    {% endif %}
+
+    <div class="panel">
+      <header><h2>Visibility</h2></header>
+      <form method="post" action="/admin/certificates/{{ cert.public_id }}/public" class="pad">
+        <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="is_public" value="{% if cert.is_public %}0{% else %}1{% endif %}">
+        <p>{% if cert.is_public %}Listed on the public results page.{% else %}Not listed. Anyone who has the ID can still verify it.{% endif %}</p>
+        <button class="btn small ghost" type="submit">{% if cert.is_public %}Make private{% else %}List publicly{% endif %}</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <header><h2>Instrument report</h2></header>
+      <div class="pad">
+        {% if hasReport %}<p><a href="/verify/{{ cert.public_id }}/attachment" target="_blank" rel="noopener">Open the attached PDF</a></p>{% else %}<p class="muted">No report attached.</p>{% endif %}
+        <form method="post" action="/admin/certificates/{{ cert.public_id }}/report?_csrf={{ csrf | urlencode }}" enctype="multipart/form-data">
+          <div class="field"><label for="report_pdf">{% if hasReport %}Replace with{% else %}Attach{% endif %} PDF (up to 10 MB)</label><input id="report_pdf" name="report_pdf" type="file" accept="application/pdf,.pdf" required></div>
+          <button class="btn small ghost" type="submit">Upload</button>
+        </form>
+        {% if hasReport %}
+        <form method="post" action="/admin/certificates/{{ cert.public_id }}/report?remove=1" data-confirm="Detach the instrument report from this certificate?" style="margin-top:10px">
+          <input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn small danger" type="submit">Detach</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if cert.status == 'active' %}
+    <div class="panel danger-zone">
+      <header><h2>Revoke</h2></header>
+      <form method="post" action="/admin/certificates/{{ cert.public_id }}/revoke" class="pad" data-confirm="Revoke certificate {{ cert.public_id }}? The public page will show it as revoked, with your reason. This cannot be undone.">
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        <div class="field"><label for="reason">Reason (shown publicly)</label><textarea id="reason" name="reason" rows="3" maxlength="500" minlength="5" required class="plain"></textarea></div>
+        <p class="hint">Use revocation when a certificate must no longer be relied on. To correct a value, revise instead.</p>
+        <button class="btn small danger" type="submit">Revoke certificate</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

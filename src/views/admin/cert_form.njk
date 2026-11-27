@@ -73,7 +73,7 @@
       <div class="field c3"><label for="verdict">Verdict</label>
         <select id="verdict" name="verdict"><option value="">Auto (from identity and screens)</option><option value="CONFIRMED" {% if f.verdict == 'CONFIRMED' %}selected{% endif %}>CONFIRMED</option><option value="NOT CONFIRMED" {% if f.verdict == 'NOT CONFIRMED' %}selected{% endif %}>NOT CONFIRMED</option></select></div>
 
-      <div class="field c6"><label for="ms_ions">Observed ions, one per line: label, m/z</label><textarea id="ms_ions" name="ms_ions" rows="3" placeholder="[M+2H]2+, 2057.80&#10;[M+3H]3+, 1372.20">{{ f.ms_ions }}</textarea></div>
+      <div class="field c6"><label for="ms_ions">Observed ions, one per line: label, m/z</label><textarea id="ms_ions" name="ms_ions" class="rows" spellcheck="false" rows="3" placeholder="[M+2H]2+, 2057.80&#10;[M+3H]3+, 1372.20">{{ f.ms_ions }}</textarea></div>
       <div class="field c3"><label for="endotoxin_eu_mg">Endotoxin (EU/mg)</label><input id="endotoxin_eu_mg" name="endotoxin_eu_mg" type="text" inputmode="decimal" value="{{ f.endotoxin_eu_mg }}" class="mono"><p class="hint">Empty: not tested. Reference limit {{ spec.endotoxin_max_eu_mg }} EU/mg.</p></div>
       <div class="field c3 mid"><label class="check"><input type="checkbox" name="endotoxin_below_loq" value="1" {% if f.endotoxin_below_loq %}checked{% endif %}> Below LOQ: the value is the limit of quantitation</label></div>
 
@@ -84,9 +84,9 @@
   <div class="panel">
     <header><h2>Peaks, impurities, contaminants</h2></header>
     <div class="pad fgrid">
-      <div class="field c4"><label for="peaks">Peak table: retention time, area %, assignment</label><textarea id="peaks" name="peaks" rows="7" placeholder="8.42, 98.71, Main peak&#10;7.95, 0.84, Oxidation">{{ f.peaks }}</textarea><p class="hint">One peak per line. The chromatogram is drawn from this table unless an instrument trace is supplied.</p></div>
-      <div class="field c4"><label for="impurities">Impurities: name, mass shift Da, %</label><textarea id="impurities" name="impurities" rows="7" placeholder="Oxidation, 15.99, 0.84">{{ f.impurities }}</textarea><p class="hint">One per line. The mass shift may be left out.</p></div>
-      <div class="field c4"><label for="contaminants">Contaminants: name | result | note | concern</label><textarea id="contaminants" name="contaminants" rows="7">{{ f.contaminants }}</textarea><p class="hint">Result is "Detected" or "Not detected". Concern "yes" makes a detection fail the verdict. Delete the rows of screens that were not run.</p></div>
+      <div class="field c4"><label for="peaks">Peak table: retention time, area %, assignment</label><textarea id="peaks" name="peaks" class="rows" spellcheck="false" rows="7" placeholder="8.42, 98.71, Main peak&#10;7.95, 0.84, Oxidation">{{ f.peaks }}</textarea><p class="hint">One peak per line. The chromatogram is drawn from this table unless an instrument trace is supplied.</p></div>
+      <div class="field c4"><label for="impurities">Impurities: name, mass shift Da, %</label><textarea id="impurities" name="impurities" class="rows" spellcheck="false" rows="7" placeholder="Oxidation, 15.99, 0.84">{{ f.impurities }}</textarea><p class="hint">One per line. The mass shift may be left out.</p></div>
+      <div class="field c4"><label for="contaminants">Contaminants: name | result | note | concern</label><textarea id="contaminants" name="contaminants" class="rows" spellcheck="false" rows="7">{{ f.contaminants }}</textarea><p class="hint">Result is "Detected" or "Not detected". Concern "yes" makes a detection fail the verdict. Delete the rows of screens that were not run.</p></div>
     </div>
   </div>
 
@@ -106,7 +106,7 @@
   <div class="panel">
     <header><h2>Instrument data (optional)</h2></header>
     <div class="pad fgrid">
-      <div class="field c6"><label for="trace">Instrument trace as CSV: minutes,mAU</label><textarea id="trace" name="trace" rows="5" placeholder="0.00,1.2&#10;0.02,1.3&#10;0.04,1.1">{{ f.trace }}</textarea><p class="hint">Paste the export here or upload it as a file. Header lines are skipped. Exports with more than 5000 points are reduced to the lowest and highest reading per interval.</p></div>
+      <div class="field c6"><label for="trace">Instrument trace as CSV: minutes,mAU</label><textarea id="trace" name="trace" class="rows" spellcheck="false" rows="5" placeholder="0.00,1.2&#10;0.02,1.3&#10;0.04,1.1">{{ f.trace }}</textarea><p class="hint">Paste the export here or upload it as a file. Header lines are skipped. Exports with more than 5000 points are reduced to the lowest and highest reading per interval.</p></div>
       <div class="c6">
         <div class="field"><label for="trace_file">Upload trace (CSV)</label><input id="trace_file" name="trace_file" type="file" accept=".csv,.txt,text/csv,text/plain"><p class="hint">A file replaces the pasted text.</p></div>
         <div class="field"><label for="report_pdf">Instrument report (PDF, up to 10 MB)</label><input id="report_pdf" name="report_pdf" type="file" accept="application/pdf,.pdf">
