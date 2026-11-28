@@ -1,47 +1,43 @@
 {% extends "admin/layout.njk" %}
 {% import "admin/_macros.njk" as m %}
 {% block main %}
-<div class="adm-head">
-  <div><p class="eyebrow">Catalog</p><h1>Tests</h1></div>
-  <div class="acts"><a class="btn small" href="/admin/tests/new">New test</a></div>
-</div>
-{% include "admin/_tabs.njk" %}
+{% call m.head('Tests', [['Admin', '/admin'], ['Tests', '']]) %}<a class="btn" href="/admin/tests/new">{{ icon('plus') }}New test</a>{% endcall %}
+<main class="apage">
+  {% include "admin/_tabs.njk" %}
+  <form class="fbar" method="get" action="/admin/tests" role="search">
+    <label class="f grow"><span>Name, CAS or slug</span><input name="q" type="search" value="{{ f.q }}" data-search></label>
+    <label class="f"><span>Category</span>
+      <select name="category" data-autosubmit>
+        <option value="">All</option>
+        {% for c in categories %}<option value="{{ c.id }}" {% if f.category == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        <option value="none" {% if f.category == 'none' %}selected{% endif %}>Without category</option>
+      </select></label>
+    <label class="f"><span>Kind</span><select name="kind" data-autosubmit><option value="">All</option>{% for k in kinds %}<option value="{{ k }}" {% if f.kind == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+    <label class="f"><span>State</span><select name="state" data-autosubmit><option value="">All</option><option value="active" {% if f.state == 'active' %}selected{% endif %}>Active</option><option value="inactive" {% if f.state == 'inactive' %}selected{% endif %}>Inactive</option></select></label>
+    <button class="btn sm" type="submit">Filter</button>
+    {% if f.q or f.category or f.kind or f.state %}<a class="btn sm ghost" href="/admin/tests">Reset</a>{% endif %}
+  </form>
 
-<form class="bar" method="get" action="/admin/tests" role="search">
-  <div><label for="q">Name, CAS or slug</label><input id="q" name="q" type="search" value="{{ f.q }}" data-search></div>
-  <div><label for="category">Category</label>
-    <select id="category" name="category" data-autosubmit>
-      <option value="">All</option>
-      {% for c in categories %}<option value="{{ c.id }}" {% if f.category == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
-      <option value="none" {% if f.category == 'none' %}selected{% endif %}>Without category</option>
-    </select></div>
-  <div><label for="kind">Kind</label>
-    <select id="kind" name="kind" data-autosubmit><option value="">All</option>{% for k in kinds %}<option value="{{ k }}" {% if f.kind == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></div>
-  <div><label for="state">State</label>
-    <select id="state" name="state" data-autosubmit><option value="">All</option><option value="active" {% if f.state == 'active' %}selected{% endif %}>Active</option><option value="inactive" {% if f.state == 'inactive' %}selected{% endif %}>Inactive</option></select></div>
-  <button class="btn small" type="submit">Filter</button>
-  {% if f.q or f.category or f.kind or f.state %}<a class="btn small ghost" href="/admin/tests">Reset</a>{% endif %}
-</form>
-
-{% if rows.length %}
-<div class="panel flush">
-  <div class="scroll-x"><table class="tbl">
-    <thead><tr><th>Name</th><th>Category</th><th>Kind</th><th>CAS</th><th class="num">Mol. weight</th><th class="num">Days</th><th class="num">Price</th><th>State</th><th class="num">Sort</th></tr></thead>
-    <tbody>{% for t in rows %}<tr>
-      <td><a href="/admin/tests/{{ t.id }}"><b>{{ t.name }}</b></a><div class="sub mono">{{ t.slug }}</div></td>
-      <td>{{ t.category_name or '—' }}</td>
-      <td class="mono">{{ t.kind }}</td>
-      <td class="mono">{{ t.cas or '—' }}</td>
-      <td class="num mono">{{ t.mol_weight if t.mol_weight != null else '—' }}</td>
-      <td class="num mono">{{ t.turnaround_days }}</td>
-      <td class="num mono">{{ t.price_cents | money }}</td>
-      <td>{% if t.active %}<span class="tag ok">Active</span>{% else %}<span class="tag sample">Inactive</span>{% endif %}</td>
-      <td class="num mono">{{ t.sort }}</td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
-</div>
-{{ m.pager(pg) }}
-{% else %}
-<div class="empty"><p class="eyebrow plain">Nothing found</p><p class="muted">No test matches this filter.</p></div>
-{% endif %}
+  {% if rows.length %}
+  <section class="sec flush">
+    <div class="scrollx"><table class="tbl">
+      <thead><tr><th>Name</th><th>Category</th><th>Kind</th><th>CAS</th><th class="num">Mol. weight</th><th class="num">Days</th><th class="num">Price</th><th>State</th><th class="num">Sort</th></tr></thead>
+      <tbody>{% for t in rows %}<tr>
+        <td><a href="/admin/tests/{{ t.id }}"><b>{{ t.name }}</b></a><div class="sub mono">{{ t.slug }}</div></td>
+        <td>{{ t.category_name or '—' }}</td>
+        <td>{{ t.kind }}</td>
+        <td class="mono">{{ t.cas or '—' }}</td>
+        <td class="num mono">{{ t.mol_weight if t.mol_weight != null else '—' }}</td>
+        <td class="num mono">{{ t.turnaround_days }}</td>
+        <td class="num mono">{{ t.price_cents | money }}</td>
+        <td>{% if t.active %}<span class="tag ok">Active</span>{% else %}<span class="tag wait">Inactive</span>{% endif %}</td>
+        <td class="num mono">{{ t.sort }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {{ m.pager(pg, 'test') }}
+  {% else %}
+  <div class="empty"><b>No tests here</b>Nothing matches this filter.</div>
+  {% endif %}
+</main>
 {% endblock %}

@@ -101,16 +101,16 @@ img, svg { display: block; max-width: 100%; } a { color: inherit; text-decoratio
    States the mockup does not show: revoked, superseded, failed check, draft; the cards under the sheet;
    the chromatogram read-out; print. Keep this block at the end of the file. */
 [hidden] { display: none !important; }
-.skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: .9rem; font-weight: 600; } .skip:focus { top: 8px; }
-a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(198, 249, 44, .7); }
+.skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 4px; font-size: .9rem; font-weight: 600; } .skip:focus { top: 8px; }
+a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent, var(--ink)); outline-offset: 2px; }
 .sflag.bad { background: var(--red); border-color: var(--red); color: #fff; } .sflag.old, .sflag.draft { background: #fff; }
 .sigok.wait { color: var(--ink-2); }
-.vkey .qr svg { width: 100%; height: 100%; } .qr-none { display: block; width: 100%; height: 100%; border: 1.5px dashed var(--line); border-radius: 6px; background: var(--soft); }
+.vkey .qr svg { width: 100%; height: 100%; } .qr-none { display: block; width: 100%; height: 100%; border: 1px dashed var(--line); border-radius: 3px; background: var(--soft); }
 .res tr.none td { font-weight: 400 !important; color: var(--muted); white-space: normal !important; }
 .more-grid p { overflow-wrap: anywhere; } .more-grid p b { font-weight: 600; }
 .kv dd, .res td.r { overflow-wrap: anywhere; }
 .trace svg { touch-action: pan-y; } .trace .cross { stroke: var(--ink); stroke-width: 1; opacity: .55; } .trace .cdot { fill: var(--lime); stroke: var(--ink); stroke-width: 1.5; }
-.status.old .okb { background: var(--ink); } .status > div { min-width: 0; }
+.status { flex: 1 1 320px; min-width: 0; } .status.old .okb { background: var(--ink); } .status > div { min-width: 0; } .acts { flex: none; }
 .slink { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .btn.done { border-color: var(--ink); }
 .ucard a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
@@ -126,3 +126,5 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible
   .sh-more > summary { display: none; } .trace .cross, .trace .cdot { display: none; }
   .out, .vbox, .sflag, .legal { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.more-grid p[data-b="comments"] { white-space: pre-line; }
+.verdict:not(:has(.vfig:not([hidden]))) .vbox { flex: 1 !important; }

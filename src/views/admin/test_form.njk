@@ -1,62 +1,56 @@
 {% extends "admin/layout.njk" %}
 {% import "admin/_macros.njk" as m %}
 {% block main %}
-<div class="adm-head">
-  <div><p class="eyebrow"><a href="/admin/tests">Tests</a></p><h1>{% if isNew %}New test{% else %}{{ test.name or 'Edit test' }}{% endif %}</h1></div>
-  <div class="acts">{% if not isNew and test.active and test.slug %}<a class="btn small ghost" href="/test/{{ test.slug }}" target="_blank" rel="noopener">Public page</a>{% endif %}</div>
-</div>
-{{ m.errors(errors) }}
-<form method="post" action="/admin/tests/{% if isNew %}new{% else %}{{ test.id }}{% endif %}" novalidate>
-  <input type="hidden" name="_csrf" value="{{ csrf }}">
-  <div class="panel">
-    <header><h2>Identity</h2></header>
-    <div class="pad fgrid">
-      <div class="field c6"><label for="name">Name</label><input id="name" name="name" type="text" maxlength="120" value="{{ test.name }}" required {% if isNew %}autofocus{% endif %}></div>
-      <div class="field c6"><label for="slug">Slug</label><input id="slug" name="slug" type="text" maxlength="120" value="{{ test.slug }}" class="mono" autocomplete="off"><p class="hint">Address of the public page. Leave empty to derive it from the name.</p></div>
-      <div class="field c4"><label for="category_id">Category</label>
-        <select id="category_id" name="category_id"><option value="">None</option>{% for c in categories %}<option value="{{ c.id }}" {% if test.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
-      <div class="field c4"><label for="kind">Kind</label>
-        <select id="kind" name="kind">{% for k in kinds %}<option value="{{ k }}" {% if test.kind == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select><p class="hint">substance: one declared compound · blend: several · blind: unknown material.</p></div>
-      <div class="field c4"><label for="aka">Also known as</label><input id="aka" name="aka" type="text" maxlength="300" value="{{ test.aka }}"></div>
-      <div class="field c4"><label for="cas">CAS number</label><input id="cas" name="cas" type="text" maxlength="60" value="{{ test.cas }}" class="mono" autocomplete="off"></div>
-      <div class="field c4"><label for="formula">Molecular formula</label><input id="formula" name="formula" type="text" maxlength="120" value="{{ test.formula }}" class="mono" autocomplete="off"></div>
-      <div class="field c4"><label for="mol_weight">Molecular weight (Da)</label><input id="mol_weight" name="mol_weight" type="text" inputmode="decimal" maxlength="20" value="{{ test.mol_weight }}" class="mono" autocomplete="off"><p class="hint">Expected mass on the certificate. Empty for blind screenings.</p></div>
-    </div>
-  </div>
-  <div class="panel">
-    <header><h2>Description</h2></header>
-    <div class="pad fgrid">
-      <div class="field c12"><label for="summary">Summary</label><input id="summary" name="summary" type="text" maxlength="400" value="{{ test.summary }}"><p class="hint">One line, shown on the catalog card.</p></div>
-      <div class="field c12"><label for="description">Description</label><textarea id="description" name="description" rows="5" maxlength="6000" class="plain">{{ test.description }}</textarea></div>
-      <div class="field c12"><label for="method">Method</label><textarea id="method" name="method" rows="2" maxlength="1000" class="plain">{{ test.method }}</textarea></div>
-      <div class="field c6"><label for="detection_limit">Detection limit</label><textarea id="detection_limit" name="detection_limit" rows="2" maxlength="1000" class="plain">{{ test.detection_limit }}</textarea></div>
-      <div class="field c6"><label for="sample_requirement">Sample requirement</label><textarea id="sample_requirement" name="sample_requirement" rows="2" maxlength="1000" class="plain">{{ test.sample_requirement }}</textarea></div>
-    </div>
-  </div>
-  <div class="panel">
-    <header><h2>Price and listing</h2></header>
-    <div class="pad fgrid">
-      <div class="field c3"><label for="price">Price (USD)</label><input id="price" name="price" type="text" inputmode="decimal" maxlength="20" value="{{ test.price }}" class="mono" required autocomplete="off"></div>
-      <div class="field c3"><label for="turnaround_days">Turnaround (days)</label><input id="turnaround_days" name="turnaround_days" type="number" min="1" max="120" value="{{ test.turnaround_days }}" required></div>
-      <div class="field c3"><label for="sort">Sort position</label><input id="sort" name="sort" type="number" value="{{ test.sort }}"><p class="hint">Lower numbers come first.</p></div>
-      <div class="field c3 mid"><label class="check"><input type="checkbox" name="active" value="1" {% if test.active %}checked{% endif %}> Active: listed and orderable</label></div>
-    </div>
-  </div>
-  <div class="savebar">
-    <button class="btn" type="submit">{% if isNew %}Create test{% else %}Save test{% endif %}</button>
-    <a class="btn ghost" href="/admin/tests">Cancel</a>
-  </div>
-</form>
+{% call m.head('New test' if isNew else (test.name or 'Edit test'), [['Tests', '/admin/tests'], ['New test' if isNew else 'Edit', '']]) %}{% if not isNew and test.active and test.slug %}<a class="btn ghost" href="/test/{{ test.slug }}" target="_blank" rel="noopener">{{ icon('external-link') }}Public page</a>{% endif %}{% endcall %}
+<main class="apage" style="max-width:1080px">
+  {{ m.errors(errors) }}
+  <form method="post" action="/admin/tests/{% if isNew %}new{% else %}{{ test.id }}{% endif %}" novalidate class="stack">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <section class="sec">
+      <header><h2>Identity</h2></header>
+      <div class="fgrid">
+        <label class="f c6"><span>Name</span><input name="name" type="text" maxlength="120" value="{{ test.name }}" required {% if isNew %}autofocus{% endif %}></label>
+        <label class="f c6"><span>Slug</span><input name="slug" type="text" maxlength="120" value="{{ test.slug }}" class="mono" autocomplete="off"><span class="help">Address of the public page. Leave empty to derive it from the name.</span></label>
+        <label class="f c4"><span>Category</span>
+          <select name="category_id"><option value="">None</option>{% for c in categories %}<option value="{{ c.id }}" {% if test.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label class="f c4"><span>Kind</span>
+          <select name="kind">{% for k in kinds %}<option value="{{ k }}" {% if test.kind == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select><span class="help">substance: one declared compound · blend: several · blind: unknown material.</span></label>
+        <label class="f c4"><span>Also known as</span><input name="aka" type="text" maxlength="300" value="{{ test.aka }}"></label>
+        <label class="f c4"><span>CAS number</span><input name="cas" type="text" maxlength="60" value="{{ test.cas }}" class="mono" autocomplete="off"></label>
+        <label class="f c4"><span>Molecular formula</span><input name="formula" type="text" maxlength="120" value="{{ test.formula }}" class="mono" autocomplete="off"></label>
+        <label class="f c4"><span>Molecular weight (Da)</span><input name="mol_weight" type="text" inputmode="decimal" maxlength="20" value="{{ test.mol_weight }}" class="mono" autocomplete="off"><span class="help">Offered as the identity specification on a report. Empty for blind screenings.</span></label>
+      </div>
+    </section>
+    <section class="sec">
+      <header><h2>Description</h2></header>
+      <div class="fgrid">
+        <label class="f"><span>Summary</span><input name="summary" type="text" maxlength="400" value="{{ test.summary }}"><span class="help">One line, shown on the catalog card.</span></label>
+        <label class="f"><span>Description</span><textarea name="description" rows="5" maxlength="6000">{{ test.description }}</textarea></label>
+        <label class="f"><span>Method</span><textarea name="method" rows="2" maxlength="1000">{{ test.method }}</textarea></label>
+        <label class="f c6"><span>Detection limit</span><textarea name="detection_limit" rows="2" maxlength="1000">{{ test.detection_limit }}</textarea></label>
+        <label class="f c6"><span>Sample requirement</span><textarea name="sample_requirement" rows="2" maxlength="1000">{{ test.sample_requirement }}</textarea></label>
+      </div>
+    </section>
+    <section class="sec">
+      <header><h2>Price and listing</h2></header>
+      <div class="fgrid">
+        <label class="f c3"><span>Price (USD)</span><input name="price" type="text" inputmode="decimal" maxlength="20" value="{{ test.price }}" class="mono" required autocomplete="off"></label>
+        <label class="f c3"><span>Turnaround (days)</span><input name="turnaround_days" type="number" min="1" max="120" value="{{ test.turnaround_days }}" required></label>
+        <label class="f c3"><span>Sort position</span><input name="sort" type="number" value="{{ test.sort }}"><span class="help">Lower numbers come first.</span></label>
+        <label class="check c3" style="align-self:center"><input type="checkbox" name="active" value="1" {% if test.active %}checked{% endif %}> Active: listed and orderable</label>
+      </div>
+    </section>
+    <div class="savebar"><button class="btn" type="submit">{% if isNew %}Create test{% else %}Save test{% endif %}</button><a class="btn ghost" href="/admin/tests">Cancel</a></div>
+  </form>
 
-{% if not isNew %}
-<div class="panel danger-zone">
-  <header><h2>Delete</h2></header>
-  <div class="pad">
-    <p>{{ refs.samples }} order sample{{ '' if refs.samples == 1 else 's' }} refer{{ 's' if refs.samples == 1 else '' }} to this test{% if refs.open %}, {{ refs.open }} of them in open orders{% endif %}. Orders keep their own copy of the name, so their pages keep working. {% if refs.open %}Certificates written for the open orders would lose the CAS number, formula and expected mass: deactivate the test instead until those orders are complete.{% else %}To hide a test without deleting it, untick "Active".{% endif %}</p>
+  {% if not isNew %}
+  <section class="sec danger" style="margin-top:18px">
+    <header><h2>Delete</h2></header>
+    <p style="font-size:.92rem;color:var(--ink-2);margin-bottom:12px">{{ refs.samples }} order sample{{ '' if refs.samples == 1 else 's' }} refer{{ 's' if refs.samples == 1 else '' }} to this test{% if refs.open %}, {{ refs.open }} of them in open orders{% endif %}. Orders keep their own copy of the name, so their pages keep working. {% if refs.open %}Reports written for the open orders would lose the CAS number, formula and expected mass: deactivate the test instead until those orders are complete.{% else %}To hide a test without deleting it, untick “Active”.{% endif %}</p>
     <form method="post" action="/admin/tests/{{ test.id }}/delete" data-confirm="Delete the test &quot;{{ test.name }}&quot;? This cannot be undone.">
-      <input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn small danger" type="submit">Delete test</button>
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm danger" type="submit">Delete test</button>
     </form>
-  </div>
-</div>
-{% endif %}
+  </section>
+  {% endif %}
+</main>
 {% endblock %}

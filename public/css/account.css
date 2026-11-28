@@ -1,6 +1,7 @@
 /* Customer accounts: what the sign-in pages and the account area need on top of site.css.
    No colours of its own: ink, white, greys and the accent all come from the variables of site.css,
-   and every corner radius comes from its radius variables (--R, --r2, --inr, --pill). */
+   and every corner radius comes from its radius variables (--R, --r2, --inr, --pill).
+   Helper classes that exist only here carry the prefix "ac-", so they never meet a class of the shared file. */
 
 /* ---- sign in, create account, reset ---- */
 .authp main.inner { padding-bottom: 0; }
@@ -8,22 +9,24 @@
 .auth-box form { display: grid; gap: 14px; }
 .auth-box .seg a { min-height: 44px; display: flex; align-items: center; justify-content: center; }
 .auth-box .note { margin: 0; }
-.auth-box .small, .acc .small { font-size: .9rem; }
+.ac-small { font-size: .9rem; }
 .auth-box p a:not(.btn), .acc p a:not(.btn) { color: var(--ink); text-decoration: underline; font-weight: 600; }
-.auth-box details.alt summary { cursor: pointer; font-size: .9rem; font-weight: 600; color: var(--ink-2); padding: 11px 0; }
-.auth-box details.alt[open] summary { margin-bottom: 4px; }
+.auth-box .more > summary { font-size: .9rem; color: var(--ink-2); padding: 0; min-height: 44px; }
+.auth-box .more[open] > summary { margin-bottom: 6px; }
 
 /* ---- fields (the inputs themselves are styled by site.css) ---- */
-input.inp { font-weight: 500; letter-spacing: -.01em; }
-input.inp.mono { letter-spacing: 0; }
-input.inp.code { letter-spacing: .28em; font-size: 1.1rem; }
+.auth-box input.inp, .acc input.inp { font-weight: 500; letter-spacing: -.01em; }
+.auth-box input.inp.mono, .acc input.inp.mono { letter-spacing: 0; }
+.auth-box input.inp.ac-otp, .acc input.inp.ac-otp { letter-spacing: .28em; font-size: 1.1rem; }
 .fld > span label { font: inherit; color: inherit; }
-.fld > span .opt { font-style: normal; font-weight: 500; color: var(--muted); }
+.fld > span .ac-opt { font-style: normal; font-weight: 500; color: var(--muted); }
 .fld .hint { line-height: 1.4; }
-.row2 { display: flex; gap: 8px; } .row2 .inp { flex: 1; } .row2 .btn { height: 52px; flex: none; }
-.pwf { position: relative; } .pwf .inp { padding-right: 74px; }
-.pwt { position: absolute; right: 4px; top: 4px; height: 44px; min-width: 60px; padding: 0 12px; border: 0; border-radius: var(--inr); background: transparent; color: var(--ink-2); font-size: .84rem; font-weight: 600; cursor: pointer; }
-.pwt:hover { background: var(--soft); color: var(--ink); }
+/* the small link in a field's label row ("Forgot it?") gets a finger-sized hit area without moving anything */
+.auth-box .fld > span a:not(.btn), .acc .fld > span a:not(.btn) { display: inline-block; padding: 12px 0 11px 14px; margin: -12px 0 -11px; }
+.ac-row { display: flex; gap: 8px; } .ac-row .inp { flex: 1; } .ac-row .btn { height: 52px; flex: none; }
+.ac-pw { position: relative; } .ac-pw .inp { padding-right: 74px; }
+.ac-pwt { position: absolute; right: 4px; top: 4px; height: 44px; min-width: 60px; padding: 0 12px; border: 0; border-radius: var(--inr); background: transparent; color: var(--ink-2); font-size: .84rem; font-weight: 600; cursor: pointer; }
+.ac-pwt:hover { background: var(--soft); color: var(--ink); }
 .acc .agree { min-height: 44px; align-items: center; cursor: pointer; }
 
 /* ---- account area ---- */
@@ -31,39 +34,41 @@ input.inp.code { letter-spacing: .28em; font-size: 1.1rem; }
 .anav button { display: flex; gap: 12px; align-items: center; width: 100%; padding: 12px 13px; border: 0; border-radius: var(--pill); background: transparent; color: var(--ink-2); font-weight: 700; font-size: .96rem; line-height: inherit; text-align: left; cursor: pointer; }
 .anav button .ico { width: 18px; height: 18px; } .anav button:hover { background: var(--soft); }
 .anav .me div { min-width: 0; } .anav .me b { display: block; line-height: 1.25; overflow-wrap: anywhere; } .anav .me small { overflow-wrap: anywhere; line-height: 1.35; margin-top: 2px; }
-.stat3.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.notes { display: grid; gap: 10px; margin-bottom: 26px; } .stat3 + .shead { margin-top: 26px; }
+.stat3.ac-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ac-notes { display: grid; gap: 10px; margin-bottom: 26px; } .stat3 + .shead { margin-top: 26px; }
 .shead .link { min-height: 44px; }
-.oitem > div { min-width: 0; } .oitem b { overflow-wrap: anywhere; } .oitem .more { font-weight: 500; font-size: .9rem; color: var(--muted); white-space: nowrap; }
-.oitem.o5 { grid-template-columns: auto 1fr 150px 96px auto; } .oitem .tot { font-size: 1.08rem; text-align: right; }
+.oitem > div { min-width: 0; } .oitem b { overflow-wrap: anywhere; } .ac-more { font-weight: 500; font-size: .9rem; color: var(--muted); white-space: nowrap; }
+.oitem.ac-o5 { grid-template-columns: auto 1fr 150px 96px 172px; } .oitem.ac-o5 .sts { justify-self: end; } .ac-tot { font-size: 1.08rem; text-align: right; }
 .rcard b { overflow-wrap: anywhere; } .rcard .m.mono { font-size: .78rem; } .rcard .smp { margin-left: 6px; vertical-align: 2px; }
-.empty { display: flex; justify-content: space-between; align-items: center; gap: 16px 24px; flex-wrap: wrap; color: var(--ink-2); }
-.addo { margin-top: 34px; }
-.stack { display: grid; gap: 14px; }
-.acc .card2 > p, .acc .card2 .hintrow p, .tfa p { color: var(--ink-2); font-size: .96rem; }
+.ac-add { margin-top: 34px; }
+.ac-stack { display: grid; gap: 14px; }
+.acc .card2 > p, .ac-hint p, .ac-tfa p { color: var(--ink-2); font-size: .96rem; }
 .acc .card2 > p, .acc .card2 > .note, .acc .card2 > ul { margin-bottom: 16px; }
 .acc .card2 form { display: grid; gap: 14px; max-width: 460px; justify-items: start; } .acc .card2 form > .fld, .acc .card2 form > .agree { width: 100%; }
-.acc .card2 form.sep { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); max-width: none; } .acc .card2 form.sep > * { max-width: 460px; }
-.acc .card2 .hintrow { max-width: none; display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
-.acc .card2 .hintrow p { flex: 1 1 280px; } .acc .card2 .hintrow b { color: var(--ink); overflow-wrap: anywhere; }
-.cur { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; } .cur b { color: var(--ink); font-size: 1.05rem; overflow-wrap: anywhere; min-width: 0; }
-.btnrow { display: flex; gap: 8px; flex-wrap: wrap; } .acc .card2 .btnrow form { display: block; max-width: none; }
-.tfa { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
-.tfa .q { border: 1px solid var(--line); border-radius: var(--r2); padding: 8px; background: #fff; } .tfa .q svg { width: 100%; height: auto; }
-.tfa .k { margin-bottom: 8px; } .tfa form { margin-top: 14px; }
-.secret { display: inline-block; font-family: var(--mono); font-size: .95rem; color: var(--ink) !important; background: var(--soft); border-radius: var(--r2); padding: 10px 12px; overflow-wrap: anywhere; }
-.codes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; font-family: var(--mono); font-size: .95rem; }
-.codes li { background: var(--soft); border-radius: var(--r2); padding: 11px 8px; text-align: center; }
+.acc .card2 form.ac-sep { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); max-width: none; } .acc .card2 form.ac-sep > * { max-width: 460px; }
+.acc .card2 form.ac-hint { max-width: none; display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.ac-hint p { flex: 1 1 280px; } .ac-hint b { color: var(--ink); overflow-wrap: anywhere; }
+.ac-cur { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; } .ac-cur b { color: var(--ink); font-size: 1.05rem; overflow-wrap: anywhere; min-width: 0; }
+.ac-btns { display: flex; gap: 8px; flex-wrap: wrap; } .acc .card2 .ac-btns form { display: block; max-width: none; }
+.ac-tfa { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
+.ac-qr { border: 1px solid var(--line); border-radius: var(--r2); padding: 8px; background: #fff; } .ac-qr svg { width: 100%; height: auto; }
+.ac-tfa .ac-k { margin-bottom: 8px; } .ac-tfa form { margin-top: 14px; }
+.ac-secret { display: inline-block; font-family: var(--mono); font-size: .95rem; color: var(--ink) !important; background: var(--soft); border-radius: var(--r2); padding: 10px 12px; overflow-wrap: anywhere; }
+.ac-codes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; font-family: var(--mono); font-size: .95rem; }
+.ac-codes li { background: var(--soft); border-radius: var(--r2); padding: 11px 8px; text-align: center; }
+/* cards that are jumped to (#two-factor, #add) stay clear of the fixed header */
+.acc .card2[id] { scroll-margin-top: 110px; }
 
 @media (max-width: 1100px) {
   .anav form { flex: none; } .anav button { width: auto; white-space: nowrap; }
 }
 @media (max-width: 900px) {
-  .oitem.o5 { grid-template-columns: auto 1fr; } .oitem .tot { grid-column: 2; justify-self: start; text-align: left; }
+  .authstep .auth-l { display: none; }   /* code, reset and confirmation steps: the form comes first on a phone */
+  .authstep .auth { min-height: 0; }
+  .oitem.ac-o5 { grid-template-columns: auto 1fr; } .oitem.ac-o5 .sts { justify-self: start; } .ac-tot { grid-column: 2; justify-self: start; text-align: left; }
   .acc .btn.sm { height: 44px; }
-  .codes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-codes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
-  .tfa { grid-template-columns: minmax(0, 1fr); } .tfa .q { max-width: 220px; }
-  .empty .btn { width: 100%; }
+  .ac-tfa { grid-template-columns: minmax(0, 1fr); } .ac-qr { max-width: 220px; }
 }

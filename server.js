@@ -51,7 +51,7 @@ for (const pkg of ['doto', 'geist-sans', 'geist-mono']) {
 app.use('/preview', express.static(path.join(__dirname, 'public', 'preview'), { index: 'index.html', maxAge: 0 }));
 app.get('/healthz', (req, res) => res.type('text/plain').send('ok'));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/static/img/site/favicon.svg'));
-app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nDisallow: /track\nSitemap: ${config.BASE_URL}/sitemap.xml\n`));
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nDisallow: /track\nDisallow: /account\nDisallow: /signin\nDisallow: /signup\nDisallow: /forgot\nDisallow: /reset/\nSitemap: ${config.BASE_URL}/sitemap.xml\n`));
 
 // Stripe needs the raw body to check the webhook signature, so it is mounted before the parsers.
 app.post('/webhooks/stripe', express.raw({ type: 'application/json', limit: '1mb' }), (req, res, next) => require('./src/routes/checkout').stripeWebhook(req, res, next));
@@ -79,8 +79,13 @@ app.use((req, res, next) => {
 
 // The signed-in customer, if any. Accounts are optional: every order also works with its order ID alone.
 app.use((req, res, next) => {
-  req.user = req.session.uid ? (get('SELECT id, email, name FROM users WHERE id = ?', req.session.uid) || null) : null;
-  if (req.session.uid && !req.user) delete req.session.uid;
+  req.user = null;
+  if (req.session.uid) {
+    // The session carries a stamp of the password it was made with, so a new password ends every older session.
+    const row = get('SELECT * FROM users WHERE id = ?', req.session.uid);
+    if (row && req.session.uv === require('./src/accounts').stamp(row)) req.user = { id: row.id, email: row.email, name: row.name };
+    else { delete req.session.uid; delete req.session.uv; }
+  }
   next();
 });
 

@@ -1,40 +1,48 @@
 {% extends "admin/layout.njk" %}
 {% import "admin/_macros.njk" as m %}
 {% block main %}
-<div class="adm-head">
-  <div><p class="eyebrow">Sales</p><h1>Orders</h1></div>
-  <div class="acts"><a class="btn small ghost" href="/admin/orders.csv{% if exportQs %}?{{ exportQs }}{% endif %}" download>Export CSV</a></div>
-</div>
+{% call m.head('Orders', [['Admin', '/admin'], ['Orders', '']]) %}<a class="btn ghost" href="/admin/orders.csv{% if exportQs %}?{{ exportQs }}{% endif %}" download>{{ icon('download') }}Export CSV</a>{% endcall %}
+<main class="apage">
+  <div class="kps">
+    <a class="kp" href="/admin/orders?status=awaiting_payment"><div><b>{{ kp.awaiting }}</b><span>Awaiting payment</span></div></a>
+    <a class="kp" href="/admin/orders?status=paid"><div><b>{{ kp.onway }}</b><span>Paid, sample on its way</span></div></a>
+    <a class="kp" href="/admin/orders?status=in_analysis"><div><b>{{ kp.lab }}</b><span>In the lab</span></div></a>
+    <div class="kp{% if kp.reports %} hot{% endif %}"><div><b>{{ kp.reports }}</b><span>Reports to write</span></div>{% if kp.reports %}<a class="go" href="/admin/orders?status=analysis_complete">Write now</a>{% endif %}</div>
+  </div>
 
-<form class="bar" method="get" action="/admin/orders" role="search">
-  <div><label for="q">Order ID or email</label><input id="q" name="q" type="search" value="{{ f.q }}" placeholder="ORD-XXXXX or name@…" data-search></div>
-  <div><label for="status">Status</label>
-    <select id="status" name="status" data-autosubmit>
-      <option value="">All</option>
-      <option value="open" {% if f.status == 'open' %}selected{% endif %}>Open</option>
-      {% for s in statuses %}<option value="{{ s }}" {% if f.status == s %}selected{% endif %}>{{ labels[s] }}</option>{% endfor %}
-    </select></div>
-  <button class="btn small" type="submit">Filter</button>
-  {% if f.q or f.status %}<a class="btn small ghost" href="/admin/orders">Reset</a>{% endif %}
-</form>
+  <div class="atabs">
+    {% for t in tabs %}<a href="{{ t.href }}"{% if t.on %} class="on" aria-current="page"{% endif %}>{{ t.label }}<small>{{ t.n }}</small></a>{% endfor %}
+    <form class="sp2" method="get" action="/admin/orders" role="search">
+      {% if f.status %}<input type="hidden" name="status" value="{{ f.status }}">{% endif %}
+      {{ icon('search') }}<input name="q" type="search" value="{{ f.q }}" placeholder="Search order, email or sample code" aria-label="Search order, email or sample code" data-search>
+    </form>
+  </div>
 
-{% if rows.length %}
-<div class="panel flush">
-  <div class="scroll-x"><table class="tbl">
-    <thead><tr><th>Order</th><th>Placed</th><th>Status</th><th>Email</th><th>Samples</th><th>Payment</th><th class="num">Total</th></tr></thead>
-    <tbody>{% for o in rows %}<tr>
-      <td class="mono"><a href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a></td>
-      <td>{{ o.created_at | datetime }}</td>
-      <td>{{ m.status(o.status, labels) }}</td>
-      <td class="clip">{{ o.email or '—' }}</td>
-      <td class="clip" title="{{ o.tests }}"><b>{{ o.n_samples }}</b> · {{ o.tests }}</td>
-      <td class="mono">{{ o.pay_method }}{% if o.pay_asset %} · {{ o.pay_amount }} {{ o.pay_asset }}{% endif %}</td>
-      <td class="num mono">{{ o.total_cents | money }}</td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
-</div>
-{{ m.pager(pg) }}
-{% else %}
-<div class="empty"><p class="eyebrow plain">Nothing found</p><p class="muted">{% if f.q or f.status %}No order matches this filter.{% else %}No orders have been placed yet.{% endif %}</p></div>
-{% endif %}
+  {% if rows.length %}
+  <div class="atable">
+    <div class="at-h"><span>Order</span><span>Placed</span><span>Samples</span><span>Customer</span><span>Payment</span><span>Status</span><span style="text-align:right">Next step</span></div>
+    {% for o in rows %}
+    <div class="at-r">
+      <a class="id" href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a>
+      <span class="dt">{{ o.created_at | datetime | replace(' UTC', '') }}</span>
+      <span class="what"><b>{{ o.what }}</b><small>{{ o.sub }}</small></span>
+      <span class="who"><span>{{ o.who.main }}</span><small>{{ o.who.sub }}</small></span>
+      <span class="pay"><b>{{ o.pay.line }}</b><small class="{% if o.pay.ok %}ok{% else %}no{% endif %}">{{ icon('check' if o.pay.ok else 'clock') }}{{ o.pay.text }}</small></span>
+      <span class="st">{{ m.status(o.status, labels, stt) }}</span>
+      <span class="act">
+        {% if o.next.kind == 'post' %}
+        <form method="post" action="/admin/orders/{{ o.order_no }}/status"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="status" value="{{ o.next.status }}"><input type="hidden" name="notify" value="1"><input type="hidden" name="back" value="{{ back }}"><button class="btn sm ghost" type="submit" data-once>{{ o.next.label }}</button></form>
+        {% else %}<a class="btn sm {% if o.next.primary %}lime{% else %}ghost{% endif %}" href="{{ o.next.href }}">{{ o.next.label }}</a>{% endif %}
+      </span>
+    </div>
+    {% endfor %}
+    <div class="afoot"><span>Showing {{ rows.length }} of {{ pg.total }} order{{ '' if pg.total == 1 else 's' }}{% if pg.pages > 1 %} · page {{ pg.page }} of {{ pg.pages }}{% endif %}{% if f.q %} for “{{ f.q }}”{% endif %}</span>
+      <span class="pg">{% if f.q or f.status %}<a class="more" href="/admin/orders">Show all</a>{% endif %}
+      {% if pg.page > 1 %}<a class="btn sm ghost" href="?{{ pg.qs }}page={{ pg.page - 1 }}" rel="prev">Newer</a>{% endif %}{% if pg.page < pg.pages %}<a class="btn sm ghost" href="?{{ pg.qs }}page={{ pg.page + 1 }}" rel="next">Older</a>{% endif %}</span></div>
+  </div>
+  <p class="help" style="margin-top:10px">“Mark received”, “Start analysis” and “Analysis complete” move the order one step and email the customer if the order has an address.</p>
+  {% else %}
+  <div class="empty"><b>No orders here</b>{% if f.q or f.status %}Nothing matches this filter. <a class="lnk" href="/admin/orders">Show all orders</a>{% else %}No order has been placed yet. Orders appear here as soon as a customer checks out.{% endif %}</div>
+  {% endif %}
+</main>
 {% endblock %}

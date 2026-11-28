@@ -1,75 +1,71 @@
 {% extends "admin/layout.njk" %}
 {% import "admin/_macros.njk" as m %}
 {% block main %}
-<div class="adm-head">
-  <div><p class="eyebrow">Account</p><h1>Security</h1></div>
-  <div class="acts"><span class="tag {% if enabled %}ok{% else %}st-act{% endif %}">Two-factor {% if enabled %}on{% else %}off{% endif %}</span></div>
-</div>
-{{ m.errors(errors) }}
-<div class="cols even">
-  <div>
-    <div class="panel">
-      <header><h2>Change password</h2></header>
-      <form method="post" action="/admin/security/password" class="pad" novalidate>
-        <input type="hidden" name="_csrf" value="{{ csrf }}">
-        <input type="text" name="username" value="{{ admin.email }}" autocomplete="username" hidden>
-        <div class="field"><label for="current">Current password</label><input id="current" name="current" type="password" autocomplete="current-password" required></div>
-        <div class="field"><label for="password">New password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required><p class="hint">At least 10 characters. A long passphrase is better than a short complex password.</p></div>
-        <div class="field"><label for="password2">Repeat new password</label><input id="password2" name="password2" type="password" autocomplete="new-password" minlength="10" required></div>
-        <button class="btn small" type="submit">Change password</button>
-        <p class="hint">Changing the password signs out every other session.</p>
-      </form>
+{% call m.head('Security', [['Admin', '/admin'], ['Security', '']]) %}<span class="tag {% if enabled %}ok{% else %}wait{% endif %}">Two-factor sign-in {% if enabled %}on{% else %}off{% endif %}</span>{% endcall %}
+<main class="apage">
+  {{ m.errors(errors) }}
+  <div class="odet even">
+    <div class="stack">
+      <section class="sec">
+        <header><h2>Change password</h2></header>
+        <form method="post" action="/admin/security/password" novalidate class="g">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <input type="text" name="username" value="{{ admin.email }}" autocomplete="username" hidden>
+          <label class="f"><span>Current password</span><input name="current" type="password" autocomplete="current-password" required></label>
+          <label class="f"><span>New password</span><input name="password" type="password" autocomplete="new-password" minlength="10" required><span class="help">At least 10 characters. A long passphrase is better than a short complex password.</span></label>
+          <label class="f"><span>Repeat new password</span><input name="password2" type="password" autocomplete="new-password" minlength="10" required></label>
+          <p><button class="btn sm" type="submit">Change password</button></p>
+          <p class="help">Changing the password signs out every other session.</p>
+        </form>
+      </section>
+      <section class="sec">
+        <header><h2>Session</h2></header>
+        <dl class="kv">
+          <dt>Signed in as</dt><dd>{{ admin.email }}</dd>
+          <dt>Session ends</dt><dd>{{ expires | datetime }}</dd>
+          <dt>Account created</dt><dd>{{ created | datetime }}</dd>
+        </dl>
+      </section>
     </div>
 
-    <div class="panel">
-      <header><h2>Session</h2></header>
-      <dl class="dl pad-x">
-        <dt>Signed in as</dt><dd>{{ admin.email }}</dd>
-        <dt>Session ends</dt><dd>{{ expires | datetime }}</dd>
-        <dt>Account created</dt><dd>{{ created | datetime }}</dd>
-      </dl>
+    <div class="stack">
+      <section class="sec" id="two-factor">
+        <header><h2>Two-factor sign-in</h2></header>
+        {% if enabled %}
+          <p style="font-size:.92rem;color:var(--ink-2);margin-bottom:12px">Sign-in asks for a 6-digit code from your authenticator app in addition to the password.</p>
+          <form method="post" action="/admin/security/totp/disable" data-confirm="Turn off two-factor sign-in? The account is then protected by the password only." novalidate class="g">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <label class="f"><span>Password, to turn it off</span><input name="current" type="password" autocomplete="current-password" required></label>
+            <p><button class="btn sm danger" type="submit">Turn off two-factor sign-in</button></p>
+          </form>
+        {% elif pending %}
+          <p style="font-size:.92rem">1. Scan the code with an authenticator app (Aegis, 2FAS, Google Authenticator, 1Password), or type the key by hand.</p>
+          <div class="totp">
+            <div class="qr">{{ qrSvg | safe }}</div>
+            <div><span class="help">Key (base32)</span><p class="secret" data-secret>{{ secret }}</p><p class="help">Time-based, SHA-1, 6 digits, 30 seconds.</p></div>
+          </div>
+          <p style="font-size:.92rem;margin-bottom:10px">2. Enter the code the app shows to confirm that it works.</p>
+          <form method="post" action="/admin/security/totp/confirm" novalidate style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <label class="f" style="flex:0 1 200px"><span>6-digit code</span><input class="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required autofocus></label>
+            <button class="btn sm" type="submit" style="height:42px">Confirm and turn on</button>
+          </form>
+          <form method="post" action="/admin/security/totp/cancel" style="margin-top:12px"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm ghost" type="submit">Cancel setup</button></form>
+          <p class="help" style="margin-top:10px">Keep a copy of the key somewhere safe. If the phone is lost, access can only be restored on the server.</p>
+        {% else %}
+          <p style="font-size:.92rem;color:var(--ink-2);margin-bottom:12px">Adds a 6-digit code from an authenticator app to the sign-in. Recommended: this account can publish and revoke reports.</p>
+          <form method="post" action="/admin/security/totp/start"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm" type="submit">Set up two-factor sign-in</button></form>
+        {% endif %}
+      </section>
+
+      <section class="sec flush">
+        <header><h2>Recent sign-ins</h2><a class="more" href="/admin/audit?q=admin.login">Audit log</a></header>
+        <div class="scrollx"><table class="tbl">
+          <thead><tr><th>When</th><th>Result</th><th>Address</th></tr></thead>
+          <tbody>{% for l in lastLogins %}<tr><td class="nowrap">{{ l.at | datetime }}</td><td>{% if l.action == 'admin.login' %}<span class="tag ok">Signed in</span>{% else %}<span class="tag bad">Rejected</span>{% endif %}</td><td class="mono">{{ l.ip }}</td></tr>{% else %}<tr><td colspan="3" class="muted">No sign-ins recorded.</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </section>
     </div>
   </div>
-
-  <div>
-    <div class="panel" id="two-factor">
-      <header><h2>Two-factor sign-in</h2></header>
-      <div class="pad">
-      {% if enabled %}
-        <p>Sign-in asks for a 6-digit code from your authenticator app in addition to the password.</p>
-        <form method="post" action="/admin/security/totp/disable" data-confirm="Turn off two-factor sign-in? The account is then protected by the password only." novalidate>
-          <input type="hidden" name="_csrf" value="{{ csrf }}">
-          <div class="field"><label for="current2">Password, to turn it off</label><input id="current2" name="current" type="password" autocomplete="current-password" required></div>
-          <button class="btn small danger" type="submit">Turn off two-factor sign-in</button>
-        </form>
-      {% elif pending %}
-        <p>1. Scan the code with an authenticator app (Aegis, 2FAS, Google Authenticator, 1Password), or type the key by hand.</p>
-        <div class="totp">
-          <div class="qr">{{ qrSvg | safe }}</div>
-          <div><p class="lab">Key (base32)</p><p class="secret" data-secret>{{ secret }}</p><p class="hint">Time-based, SHA-1, 6 digits, 30 seconds.</p></div>
-        </div>
-        <p>2. Enter the code the app shows to confirm that it works.</p>
-        <form method="post" action="/admin/security/totp/confirm" class="bar tight" novalidate>
-          <input type="hidden" name="_csrf" value="{{ csrf }}">
-          <div><label for="code">6-digit code</label><input id="code" class="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required autofocus></div>
-          <button class="btn small" type="submit">Confirm and turn on</button>
-        </form>
-        <form method="post" action="/admin/security/totp/cancel" style="margin-top:12px"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn small ghost" type="submit">Cancel setup</button></form>
-        <p class="hint">Keep a copy of the key somewhere safe. If the phone is lost, access can only be restored on the server.</p>
-      {% else %}
-        <p>Adds a 6-digit code from an authenticator app to the sign-in. Recommended: this account can issue and revoke certificates.</p>
-        <form method="post" action="/admin/security/totp/start"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn small" type="submit">Set up two-factor sign-in</button></form>
-      {% endif %}
-      </div>
-    </div>
-
-    <div class="panel">
-      <header><h2>Recent sign-ins</h2><a class="more" href="/admin/audit?q=admin.login">Audit log</a></header>
-      <div class="scroll-x"><table class="tbl">
-        <thead><tr><th>When</th><th>Result</th><th>Address</th></tr></thead>
-        <tbody>{% for l in lastLogins %}<tr><td>{{ l.at | datetime }}</td><td>{% if l.action == 'admin.login' %}<span class="tag ok">Signed in</span>{% else %}<span class="tag st-act">Rejected</span>{% endif %}</td><td class="mono">{{ l.ip }}</td></tr>{% else %}<tr><td colspan="3" class="muted">No sign-ins recorded.</td></tr>{% endfor %}</tbody>
-      </table></div>
-    </div>
-  </div>
-</div>
+</main>
 {% endblock %}

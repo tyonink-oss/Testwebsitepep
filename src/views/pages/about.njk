@@ -1,22 +1,33 @@
 {% extends "layout.njk" %}
+{% set mainClass = "inner" %}
 {% block main %}
-<div class="page-head"><div class="wrap"><p class="eyebrow">About</p><h1 style="margin-top:14px">We test. We do not sell.</h1><p class="lede">{{ brand }} is an analytical testing laboratory for peptides and research compounds. The only thing we produce is a measurement and the proof that it has not been altered.</p></div></div>
-<div class="wrap prose">
-  {% if siteImg('lab-bench') %}<img src="{{ siteImg('lab-bench') }}" alt="Laboratory bench with a rack of sample vials" width="1600" height="1000" loading="lazy" style="border:1px solid var(--line-2);margin-bottom:10px">{% endif %}
-  <h2>Why independence matters</h2>
-  <p>A seller that tests its own product has a reason to like the answer. We have none: {{ brand }} sells no peptides, no raw materials and nothing else that passes through the instruments. A sample that fails costs us exactly as much as one that passes.</p>
-  <h2>What you can rely on</h2>
-  <ul>
-    <li><b>One certificate per sample.</b> Each sample gets a code when you order, and its certificate names that code.</li>
-    <li><b>Signed at issue.</b> Certificates are signed with Ed25519 the moment they are issued. A correction is added as a new revision; the earlier one stays visible.</li>
-    <li><b>Private unless you decide otherwise.</b> A certificate can be opened by anyone who has its ID. It is listed under <a href="/results">public results</a> only when publication is chosen.</li>
-    <li><b>Plain statements.</b> Lot and manufacturer are printed as you declared them, and are marked as declared. We certify what was in the vial we received, nothing beyond it.</li>
-  </ul>
-  <h2>Anonymous by default</h2>
-  <p>There are no accounts. An order is an order ID; an email address is optional. Samples are labelled with a code, not with a name.</p>
-  <h2>Company</h2>
-  {% if S.company_name %}<p>{{ S.company_name }}<br>{{ S.company_address }}{% if S.company_reg %}<br>Registration {{ S.company_reg }}{% endif %}{% if S.company_vat %}<br>VAT {{ S.company_vat }}{% endif %}</p>{% else %}<p class="note">Company details coming soon.</p>{% endif %}
-  {% if S.lab_accreditation %}<p>{{ S.lab_accreditation }}</p>{% endif %}
-  <p style="margin-top:30px"><a class="btn" href="/tests">Order an analysis <span class="arr">→</span></a></p>
+<div class="wrap">
+  <div class="phead">
+    <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}<span>About</span></div>
+    <h1>We test. We do not sell.</h1>
+    <p class="lede">{{ brand }} is an analytical testing laboratory for peptides and research compounds. The only thing we produce is a measurement and the proof that it has not been altered.</p>
+  </div>
+  <div class="pgrid">
+    <div class="read prose">
+      <h2>Why independence matters</h2>
+      <p>A seller that tests its own product has a reason to like the answer. We have none: {{ brand }} sells no peptides, no raw materials and nothing else that passes through the instruments. A sample that fails costs us exactly as much as one that passes.</p>
+      <h2>What you can rely on</h2>
+      <ul>
+        <li><b>One report per sample.</b> Each sample gets a code when you order, and its report names that code.</li>
+        <li><b>Signed at issue.</b> Reports are signed with Ed25519 the moment they are issued. A correction is added as a new revision; the earlier one stays visible.</li>
+        <li><b>Private unless you decide otherwise.</b> A report can be opened by anyone who has its ID. It is listed under <a href="/results">public results</a> only when publication is chosen.</li>
+        <li><b>Plain statements.</b> Lot and manufacturer are printed as you declared them, and are marked as declared. We certify what was in the vial we received, nothing beyond it.</li>
+      </ul>
+      <h2>Anonymous by default</h2>
+      <p>An order is an order ID; an email address is optional. Samples are labelled with a code, not with a name. An account is optional too: it keeps your orders and reports in one place, and asks for nothing but an email address.</p>
+      <h2>Company</h2>
+      {% if S.company_name %}<p>{{ S.company_name }}<br>{{ S.company_address }}{% if S.company_reg %}<br>Registration {{ S.company_reg }}{% endif %}{% if S.company_vat %}<br>VAT {{ S.company_vat }}{% endif %}</p>{% else %}<p>Company details coming soon.</p>{% endif %}
+      {% if S.lab_accreditation %}<p>{{ S.lab_accreditation }}</p>{% endif %}
+    </div>
+    <aside>
+      <div class="card2"><span class="kick">Independent</span><h3 style="margin:14px 0 8px">We sell nothing but tests.</h3><p class="muted" style="font-size:.95rem">No products, no vendor deals, no affiliate links.</p><a class="btn sm block" href="/tests" style="margin-top:16px">See all tests {{ icon('arrow-right') }}</a></div>
+      <div class="card2"><h3 style="margin-bottom:8px">How we measure</h3><p class="muted" style="font-size:.95rem">Each line of a report, the instrument behind it and what the number can tell you.</p><p style="margin-top:14px"><a class="link" href="/method">Our method {{ icon('arrow-up-right') }}</a></p></div>
+    </aside>
+  </div>
 </div>
 {% endblock %}

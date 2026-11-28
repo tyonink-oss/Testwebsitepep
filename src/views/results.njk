@@ -1,23 +1,30 @@
 {% extends "layout.njk" %}
+{% set mainClass = "inner" %}
 {% block main %}
-<div class="page-head"><div class="wrap">
-  <p class="crumbs"><a href="/">Home</a><span>/</span>Public results</p>
-  <h1>Public results</h1>
-  <p class="lede">Certificates that were released for publication. Results are private by default; they appear here only when publication was chosen. Each row opens the full signed record.</p>
-</div></div>
-<div class="wrap" style="padding:36px 0 100px">
-  {% if hasSampleData %}<p class="note" style="margin-bottom:26px">Entries marked “Sample record” are generated example data that shows how certificates look. They are not analytical results.</p>{% endif %}
-  <div class="toolbar"><span class="eyebrow">{{ rows.length }} published</span><label class="sr" for="lf">Filter</label><input id="lf" type="search" placeholder="Filter by substance, lot or ID" data-filter="#results tbody tr"></div>
-  <div class="scroll-x">
-  <table class="tbl" id="results">
-    <thead><tr><th>Certificate</th><th>Substance</th><th>Declared</th><th>Manufacturer (declared)</th><th>Analysed</th><th class="num">HPLC purity</th><th class="num">Content</th><th class="num">Verdict</th></tr></thead>
-    <tbody>
-    {% for r in rows %}
-    <tr><td class="mono"><a href="/verify/{{ r.public_id }}">{{ r.public_id }}</a></td><td><b>{{ r.substance }}</b></td><td class="mono">{{ r.declared or 'n/a' }}</td><td>{{ r.manufacturer or 'Not stated' }}</td><td class="mono">{{ r.analysed_on | date }}</td><td class="num mono">{{ r.purity | fixed(2) }} %</td><td class="num mono">{% if r.content_mg != null %}{{ r.content_mg | fixed(2) }} mg{% else %}n/a{% endif %}</td>
-    <td class="num">{% if r.status == 'revoked' %}<span class="tag warn">Revoked</span>{% elif r.is_demo %}<span class="tag sample">Sample record</span>{% elif r.verdict == 'CONFIRMED' %}<span class="tag ok">Confirmed</span>{% else %}<span class="tag warn">Not confirmed</span>{% endif %}</td></tr>
-    {% else %}<tr><td colspan="8" class="muted">No results have been published yet.</td></tr>{% endfor %}
-    </tbody>
-  </table>
+<div class="wrap">
+  <div class="phead">
+    <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}<a href="/verify">Verify</a>{{ icon('chevron-right') }}<span>Public results</span></div>
+    <div class="prow">
+      <div><h1>Public results</h1><p class="lede">Reports that customers chose to publish. Results are private by default. Every row opens the original, signed report.</p></div>
+      <a class="btn line ghost" href="/verify">{{ icon('shield-check') }}Verify a report</a>
+    </div>
   </div>
+
+  {% if total %}
+  <div class="rfilters">
+    <form class="bigsearch" method="get" action="/results" role="search" style="height:48px;max-width:420px;min-width:220px;padding-left:16px">{{ icon('search') }}<input type="search" name="q" value="{{ q }}" placeholder="Search a compound or a report ID" aria-label="Search the public results" autocomplete="off" data-search{% if not q %} data-filter="#results"{% endif %}><button class="btn sm" type="submit">Search</button></form>
+    <span class="muted" style="font-size:.92rem" data-filter-count data-one="report" data-many="reports">{{ rows.length }} report{{ '' if rows.length == 1 else 's' }}</span>
+    {% if q %}<a class="act" href="/results" aria-label="Clear the search">“{{ q }}” {{ icon('x') }}</a>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if rows.length %}
+  {% include "partials/rtable.njk" %}
+  <div class="empty" data-filter-empty hidden><h3>No published report matches</h3><p>Try another compound name. If you have a report ID, <a href="/verify">verify it directly</a>.</p></div>
+  {% elif q %}
+  <div class="empty"><h3>No published report matches “{{ q }}”</h3><p>Try another compound name, or <a href="/results">show all public results</a>. If you have a report ID, you can <a href="/verify">verify it directly</a>.</p></div>
+  {% else %}
+  <div class="empty"><h3>No results have been published yet</h3><p>Reports are private by default. They appear here when a customer chooses to publish one.</p><a class="btn" href="/verify">Verify a report {{ icon('arrow-right') }}</a></div>
+  {% endif %}
 </div>
 {% endblock %}

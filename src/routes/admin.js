@@ -15,7 +15,7 @@ const seed = require('../seed');
 const payments = require('../payments');
 const store = require('../store');
 const qr = require('../qr');
-const { buildTrace, layout, svgPath } = require('../chromatogram');
+const { reportPdf } = require('../pdf');
 
 const router = express.Router();
 
@@ -93,10 +93,17 @@ function countFail(ip) {
 const setupLimit = util.rateLimiter(10, 15 * 60 * 1000);
 const LOCK_MSG = 'Too many failed attempts from this connection. Wait 15 minutes and try again.';
 
+// The admin's own wording for the stages of an order, and the dot each one gets.
+const LABELS = { awaiting_payment: 'Awaiting payment', paid: 'Paid', in_transit: 'In transit', received: 'Received', in_analysis: 'In analysis', analysis_complete: 'Report due', certificate_issued: 'Report published', cancelled: 'Cancelled', refunded: 'Refunded' };
+const STEP_LABELS = { awaiting_payment: 'Placed', paid: 'Paid', in_transit: 'In transit', received: 'Received', in_analysis: 'In analysis', analysis_complete: 'Analysis complete', certificate_issued: 'Report published' };
+const MOVE_LABELS = { paid: 'Mark as paid', in_transit: 'Mark in transit', received: 'Mark received', in_analysis: 'Start analysis', analysis_complete: 'Analysis complete', certificate_issued: 'Mark report published', refunded: 'Mark as refunded', cancelled: 'Cancel order' };
+const STT = { awaiting_payment: 'pay', paid: 'paid', in_transit: 'way', received: 'lab', in_analysis: 'lab', analysis_complete: 'rep', certificate_issued: 'done', cancelled: 'off', refunded: 'off' };
+
 router.use((req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  res.locals.labels = orders.LABELS;
+  res.locals.labels = LABELS;
+  res.locals.stt = STT;
   res.locals.apath = req.path;
   next();
 });
@@ -169,8 +176,10 @@ router.use((req, res, next) => {
     return res.redirect(req.method === 'GET' && req.path !== '/' ? `/admin/login?next=${encodeURIComponent(req.originalUrl)}` : '/admin/login');
   }
   req.admin = a;
-  res.locals.admin = { email: a.email, totp: !!a.totp_enabled };
+  res.locals.admin = { email: a.email, totp: !!a.totp_enabled, initials: a.email.replace(/[^a-z]/gi, '').slice(0, 2).toUpperCase() || 'A' };
   res.locals.csrf = req.session.adm.csrf;
+  // The number next to "Orders": orders that wait for the laboratory to do something.
+  res.locals.todo = get("SELECT COUNT(*) AS n FROM orders WHERE status IN ('awaiting_payment', 'analysis_complete')").n;
   next();
 });
 // CSRF: every POST carries the session token, in the body or (multipart forms) in the query string.
@@ -202,13 +211,13 @@ function setupChecklist(S, a) {
   return {
     demo,
     items: [
-      { ok: !!(S.company_name && S.company_address && S.contact_email), label: 'Company details', todo: 'Company name, address or contact email is missing. The public pages show "coming soon" until they are filled in.', href: '/admin/settings#company' },
+      { ok: !!(S.company_name && S.company_address && S.contact_email), label: 'Company details', todo: 'Company name, address or contact email is missing. The public pages, reports and emails show "Company details coming soon" until they are filled in.', href: '/admin/settings#company' },
       { ok: !!S.lab_address, label: 'Laboratory shipping address', todo: 'Customers cannot be told where to send samples.', href: '/admin/settings#laboratory' },
       { ok: m.any, label: 'Payment method', todo: 'No payment method is available, so nobody can check out.', href: '/admin/settings#payments' },
       { ok: S.wallets_are_placeholders !== '1', label: 'Wallet addresses', todo: 'The wallet addresses are still placeholders. Payments sent to them are lost.', href: '/admin/settings#payments' },
       { ok: !!S.smtp_host, label: 'Outgoing mail (SMTP)', todo: 'SMTP is not configured. Messages are only stored in the outbox and never reach the customer.', href: '/admin/settings#mail' },
       { ok: !!a.totp_enabled, label: 'Two-factor sign-in', todo: 'The admin account is protected by a password only.', href: '/admin/security' },
-      { ok: demo === 0, label: 'Sample certificates', todo: `${demo} sample certificate${demo === 1 ? ' is' : 's are'} still present. Remove them before real results are published.`, purge: true },
+      { ok: demo === 0, label: 'Sample reports', todo: `${demo} sample report${demo === 1 ? ' is' : 's are'} still present. Remove them before real results are published.`, purge: true },
     ],
   };
 }
@@ -230,7 +239,7 @@ router.get('/', (req, res) => {
     recent: all(`SELECT o.*, (SELECT COUNT(*) FROM order_samples WHERE order_id = o.id) AS n_samples FROM orders o ORDER BY o.id DESC LIMIT 8`),
     latestCerts: store.certificateRows({ limit: 6 }),
     realCerts: live.analysed,
-    check, todo: check.items.filter((i) => !i.ok).length,
+    check, todoCount: check.items.filter((i) => !i.ok).length,
   });
 });
 
@@ -239,8 +248,8 @@ router.post('/samples/purge', (req, res, next) => {
     const files = all("SELECT lab_report_file AS f FROM certificates WHERE is_demo = 1 AND lab_report_file != ''").map((r) => r.f);
     const n = seed.purgeSampleData();
     for (const f of files) removeReportFile(f);
-    log(req, 'samples.purge', 'certificate', '', `${n} sample certificates removed`);
-    req.flash('ok', `${n} sample certificate${n === 1 ? '' : 's'} removed.`);
+    log(req, 'samples.purge', 'certificate', '', `${n} sample reports removed`);
+    req.flash('ok', `${n} sample report${n === 1 ? '' : 's'} removed.`);
     res.redirect(localPath(req.body.back, '/admin'));
   } catch (e) { next(e); }
 });
@@ -253,7 +262,11 @@ function orderFilter(query) {
   const params = [];
   if (status === 'open') where += ` AND o.${OPEN_SQL}`;
   else if (status) { where += ' AND o.status = ?'; params.push(status); }
-  if (q) { where += " AND (o.order_no LIKE ? ESCAPE '\\' OR o.email LIKE ? ESCAPE '\\')"; params.push(likeTerm(q.replace(/\s+/g, '')), likeTerm(q)); }
+  if (q) {
+    where += ` AND (o.order_no LIKE ? ESCAPE '\\' OR o.email LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM users u WHERE u.id = o.user_id AND u.email LIKE ? ESCAPE '\\')
+      OR EXISTS (SELECT 1 FROM order_samples s WHERE s.order_id = o.id AND (s.sample_code LIKE ? ESCAPE '\\' OR s.test_name LIKE ? ESCAPE '\\')))`;
+    params.push(likeTerm(q.replace(/\s+/g, '')), likeTerm(q), likeTerm(q), likeTerm(q.replace(/\s+/g, '')), likeTerm(q));
+  }
   return { status, q, where, params };
 }
 const csvCell = (v) => {
@@ -261,18 +274,64 @@ const csvCell = (v) => {
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;                // spreadsheet formula injection
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
+const parseAddons = (json) => { try { const a = JSON.parse(json); return Array.isArray(a) ? a : []; } catch { return []; } };
+const draftKeyOf = (sampleId) => `sample-${sampleId}`;
+
+// What the laboratory does next with an order: a link to the right page, or a one-step move.
+function nextStep(o, samples) {
+  const open = samples.filter((s) => !s.cert);
+  const order = `/admin/orders/${o.order_no}`;
+  if (o.status === 'awaiting_payment') return { kind: 'link', label: 'Mark as paid', href: `${order}#next` };
+  if (o.status === 'paid' || o.status === 'in_transit') return { kind: 'post', label: 'Mark received', status: 'received' };
+  if (o.status === 'received') return { kind: 'post', label: 'Start analysis', status: 'in_analysis' };
+  if (o.status === 'in_analysis') return { kind: 'post', label: 'Analysis complete', status: 'analysis_complete' };
+  if (o.status === 'analysis_complete') return { kind: 'link', primary: true, label: 'Write report', href: open.length === 1 ? `/admin/certificates/new?sample=${open[0].id}` : `${order}#samples` };
+  if (o.status === 'certificate_issued') {
+    if (open.length) return { kind: 'link', primary: true, label: 'Write report', href: open.length === 1 ? `/admin/certificates/new?sample=${open[0].id}` : `${order}#samples` };
+    return { kind: 'link', label: 'View report', href: samples.length === 1 && samples[0].cert ? `/admin/certificates/${samples[0].cert}` : `${order}#samples` };
+  }
+  return { kind: 'link', label: 'Open', href: order };
+}
+const payLine = (o) => (o.pay_method === 'crypto' && o.pay_amount ? `${o.pay_amount} ${o.pay_asset}` : util.money(o.total_cents));
+const payState = (o) => (o.status === 'awaiting_payment' ? { ok: false, text: 'not seen yet' } : o.status === 'cancelled' ? { ok: false, text: 'cancelled' } : o.status === 'refunded' ? { ok: false, text: 'refunded' } : { ok: true, text: o.pay_reference ? 'matched' : 'confirmed' });
 
 router.get('/orders', (req, res) => {
   const f = orderFilter(req.query);
   const { p, per, offset } = pageOf(req);
   const total = get(`SELECT COUNT(*) AS n FROM orders o WHERE ${f.where}`, ...f.params).n;
-  const rows = all(`SELECT o.*, (SELECT COUNT(*) FROM order_samples WHERE order_id = o.id) AS n_samples,
-      (SELECT GROUP_CONCAT(test_name, ', ') FROM order_samples WHERE order_id = o.id) AS tests
-    FROM orders o WHERE ${f.where} ORDER BY o.id DESC LIMIT ? OFFSET ?`, ...f.params, per, offset);
+  const rows = all(`SELECT o.*, u.email AS user_email FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE ${f.where} ORDER BY o.id DESC LIMIT ? OFFSET ?`, ...f.params, per, offset);
+  const samples = rows.length ? all(`SELECT s.id, s.order_id, s.test_name, s.addons,
+      (SELECT public_id FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active' ORDER BY c.id DESC LIMIT 1) AS cert
+    FROM order_samples s WHERE s.order_id IN (${rows.map(() => '?').join(',')}) ORDER BY s.id`, ...rows.map((o) => o.id)) : [];
+  for (const o of rows) {
+    const mine = samples.filter((s) => s.order_id === o.id);
+    const addons = [...new Set(mine.flatMap((s) => parseAddons(s.addons).map((a) => a.name)))];
+    o.what = mine.map((s) => s.test_name).join(', ') || 'No samples';
+    o.sub = `${mine.length} sample${mine.length === 1 ? '' : 's'}${addons.length ? ` · ${addons.join(', ')}` : ''}`;
+    o.who = o.user_email ? { main: o.user_email, sub: 'account' } : { main: 'Guest', sub: o.email || 'no email' };
+    o.pay = { line: payLine(o), ...payState(o) };
+    o.next = nextStep(o, mine);
+  }
+  const n = {};
+  for (const r of all('SELECT status, COUNT(*) AS n FROM orders GROUP BY status')) n[r.status] = r.n;
+  const count = (s) => n[s] || 0;
+  const all_ = Object.values(n).reduce((a, b) => a + b, 0);
   const u = new URLSearchParams();
   if (f.status) u.set('status', f.status);
   if (f.q) u.set('q', f.q);
-  res.render('admin/orders', { title: 'Orders', rows, f, statuses: orders.STATUSES, pg: pager(req, total, p, per), exportQs: u.toString() });
+  const qs = (status) => { const x = new URLSearchParams(); if (status) x.set('status', status); if (f.q) x.set('q', f.q); const t = x.toString(); return t ? `?${t}` : ''; };
+  const tabs = [{ status: '', label: 'All', n: all_ }].concat(orders.FLOW.map((s) => ({ status: s, label: s === 'certificate_issued' ? 'Done' : LABELS[s], n: count(s) })))
+    .concat(['cancelled', 'refunded'].filter((s) => count(s) || f.status === s).map((s) => ({ status: s, label: LABELS[s], n: count(s) })))
+    .map((t) => ({ ...t, href: `/admin/orders${qs(t.status)}`, on: f.status === t.status }));
+  res.render('admin/orders', {
+    title: 'Orders', rows, f, tabs, pg: pager(req, total, p, per), exportQs: u.toString(), back: `/admin/orders${u.toString() ? `?${u.toString()}` : ''}`,
+    kp: {
+      awaiting: count('awaiting_payment'), onway: count('paid') + count('in_transit'), lab: count('received') + count('in_analysis'),
+      reports: get(`SELECT COUNT(*) AS n FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.status = 'analysis_complete'
+        AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active')`).n,
+    },
+    hasSample: !!get('SELECT 1 AS x FROM certificates WHERE is_demo = 1 LIMIT 1'),
+  });
 });
 
 router.get('/orders.csv', (req, res) => {
@@ -289,25 +348,57 @@ router.get('/orders.csv', (req, res) => {
 
 const orderByNo = (no) => get('SELECT * FROM orders WHERE order_no = ?', orders.normalizeOrderNo(no));
 const activeCertOf = (sampleId) => get("SELECT public_id FROM certificates WHERE sample_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1", sampleId);
-// A certificate can be written while the sample is in the laboratory, or to replace a revoked one.
+// A report can be written while the sample is in the laboratory, or to replace a revoked one.
 const canCertify = (order, sampleId) => !activeCertOf(sampleId) && (LAB_STATUSES.includes(order.status) || order.status === 'certificate_issued');
 const allCertified = (orderId) => get(`SELECT COUNT(*) AS n FROM order_samples s WHERE s.order_id = ? AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active')`, orderId).n === 0;
+const shortDay = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
+
+// The box at the top of an order: the one thing to do now.
+function nextBox(order, samples) {
+  const open = samples.filter((s) => s.canCertify);
+  const n = open.length;
+  switch (order.status) {
+    case 'awaiting_payment': return { title: 'Next step: confirm the payment', text: order.pay_method === 'crypto' ? `Look for exactly ${order.pay_amount} ${order.pay_asset}${order.pay_network ? ` on ${order.pay_network}` : ''}. The amount is unique among open orders.` : `Expected: ${util.money(order.total_cents)} by ${order.pay_method === 'bank' ? 'bank transfer' : 'card'}.`, pay: true };
+    case 'paid': return { title: 'Next step: wait for the sample', text: 'The customer has the shipping instructions. Mark the order as received when the parcel arrives.', move: 'received' };
+    case 'in_transit': return { title: 'Next step: log the sample in', text: `The customer marked the sample as shipped${order.inbound_carrier ? ` with ${order.inbound_carrier}` : ''}. Mark it as received when it arrives.`, move: 'received' };
+    case 'received': return { title: 'Next step: start the analysis', text: `${samples.length} sample${samples.length === 1 ? ' is' : 's are'} logged in and waiting.`, move: 'in_analysis' };
+    case 'in_analysis': return { title: 'Next step: finish the analysis', text: 'Mark the analysis as complete when every measurement is done. The report can already be drafted.', move: 'analysis_complete', write: open[0] };
+    case 'analysis_complete': return n ? { title: `Next step: write and publish the report${n === 1 ? '' : 's'}`, text: `The analysis is complete. The customer is waiting for ${n === 1 ? 'one report' : `${n} reports`}.`, write: open[0] } : { title: 'Every sample has a report', text: 'Mark the order as complete.', move: 'certificate_issued' };
+    case 'certificate_issued': return n ? { title: 'A report was revoked: write its replacement', text: `${n} sample${n === 1 ? ' has' : 's have'} no active report.`, write: open[0] } : { title: 'This order is complete', text: `Every sample has a published report.`, done: true };
+    case 'cancelled': return { title: 'This order was cancelled', text: 'Nothing is due and nothing more happens with it.', done: true };
+    default: return { title: 'This order was refunded', text: 'The refund itself is sent outside this system.', done: true };
+  }
+}
 
 router.get('/orders/:no', (req, res) => {
   const order = orderByNo(req.params.no);
   if (!order) return notFound(res, 'That order');
   if (order.order_no !== req.params.no) return res.redirect(`/admin/orders/${order.order_no}`);
-  const samples = orders.samplesOf(order.id).map((s) => ({ ...s, canCertify: canCertify(order, s.id) }));
+  const samples = orders.samplesOf(order.id).map((s) => ({
+    ...s, canCertify: canCertify(order, s.id), activeCert: s.cert && s.cert.status === 'active' ? s.cert.public_id : '', hasDraft: !!certs.drafts.load(draftKeyOf(s.id)),
+  }));
+  const events = orders.eventsOf(order.id);
+  const reached = orders.FLOW.indexOf(order.status);
+  const closed = reached < 0;                                 // cancelled or refunded
+  const lastReached = closed ? Math.max(0, ...events.map((e) => orders.FLOW.indexOf(e.status))) : reached;
+  const steps = orders.FLOW.map((s, i) => {
+    const e = events.find((x) => x.status === s);
+    const done = order.status === 'certificate_issued' ? true : i < lastReached || (closed && i <= lastReached && !!e);
+    return { label: STEP_LABELS[s], date: e ? shortDay(e.at) : '', cls: done ? 'd' : !closed && i === reached ? 'c' : '' };
+  });
+  const moves = orders.allowed(order.status).filter((s) => s !== 'paid' || order.status !== 'awaiting_payment');
   res.render('admin/order', {
-    title: `Order ${order.order_no}`, order, samples,
-    events: orders.eventsOf(order.id),
-    moves: orders.allowed(order.status).filter((s) => s !== 'paid' || order.status !== 'awaiting_payment'),
+    title: `Order ${order.order_no}`, order, samples, events: events.slice().reverse(), steps, closed,
+    next: (() => { const n = nextBox(order, samples); if (n.move) n.moveLabel = MOVE_LABELS[n.move]; return n; })(),
+    moves: moves.map((s) => ({ status: s, label: MOVE_LABELS[s], danger: s === 'refunded' || s === 'cancelled', blocked: s === 'certificate_issued' && !allCertified(order.id) })),
     canPay: order.status === 'awaiting_payment',
-    certified: allCertified(order.id),
+    account: order.user_id ? get('SELECT id, email, name FROM users WHERE id = ?', order.user_id) : null,
+    addonCount: samples.reduce((sum, s) => sum + s.addons.length, 0),
     emails: all('SELECT id, kind, to_addr, subject, status, error, created_at FROM emails WHERE order_id = ? ORDER BY id DESC', order.id),
-    kinds: mail.ORDER_EMAIL_KINDS,
+    kinds: mail.ORDER_EMAIL_KINDS, stepLabels: STEP_LABELS,
     placeholders: setting('wallets_are_placeholders') === '1',
-    inLab: LAB_STATUSES.includes(order.status),
+    receivedAt: (events.find((e) => e.status === 'received') || {}).at || '',
+    payState: payState(order),
   });
 });
 
@@ -315,14 +406,14 @@ router.post('/orders/:no/status', async (req, res, next) => {
   try {
     const order = orderByNo(req.params.no);
     if (!order) return notFound(res, 'That order');
-    const back = `/admin/orders/${order.order_no}`;
+    const back = localPath(req.body.back, `/admin/orders/${order.order_no}`);
     const status = String(req.body.status || '');
     if (!orders.allowed(order.status).includes(status)) {
-      req.flash('err', `This order is "${orders.LABELS[order.status]}" and cannot be moved to "${orders.LABELS[status] || status}".`);
+      req.flash('err', `Order ${order.order_no} is "${LABELS[order.status]}" and cannot be moved to "${LABELS[status] || status}".`);
       return res.redirect(back);
     }
     if (status === 'certificate_issued' && !allCertified(order.id)) {
-      req.flash('err', 'Not every sample has an active certificate yet. Issue the missing certificates; the order then completes by itself.');
+      req.flash('err', 'Not every sample has a published report yet. Publish the missing reports; the order then completes by itself.');
       return res.redirect(back);
     }
     const notify = req.body.notify === '1';
@@ -330,7 +421,7 @@ router.post('/orders/:no/status', async (req, res, next) => {
       actor: req.admin.email, ip: req.ip, note: clean(req.body.note, 300), notify,
       reference: clean(req.body.reference, 120) || undefined, carrier: clean(req.body.carrier, 40), tracking: clean(req.body.tracking, 60),
     });
-    req.flash('ok', `Order moved to "${orders.LABELS[status]}".${notify && order.email ? ' The customer was notified.' : ''}`);
+    req.flash('ok', `Order ${order.order_no} is now "${LABELS[status]}".${notify && order.email ? ' The customer was emailed.' : ''}`);
     res.redirect(back);
   } catch (e) { next(e); }
 });
@@ -341,7 +432,7 @@ router.post('/orders/:no/tracking', (req, res) => {
   const carrier = clean(req.body.carrier, 40), tracking = clean(req.body.tracking, 60);
   run('UPDATE orders SET inbound_carrier = ?, inbound_tracking = ?, updated_at = ? WHERE id = ?', carrier, tracking, now(), order.id);
   log(req, 'order.tracking', 'order', order.order_no, [carrier, tracking].filter(Boolean).join(' ') || 'cleared');
-  req.flash('ok', 'Inbound shipment details saved.');
+  req.flash('ok', 'Shipping details saved.');
   res.redirect(`/admin/orders/${order.order_no}`);
 });
 
@@ -367,6 +458,27 @@ router.post('/orders/:no/email', async (req, res, next) => {
     flashMail(req, r);
     res.redirect(back);
   } catch (e) { next(e); }
+});
+
+// ---- customers ----------------------------------------------------------------------------
+// Accounts are optional for customers, so this is a plain list: who has an account and what they ordered.
+router.get('/customers', (req, res) => {
+  const q = clean(req.query.q, 80);
+  let where = '1 = 1';
+  const params = [];
+  if (q) { where += " AND (u.email LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\')"; params.push(likeTerm(q), likeTerm(q)); }
+  const { p, per, offset } = pageOf(req);
+  const total = get(`SELECT COUNT(*) AS n FROM users u WHERE ${where}`, ...params).n;
+  const rows = all(`SELECT u.id, u.email, u.name, u.created_at, u.last_login_at, u.totp_enabled,
+      (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS n_orders,
+      (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.${OPEN_SQL}) AS n_open,
+      (SELECT MAX(created_at) FROM orders o WHERE o.user_id = u.id) AS last_order
+    FROM users u WHERE ${where} ORDER BY u.id DESC LIMIT ? OFFSET ?`, ...params, per, offset);
+  res.render('admin/customers', {
+    title: 'Customers', rows, f: { q }, pg: pager(req, total, p, per),
+    guests: get('SELECT COUNT(*) AS n FROM orders WHERE user_id IS NULL').n,
+    guestsWithEmail: get("SELECT COUNT(DISTINCT email) AS n FROM orders WHERE user_id IS NULL AND email != ''").n,
+  });
 });
 
 function flashMail(req, r) {
@@ -589,29 +701,24 @@ router.post('/tests/addons/:id(\\d+)/delete', (req, res) => {
   res.redirect('/admin/tests/addons');
 });
 
-// ---- certificates: form model -------------------------------------------------------------
+// ---- reports: uploaded files ----------------------------------------------------------------
 const REPORT_DIR = path.join(config.DATA_DIR, 'uploads', 'lab-reports');
 const REPORT_NAME = /^[a-f0-9]{32}\.pdf$/;
 const MAX_TRACE_POINTS = 5000;
-const HPLC_DEFAULTS = certs.normaliseResults({}, {}).hplc;
-const STANDARD_CONTAMINANTS = [
-  'Trifluoroacetate (TFA) | Not detected | Counter-ion from purification | no',
-  'tert-Butyl adducts (tBu) | Not detected | Synthesis protecting-group residual | no',
-  'Fentanyl and analogues | Not detected | Adulterant screen | yes',
-].join('\n');
-const FORM_FIELDS = ['hplc_purity_pct', 'ms_purity_pct', 'content_mg', 'ms_expected', 'ms_observed', 'ms_result', 'ms_ions', 'endotoxin_eu_mg', 'appearance', 'notes',
-  'hplc_column', 'hplc_mobile_a', 'hplc_mobile_b', 'hplc_gradient', 'hplc_flow', 'hplc_wavelength', 'hplc_run_min', 'peaks', 'impurities', 'contaminants', 'trace', 'verdict', 'seed', 'ms_method', 'endotoxin_method'];
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 2, fields: 80, fieldSize: 2 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 2, fields: 700, fieldSize: 2 * 1024 * 1024 } });
 // Multer runs after the session and CSRF checks (the token travels in the query string for multipart forms).
 const withUpload = (mw) => (req, res, next) => mw(req, res, (err) => {
   if (!err) return next();
   const big = err.code === 'LIMIT_FILE_SIZE' || err.code === 'LIMIT_FIELD_VALUE';
-  const why = err.code === 'LIMIT_FILE_SIZE' ? 'The file is larger than 10 MB.' : err.code === 'LIMIT_FIELD_VALUE' ? 'The pasted text is too large. Upload the instrument trace as a file instead.' : 'The upload could not be read.';
+  const why = err.code === 'LIMIT_FILE_SIZE' ? 'The file is larger than 10 MB.' : err.code === 'LIMIT_FIELD_VALUE' ? 'The pasted text is too large.' : 'The upload could not be read.';
+  if (req.query.ajax === '1') return res.status(big ? 413 : 400).json({ ok: false, errors: [why] });
   fail(res, big ? 413 : 400, 'Upload rejected', `${why} Use the back button of the browser: your entries are still in the form.`);
 });
 const certUpload = withUpload(upload.fields([{ name: 'trace_file', maxCount: 1 }, { name: 'report_pdf', maxCount: 1 }]));
 
+const draftFiles = () => new Set(certs.drafts.list().map((d) => d.report_file).filter(Boolean));
+const fileInUse = (name) => !!get('SELECT 1 AS x FROM certificates WHERE lab_report_file = ?', name) || draftFiles().has(name);
 function removeReportFile(name) {
   if (!REPORT_NAME.test(String(name))) return;
   try { fs.unlinkSync(path.join(REPORT_DIR, name)); } catch { /* already gone */ }
@@ -621,10 +728,11 @@ function storeReport(file) {
   if (!file) return {};
   const looksPdf = file.buffer.length > 8 && file.buffer.subarray(0, 5).toString('latin1') === '%PDF-';
   if (!looksPdf || !(file.mimetype === 'application/pdf' || /\.pdf$/i.test(file.originalname || ''))) return { error: 'The instrument report must be a PDF file.' };
-  // Reports uploaded for a preview that was never issued are cleared after a day.
+  // Files that neither a report nor a draft points at any more are cleared after a day.
   try {
+    const kept = draftFiles();
     for (const f of fs.readdirSync(REPORT_DIR)) {
-      if (!REPORT_NAME.test(f)) continue;
+      if (!REPORT_NAME.test(f) || kept.has(f)) continue;
       const full = path.join(REPORT_DIR, f);
       if (Date.now() - fs.statSync(full).mtimeMs > 86400000 && !get('SELECT 1 AS x FROM certificates WHERE lab_report_file = ?', f)) fs.unlinkSync(full);
     }
@@ -633,60 +741,13 @@ function storeReport(file) {
   fs.writeFileSync(path.join(REPORT_DIR, name), file.buffer, { mode: 0o600 });
   return { name };
 }
-// A detached or replaced report is deleted once no certificate points at it any more.
+// A detached or replaced file is deleted once nothing points at it any more.
 function dropReportIfUnused(name) {
-  if (name && !get('SELECT 1 AS x FROM certificates WHERE lab_report_file = ?', name)) removeReportFile(name);
+  if (name && !fileInUse(name)) removeReportFile(name);
 }
 const reportExists = (name) => REPORT_NAME.test(String(name)) && fs.existsSync(path.join(REPORT_DIR, name));
 
-const str = (v) => (v === null || v === undefined ? '' : String(v));
-function blankForm(facts) {
-  return {
-    hplc_purity_pct: '', ms_purity_pct: '', content_mg: '', ms_expected: facts && facts.mol_weight ? String(facts.mol_weight) : '', ms_observed: '', ms_result: '', ms_ions: '',
-    endotoxin_eu_mg: '', endotoxin_below_loq: false, appearance: '', notes: '',
-    hplc_column: HPLC_DEFAULTS.column, hplc_mobile_a: HPLC_DEFAULTS.mobile_a, hplc_mobile_b: HPLC_DEFAULTS.mobile_b, hplc_gradient: HPLC_DEFAULTS.gradient,
-    hplc_flow: String(HPLC_DEFAULTS.flow_ml_min), hplc_wavelength: String(HPLC_DEFAULTS.wavelength_nm), hplc_run_min: String(HPLC_DEFAULTS.run_min),
-    peaks: '', impurities: '', contaminants: STANDARD_CONTAMINANTS, trace: '', verdict: '', seed: '', ms_method: '', endotoxin_method: '',
-  };
-}
-// The structured input, written back as the text the form shows.
-function formFromInput(i) {
-  const b = blankForm(null);
-  return {
-    hplc_purity_pct: str(i.hplc_purity_pct), ms_purity_pct: str(i.ms_purity_pct), content_mg: str(i.content_mg),
-    ms_expected: str(i.ms_expected), ms_observed: str(i.ms_observed), ms_result: ['Confirmed', 'Not confirmed'].includes(i.ms_result) ? i.ms_result : '',
-    ms_ions: (i.ms_ions || []).map((x) => `${x.label}, ${x.mz}`).join('\n'),
-    endotoxin_eu_mg: str(i.endotoxin_eu_mg), endotoxin_below_loq: !!i.endotoxin_below_loq, appearance: str(i.appearance), notes: str(i.notes),
-    hplc_column: str(i.hplc_column) || b.hplc_column, hplc_mobile_a: str(i.hplc_mobile_a) || b.hplc_mobile_a, hplc_mobile_b: str(i.hplc_mobile_b) || b.hplc_mobile_b, hplc_gradient: str(i.hplc_gradient) || b.hplc_gradient,
-    hplc_flow: str(i.hplc_flow) || b.hplc_flow, hplc_wavelength: str(i.hplc_wavelength) || b.hplc_wavelength, hplc_run_min: str(i.hplc_run_min) || b.hplc_run_min,
-    peaks: (i.peaks || []).map((p) => [p.rt, p.area_pct].concat(p.name ? [p.name] : []).join(', ')).join('\n'),
-    impurities: (i.impurities || []).map((x) => `${x.name}, ${str(x.shift_da)}, ${x.pct}`).join('\n'),
-    contaminants: (i.contaminants || []).map((c) => `${c.name} | ${c.result === 'Detected' ? 'Detected' : 'Not detected'} | ${c.note || ''} | ${c.concern ? 'yes' : 'no'}`).join('\n'),
-    trace: (i.trace || []).map((p) => `${p[0]},${p[1]}`).join('\n'),
-    verdict: ['CONFIRMED', 'NOT CONFIRMED'].includes(i.verdict) ? i.verdict : '',
-    seed: str(i.seed), ms_method: str(i.ms_method), endotoxin_method: str(i.endotoxin_method),
-  };
-}
-function formFromBody(b) {
-  const f = {};
-  for (const k of FORM_FIELDS) f[k] = typeof b[k] === 'string' ? b[k].replace(/\r\n?/g, '\n') : '';
-  f.endotoxin_below_loq = b.endotoxin_below_loq === '1';
-  return f;
-}
-// The current revision of a certificate as form input, for a correction.
-function inputFromRevision(d) {
-  const R = d.results, H = d.hplc;
-  const autoMs = certs.normaliseResults({ ms_expected: R.ms.expected_da, ms_observed: R.ms.observed_da }, d.sample).results.ms.result;
-  return {
-    appearance: R.appearance, hplc_purity_pct: R.hplc_purity_pct, ms_purity_pct: R.ms_purity_pct, content_mg: R.content_mg,
-    ms_expected: R.ms.expected_da, ms_observed: R.ms.observed_da, ms_result: R.ms.result === autoMs ? '' : R.ms.result, ms_ions: R.ms.ions || [], ms_method: R.ms.method,
-    endotoxin_eu_mg: R.endotoxin.value_eu_mg, endotoxin_below_loq: R.endotoxin.below_loq, endotoxin_method: R.endotoxin.method,
-    impurities: R.impurities || [], contaminants: R.contaminants || [], notes: R.notes, peaks: H.peaks || [], trace: H.trace || [],
-    hplc_column: H.column, hplc_mobile_a: H.mobile_a, hplc_mobile_b: H.mobile_b, hplc_gradient: H.gradient, hplc_flow: H.flow_ml_min, hplc_wavelength: H.wavelength_nm, hplc_run_min: H.run_min,
-    seed: H.seed, verdict: d.verdict === certs.verdictFor(R).verdict ? '' : d.verdict,
-  };
-}
-
+// ---- reports: reading the editor form ---------------------------------------------------------
 const lines = (s) => String(s || '').split('\n').map((l) => l.trim()).filter(Boolean);
 // "a, b, c" with decimal points, or "a; b; c" / tab separated where a decimal comma is allowed.
 function cells(line) {
@@ -708,13 +769,13 @@ function parseTrace(raw, errors) {
     if (t < 0 || Math.abs(v) > 1e7) { bad++; continue; }
     pts.push([t, v]);
   }
-  if (!pts.length && bad === 0) return [];
-  if (bad > 3) { errors.push(`The instrument trace has ${bad} lines that are not "minutes,mAU". Only header lines may differ.`); return []; }
-  if (pts.length < 20) { errors.push('The instrument trace needs at least 20 data points (one "minutes,mAU" pair per line).'); return []; }
+  if (!pts.length && bad === 0) { errors.push('The chromatogram file is empty.'); return []; }
+  if (bad > 3) { errors.push(`The chromatogram file has ${bad} lines that are not "minutes,mAU". Only header lines may differ.`); return []; }
+  if (pts.length < 20) { errors.push('The chromatogram file needs at least 20 data points (one "minutes,mAU" pair per line).'); return []; }
   pts.sort((a, b) => a[0] - b[0]);
   const last = pts[pts.length - 1][0];
-  if (last <= 0 || last > 240) { errors.push('The instrument trace must cover between 0 and 240 minutes.'); return []; }
-  if (Math.max(...pts.map((p) => p[1])) < 1) { errors.push('The instrument trace contains no signal above 1 mAU. Check the units of the export.'); return []; }
+  if (last <= 0 || last > 240) { errors.push('The chromatogram must cover between 0 and 240 minutes.'); return []; }
+  if (Math.max(...pts.map((p) => p[1])) < 1) { errors.push('The chromatogram contains no signal above 1 mAU. Check the units of the export.'); return []; }
   if (pts.length <= MAX_TRACE_POINTS) return pts;
   // Longer exports are reduced to the lowest and highest reading of each interval, so peak heights are kept.
   const out = [];
@@ -727,173 +788,237 @@ function parseTrace(raw, errors) {
   }
   return out;
 }
-
-// Turns the form text into the input object certs.normaliseResults expects. Nothing is guessed: a line that cannot be read is an error.
-function inputFromForm(f, traceFileText) {
-  const errors = [], warnings = [];
-  const number = (key, label, { min = 0, max = Infinity } = {}) => {
-    const raw = String(f[key] ?? '').trim();
-    if (raw === '') return null;
-    const n = toNum(raw);
-    if (n === null) { errors.push(`${label} must be a number.`); return null; }
-    if (n < min || n > max) { errors.push(`${label} must be between ${min} and ${max}.`); return null; }
-    return n;
-  };
-  const input = {
-    appearance: clean(f.appearance, 200), notes: text(f.notes, 1000),
-    hplc_purity_pct: number('hplc_purity_pct', 'HPLC purity', { max: 100 }),
-    ms_purity_pct: number('ms_purity_pct', 'MS purity', { max: 100 }),
-    content_mg: number('content_mg', 'Content', { max: 1e6 }),
-    ms_expected: number('ms_expected', 'Expected mass', { max: 1e6 }),
-    ms_observed: number('ms_observed', 'Observed mass', { max: 1e6 }),
-    ms_result: ['Confirmed', 'Not confirmed'].includes(f.ms_result) ? f.ms_result : '',
-    endotoxin_eu_mg: number('endotoxin_eu_mg', 'Endotoxin', { max: 1e6 }),
-    endotoxin_below_loq: !!f.endotoxin_below_loq,
-    hplc_column: clean(f.hplc_column, 120), hplc_mobile_a: clean(f.hplc_mobile_a, 120), hplc_mobile_b: clean(f.hplc_mobile_b, 120), hplc_gradient: clean(f.hplc_gradient, 120),
-    hplc_flow: number('hplc_flow', 'Flow rate', { min: 0.01, max: 50 }),
-    hplc_wavelength: number('hplc_wavelength', 'Wavelength', { min: 100, max: 900 }),
-    hplc_run_min: number('hplc_run_min', 'Run time', { min: 1, max: 240 }),
-    verdict: ['CONFIRMED', 'NOT CONFIRMED'].includes(f.verdict) ? f.verdict : '',
-    ms_ions: [], peaks: [], impurities: [], contaminants: [], trace: [],
-  };
-  if (input.endotoxin_below_loq && input.endotoxin_eu_mg === null) errors.push('"Below LOQ" is ticked: enter the limit of quantitation as the endotoxin value, or untick it.');
-  if (clean(f.ms_method, 120)) input.ms_method = clean(f.ms_method, 120);
-  if (clean(f.endotoxin_method, 120)) input.endotoxin_method = clean(f.endotoxin_method, 120);
-  if (toNum(f.seed) !== null) input.seed = toNum(f.seed);
-
-  lines(f.ms_ions).forEach((l, n) => {
-    const m = /^(.*?)[\s,;]+(\d+(?:[.,]\d+)?)$/.exec(l);
-    if (!m || !m[1].trim()) return errors.push(`Observed ions, line ${n + 1}: write "label, m/z", for example "[M+2H]2+, 1234.56".`);
-    input.ms_ions.push({ label: m[1].trim().replace(/[,;]+$/, '').slice(0, 30), mz: toNum(m[2]) });
-  });
-  lines(f.peaks).forEach((l, n) => {
+function parsePeaks(raw, errors) {
+  const peaks = [];
+  lines(raw).forEach((l, n) => {
     const c = cells(l);
     const rt = toNum(c[0]), area = toNum(c[1]);
-    if (c.length < 2 || rt === null || area === null || rt <= 0 || area <= 0 || area > 100) return errors.push(`Peak table, line ${n + 1}: write "retention time, area %, assignment" with a positive time and an area between 0 and 100.`);
-    input.peaks.push({ rt, area_pct: area, name: c.slice(2).join(', ').slice(0, 80) });
+    if (c.length < 2 || rt === null || area === null || rt <= 0 || area <= 0 || area > 100) return errors.push(`Peak table, line ${n + 1}: write "retention time, area %, name" with a positive time and an area between 0 and 100.`);
+    peaks.push({ rt, area_pct: area, name: c.slice(2).join(', ').slice(0, 80) });
   });
-  lines(f.impurities).forEach((l, n) => {
-    const c = cells(l);
-    const pct = toNum(c[c.length - 1]);
-    const shift = c.length >= 3 ? toNum(c[c.length - 2]) : null;
-    const name = c.slice(0, c.length >= 3 ? -2 : -1).join(', ').slice(0, 80);
-    if (c.length < 2 || !name || pct === null || pct < 0 || pct > 100 || (c.length >= 3 && c[c.length - 2] !== '' && shift === null)) return errors.push(`Impurities, line ${n + 1}: write "name, mass shift Da, %". The mass shift may be left out.`);
-    input.impurities.push({ name, shift_da: shift, pct });
-  });
-  lines(f.contaminants).forEach((l, n) => {
-    const c = l.split('|').map((x) => x.trim());
-    const result = /^detected$/i.test(c[1] || '') ? 'Detected' : /^(not detected|nd|none)$/i.test(c[1] || '') ? 'Not detected' : null;
-    const flag = (c.length > 3 ? c[c.length - 1] : '').toLowerCase();
-    if (!c[0] || !result || (flag && !/^(yes|no|y|n|true|false|1|0)$/.test(flag))) return errors.push(`Contaminants, line ${n + 1}: write "name | Detected or Not detected | note | yes or no".`);
-    input.contaminants.push({ name: c[0].slice(0, 80), result, note: (c.length > 3 ? c.slice(2, -1) : c.slice(2)).join(' / ').slice(0, 160), concern: /^(yes|y|true|1)$/.test(flag) });
-  });
-
-  input.trace = parseTrace(traceFileText !== undefined && traceFileText !== null ? traceFileText : f.trace, errors);
-  if (input.trace.length) {
-    const end = Math.ceil(input.trace[input.trace.length - 1][0]);
-    if (input.hplc_run_min === null || input.hplc_run_min < end) {
-      if (input.hplc_run_min !== null) warnings.push(`The run time was raised to ${end} min so that the whole instrument trace is shown.`);
-      input.hplc_run_min = end;
-    }
-  }
-  const run = input.hplc_run_min ?? HPLC_DEFAULTS.run_min;
-  if (input.peaks.some((p) => p.rt >= run)) errors.push(`A peak lies outside the run time of ${run} min. Correct the retention time or the run time.`);
-  const areaSum = input.peaks.reduce((s, p) => s + p.area_pct, 0);
-  if (areaSum > 100.5) errors.push(`The peak areas add up to ${areaSum.toFixed(2)} %, which is more than 100 %.`);
-  if (input.hplc_purity_pct === null && !input.peaks.length) errors.push('Enter the HPLC purity or at least the main peak of the peak table.');
-  return { input, errors, warnings };
+  if (peaks.reduce((sum, p) => sum + p.area_pct, 0) > 100.5) errors.push('The peak areas add up to more than 100 %.');
+  return peaks;
 }
 
-function chartFor(hplc) {
-  const trace = buildTrace(hplc);
-  const W = 920, H = 320;
-  const L = layout(trace, W, H, { l: 54, r: 16, t: 20, b: 36 });
+// ---- reports: drafts ----------------------------------------------------------------------------
+// A draft is the editor form as it was last saved, one per order sample ("sample-<id>"), per correction
+// ("revise-<report id>") or per stand-alone sample report ("new-<random>"). See certs.drafts for where it lives.
+const FORM_LINE = { title: 120, order_no: 40, task_no: 40, client: 120, substance: 120, declared_amount: 40, sample: 200, manufacturer: 120, batch: 60, analyst: 80, analyst_role: 80, change_note: 300,
+  hplc_column: 120, hplc_mobile_a: 120, hplc_mobile_b: 120, hplc_gradient: 120, hplc_flow: 10, hplc_wavelength: 10, hplc_run_min: 10 };
+const FORM_PARA = { description: 600, requested: 600, comments: 1500, peaks: 6000 };
+const FORM_DAYS = ['d_ordered', 'd_received', 'd_analysed', 'd_issued'];
+const HPLC_DEFAULTS = certs.normaliseHplc({});
+const peaksText = (peaks) => (peaks || []).map((p) => [p.rt, p.area_pct].concat(p.name ? [p.name] : []).join(', ')).join('\n');
+
+function reserveId() {
+  const prefix = setting('cert_prefix') || config.CERT_PREFIX;
+  const taken = new Set(certs.drafts.list().map((d) => d.public_id));
+  let id;
+  do { id = util.newCertId(prefix); } while (taken.has(id) || get('SELECT 1 AS x FROM certificates WHERE public_id = ?', id));
+  return id;
+}
+// A report (as certs hands it out) laid into the editor form.
+function formFromReport(r) {
+  const h = r.hplc || null, H = h || HPLC_DEFAULTS;
   return {
-    w: W, h: H, pad: L.pad, path: svgPath(trace, L), source: hplc.trace_source,
-    xTicks: L.xTicks.map((t) => ({ t, x: L.x(t) })), yTicks: L.yTicks.map((v) => ({ v, y: L.y(v) })),
-    peaks: trace.peaks.map((p) => ({ ...p, x: L.x(p.rt) })),
+    title: r.title || '', order_no: r.order_no || '', task_no: r.task_no || '',
+    d_ordered: r.d_ordered || '', d_received: r.d_received || '', d_analysed: r.d_analysed || '', d_issued: r.d_issued || '',
+    client: r.client || certs.DEFAULT_CLIENT, substance: r.substance || '', declared_amount: r.declared_amount || '', sample: r.sample || '', manufacturer: r.manufacturer || '', batch: r.batch || '',
+    description: r.description || '', requested: r.requested || '', comments: r.comments || '', analyst: r.analyst || '', analyst_role: r.analyst_role || '', change_note: '',
+    rows: (r.rows || []).map((x) => ({ ...x })),
+    peaks: h ? peaksText(h.peaks) : '', show_trace: !!h,
+    hplc_column: H.column, hplc_mobile_a: H.mobile_a, hplc_mobile_b: H.mobile_b, hplc_gradient: H.gradient,
+    hplc_flow: String(H.flow_ml_min), hplc_wavelength: String(H.wavelength_nm), hplc_run_min: h ? String(h.run_min) : '',
   };
 }
+const baseDraft = (key, mode, extra) => ({ v: 1, key, mode, sample_id: 0, test_id: 0, public_id: '', sample_code: '', generated: false, trace: [], trace_name: '', seed: null, report_file: '', report_name: '', email_customer: true, is_public: false, updated_at: '', updated_by: '', ...extra });
 
-// ---- certificates: what is being written (an order sample, a sample record, or a correction) ----
-const validDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
-const truthy = (v) => v === true || v === '1' || v === 1;
-function readCtx(b) {
-  return {
-    mode: ['order', 'record', 'revise'].includes(b.mode) ? b.mode : '',
-    sample_id: int(b.sample_id, 0), test_id: int(b.test_id, 0), public_id: clean(b.public_id, 40).toUpperCase(), sample_code: clean(b.sample_code, 40),
-    substance: clean(b.substance, 120), declared_amount: clean(b.declared_amount, 40), lot: clean(b.lot, 60), manufacturer: clean(b.manufacturer, 80),
-    received_on: clean(b.received_on, 10), analysed_on: clean(b.analysed_on, 10),
-    is_public: truthy(b.is_public), generated: truthy(b.generated), change_note: clean(b.change_note, 300),
-    report_file: REPORT_NAME.test(String(b.report_file || '')) ? String(b.report_file) : '',
-  };
+function orderDraft(sampleId) {
+  const r = certs.reportDefaults(sampleId);
+  if (!r) return null;
+  const allow = get('SELECT o.allow_public FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.id = ?', sampleId);
+  const brand = setting('brand_name');
+  return baseDraft(draftKeyOf(sampleId), 'order', { sample_id: sampleId, public_id: reserveId(), form: formFromReport({ ...r, analyst_role: `${brand} laboratory` }), is_public: !!(allow && allow.allow_public) });
 }
-// Loads the records the context points at. `fatal` means the form cannot be shown at all.
-function resolveCtx(c) {
-  const out = { c, errors: [], seedStr: '' };
-  if (c.mode === 'order') {
-    out.sample = get('SELECT * FROM order_samples WHERE id = ?', c.sample_id);
+// Generated example values. A draft that ever held them is published as a sample report only.
+function fillExample(draft, facts, addons) {
+  const g = certs.sampleReport(facts, `example:${draft.key}`, addons);
+  draft.generated = true;
+  draft.form.rows = g.rows;
+  draft.form.description = g.description;
+  draft.form.peaks = peaksText(g.hplc.peaks);
+  draft.form.show_trace = true;
+  draft.form.comments = 'Example values that show what a report looks like. Not a measurement.';
+  if (!draft.form.analyst) draft.form.analyst = 'Laboratory analyst';
+  draft.seed = g.hplc.seed;
+  draft.trace = []; draft.trace_name = '';
+}
+function recordDraft(test, { amount, lot, manufacturer }) {
+  const brand = setting('brand_name');
+  const code = `SAMPLE-${util.randomChars(4)}`;
+  const facts = { substance: test.name, test: test.name, mol_weight: test.mol_weight, declared_amount: clean(amount, 40) };
+  const day = today(), received = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+  const draft = baseDraft(`new-${util.randomChars(10).toLowerCase()}`, 'record', {
+    test_id: test.id, public_id: reserveId(), sample_code: code, is_public: true, email_customer: false,
+    form: formFromReport({
+      title: certs.titleFor(facts), order_no: '', task_no: `#${code.replace('SAMPLE-', 'S-')}`, d_ordered: '', d_received: received, d_analysed: day, d_issued: day,
+      substance: test.name, declared_amount: facts.declared_amount, sample: certs.titleFor(facts), manufacturer: clean(manufacturer, 120), batch: clean(lot, 60),
+      requested: `${test.name} test.`, analyst: 'Laboratory analyst', analyst_role: `${brand} laboratory`, rows: [],
+    }),
+  });
+  fillExample(draft, facts, []);
+  return draft;
+}
+function reviseDraft(loaded) {
+  const r = certs.reportFromPayload(loaded.current.data);
+  return baseDraft(`revise-${loaded.cert.public_id}`, 'revise', {
+    sample_id: loaded.cert.sample_id || 0, public_id: loaded.cert.public_id, form: formFromReport(r), trace: (r.hplc && r.hplc.trace) || [], trace_name: r.hplc && r.hplc.trace ? 'trace of the current revision' : '',
+    seed: r.hplc ? r.hplc.seed : null, email_customer: false, is_public: !!loaded.cert.is_public,
+  });
+}
+const editorUrl = (draft) => (draft.mode === 'order' ? `/admin/certificates/new?sample=${draft.sample_id}` : draft.mode === 'revise' ? `/admin/certificates/${draft.public_id}/revise` : `/admin/certificates/edit?key=${draft.key}`);
+
+// Loads the records a draft points at. `fatal` means the editor cannot be shown at all.
+function draftCtx(draft) {
+  const out = { draft, order: null, sample: null, test: null, loaded: null, addons: [], isDemo: false, allowPublic: true, email: '', back: '/admin/certificates', revision: 1 };
+  if (draft.mode === 'order') {
+    out.sample = get('SELECT * FROM order_samples WHERE id = ?', draft.sample_id);
     if (!out.sample) return { fatal: 'That sample does not exist.' };
     out.order = get('SELECT * FROM orders WHERE id = ?', out.sample.order_id);
-    const existing = activeCertOf(out.sample.id);
-    if (existing) return { fatal: `Sample ${out.sample.sample_code} already has certificate ${existing.public_id}. Revise that certificate instead.`, to: `/admin/certificates/${existing.public_id}` };
-    if (!canCertify(out.order, out.sample.id)) return { fatal: `Order ${out.order.order_no} is "${orders.LABELS[out.order.status]}". A certificate can be written once the sample has been received.`, to: `/admin/orders/${out.order.order_no}` };
-    out.seedStr = `example:${out.sample.sample_code}`;
     out.back = `/admin/orders/${out.order.order_no}`;
-  } else if (c.mode === 'record') {
-    out.test = get('SELECT * FROM tests WHERE id = ?', c.test_id);
-    if (!out.test) return { fatal: 'Choose a test from the catalog.', to: '/admin/certificates/new-sample' };
-    if (!/^SAMPLE-[A-Z0-9]{2,10}$/.test(c.sample_code)) c.sample_code = `SAMPLE-${util.randomChars(4)}`;
-    c.generated = true;                                  // a record without an order is always a sample record
-    out.seedStr = `example:${c.sample_code}`;
-    out.back = '/admin/certificates';
-  } else if (c.mode === 'revise') {
-    out.loaded = certs.loadCertificate(c.public_id);
-    if (!out.loaded) return { fatal: 'That certificate does not exist.' };
-    if (out.loaded.cert.status !== 'active') return { fatal: 'A revoked certificate cannot be revised.', to: `/admin/certificates/${c.public_id}` };
-    if (!out.loaded.current || !out.loaded.current.data) return { fatal: 'The current revision of this certificate cannot be read.', to: `/admin/certificates/${c.public_id}` };
-    out.back = `/admin/certificates/${c.public_id}`;
-  } else return { fatal: 'Unknown certificate form.' };
-
-  if (c.received_on && !validDay(c.received_on)) out.errors.push('The date received is not a valid date.');
-  if (!validDay(c.analysed_on)) out.errors.push('Enter the date of analysis.');
-  else if (c.analysed_on > new Date(Date.now() + 86400000).toISOString().slice(0, 10)) out.errors.push('The date of analysis lies in the future.');
-  else if (validDay(c.received_on) && c.received_on > c.analysed_on) out.errors.push('The sample cannot have been analysed before it was received.');
-  if (c.mode === 'revise' && !c.change_note) out.errors.push('Describe what was corrected. The note is published with the new revision.');
-  if (c.mode === 'record' && !c.declared_amount) out.errors.push('Enter the declared amount, for example 10 mg.');
-  const days = { received_on: validDay(c.received_on) ? c.received_on : '', analysed_on: validDay(c.analysed_on) ? c.analysed_on : '' };
-  if (c.mode === 'order') {
-    out.dates = { substance: c.substance || undefined, received_on: days.received_on || undefined, analysed_on: days.analysed_on || undefined };
-    out.facts = certs.sampleFromOrder(out.sample.id, out.dates);
-  } else if (c.mode === 'record') {
+    const existing = activeCertOf(out.sample.id);
+    if (existing) return { fatal: `Sample ${out.sample.sample_code} already has report ${existing.public_id}. To change it, revise that report.`, to: `/admin/certificates/${existing.public_id}`, stale: true };
+    if (!canCertify(out.order, out.sample.id)) return { fatal: `Order ${out.order.order_no} is "${LABELS[out.order.status]}". A report can be written once the sample has been received.`, to: out.back };
+    out.facts = certs.sampleFromOrder(out.sample.id);
+    out.addons = parseAddons(out.sample.addons);
+    out.isDemo = !!draft.generated;
+    out.allowPublic = !!out.order.allow_public || out.isDemo;
+    out.email = out.order.email || '';
+    out.account = out.order.user_id ? get('SELECT email FROM users WHERE id = ?', out.order.user_id) : null;
+  } else if (draft.mode === 'record') {
+    out.test = get('SELECT * FROM tests WHERE id = ?', draft.test_id);
+    if (!out.test) return { fatal: 'The test this sample report was started for no longer exists.', to: '/admin/certificates/new-sample', stale: true };
     const t = out.test;
-    out.facts = { substance: c.substance || t.name, test: t.name, cas: t.cas, formula: t.formula, mol_weight: t.mol_weight, declared_amount: c.declared_amount, lot: c.lot, manufacturer: c.manufacturer, sample_code: c.sample_code, order_ref: '', ...days };
-  } else {
-    const prev = out.loaded.current.data.sample;
-    out.dates = { substance: c.substance || prev.substance, ...days };
-    out.facts = { ...prev, ...out.dates };
-  }
-  out.isDemo = c.mode === 'revise' ? !!out.loaded.cert.is_demo : c.mode === 'record' ? true : !!c.generated;
+    out.facts = { substance: t.name, test: t.name, cas: t.cas, formula: t.formula, mol_weight: t.mol_weight, declared_amount: draft.form.declared_amount, lot: '', manufacturer: '', sample_code: draft.sample_code, order_ref: '', received_on: '', analysed_on: '' };
+    out.isDemo = true;                                   // a report without an order is always a sample report
+  } else if (draft.mode === 'revise') {
+    out.loaded = certs.loadCertificate(draft.public_id);
+    if (!out.loaded) return { fatal: 'That report does not exist.', stale: true };
+    out.back = `/admin/certificates/${draft.public_id}`;
+    if (out.loaded.cert.status !== 'active') return { fatal: 'A revoked report cannot be revised.', to: out.back, stale: true };
+    if (!out.loaded.current || !out.loaded.current.data) return { fatal: 'The current revision of this report cannot be read.', to: out.back };
+    out.facts = out.loaded.current.data.sample || {};
+    out.isDemo = !!out.loaded.cert.is_demo;
+    out.revision = out.loaded.current.rev + 1;
+    if (out.loaded.cert.sample_id) {
+      out.sample = get('SELECT * FROM order_samples WHERE id = ?', out.loaded.cert.sample_id);
+      out.order = out.sample ? get('SELECT * FROM orders WHERE id = ?', out.sample.order_id) : null;
+      out.email = out.order ? out.order.email || '' : '';
+    }
+  } else return { fatal: 'Unknown draft.' };
   return out;
-}
-// Values that came from the example generator are recognised even if the hidden flag was lost on the way.
-function looksGenerated(input, facts, seedStr) {
-  if (!seedStr) return false;
-  const g = certs.sampleInput(facts, seedStr);
-  return input.hplc_purity_pct === g.hplc_purity_pct && input.ms_purity_pct === g.ms_purity_pct && input.ms_observed === g.ms_observed && input.endotoxin_eu_mg === g.endotoxin_eu_mg;
-}
-function certFormView(res, status, ctx, f, errors) {
-  const c = ctx.c;
-  res.status(status).render('admin/cert_form', {
-    title: c.mode === 'revise' ? `Revise ${c.public_id}` : c.mode === 'record' ? 'New sample record' : `Certificate for ${ctx.sample.sample_code}`,
-    c, f, errors, facts: ctx.facts, order: ctx.order || null, sample: ctx.sample || null, test: ctx.test || null, cert: ctx.loaded ? ctx.loaded.cert : null,
-    rev: ctx.loaded ? ctx.loaded.current.rev : 0, isDemo: ctx.isDemo, back: ctx.back, spec: certs.SPEC,
-    hasReport: c.report_file ? reportExists(c.report_file) : false,
-  });
 }
 function bounce(req, res, r) {
   req.flash('err', r.fatal);
   res.redirect(r.to || '/admin/certificates');
+}
+function discardDraft(draft) {
+  certs.drafts.remove(draft.key);
+  dropReportIfUnused(draft.report_file);
+}
+
+// Writes the posted form into the draft. Only upload problems are errors here; a draft may be incomplete.
+function applyBody(draft, body, files, errors) {
+  const f = draft.form;
+  for (const [k, n] of Object.entries(FORM_LINE)) if (typeof body[k] === 'string') f[k] = clean(body[k], n);
+  for (const [k, n] of Object.entries(FORM_PARA)) if (typeof body[k] === 'string') f[k] = text(body[k], n);
+  for (const k of FORM_DAYS) if (typeof body[k] === 'string') f[k] = clean(body[k], 10);
+  const col = (k) => (Array.isArray(body[k]) ? body[k] : typeof body[k] === 'string' ? [body[k]] : []);
+  if (body.rows_sent === '1') {
+    const t = col('row_test'), m = col('row_method'), r = col('row_result'), s = col('row_spec'), o = col('row_outcome');
+    const n = Math.max(t.length, m.length, r.length, s.length);
+    f.rows = Array.from({ length: Math.min(n, 80) }, (_, i) => ({ test: clean(t[i], 80), method: clean(m[i], 80), result: clean(r[i], 120), specification: clean(s[i], 120), outcome: certs.OUTCOMES.includes(o[i]) ? o[i] : 'PASS' }))
+      .filter((x) => x.test || x.method || x.result || x.specification).slice(0, 60);
+    f.show_trace = body.show_trace === '1';
+    draft.email_customer = body.email_customer === '1';
+    draft.is_public = body.is_public === '1';
+  }
+  const traceFile = files.trace_file && files.trace_file[0];
+  if (traceFile) {
+    const problems = [];
+    const pts = parseTrace(traceFile.buffer.toString('utf8').slice(0, 4 * 1024 * 1024), problems);
+    if (problems.length) errors.push(...problems);
+    else { draft.trace = pts; draft.trace_name = clean(traceFile.originalname, 80) || 'chromatogram.csv'; f.show_trace = true; }
+  } else if (body.remove_trace === '1') { draft.trace = []; draft.trace_name = ''; }
+  const stored = storeReport(files.report_pdf && files.report_pdf[0]);
+  let replaced = '';
+  if (stored.error) errors.push(stored.error);
+  else if (stored.name) { replaced = draft.report_file; draft.report_file = stored.name; draft.report_name = clean(files.report_pdf[0].originalname, 80) || 'instrument report.pdf'; }
+  else if (body.remove_report === '1') { replaced = draft.report_file; draft.report_file = ''; draft.report_name = ''; }
+  if (draft.report_file && !reportExists(draft.report_file)) { draft.report_file = ''; draft.report_name = ''; }
+  return replaced;
+}
+
+// The draft as the report certs signs. Lines of the peak table that cannot be read are reported in `errors`.
+function reportOf(draft, errors = []) {
+  const f = draft.form;
+  let hplc = null;
+  if (f.show_trace) {
+    const peaks = parsePeaks(f.peaks, errors);
+    hplc = certs.normaliseHplc({
+      peaks, trace: draft.trace, seed: draft.seed ?? undefined,
+      hplc_column: f.hplc_column, hplc_mobile_a: f.hplc_mobile_a, hplc_mobile_b: f.hplc_mobile_b, hplc_gradient: f.hplc_gradient,
+      hplc_flow: toNum(f.hplc_flow), hplc_wavelength: toNum(f.hplc_wavelength), hplc_run_min: toNum(f.hplc_run_min),
+    });
+    if (draft.trace.length) hplc.run_min = Math.max(hplc.run_min, Math.ceil(draft.trace[draft.trace.length - 1][0]));
+    if (!(hplc.run_min >= 1 && hplc.run_min <= 240)) { errors.push('The run time of the chromatogram must be between 1 and 240 minutes.'); hplc.run_min = 20; }
+    if (!(hplc.wavelength_nm >= 100 && hplc.wavelength_nm <= 900)) { errors.push('The detection wavelength must be between 100 and 900 nm.'); hplc.wavelength_nm = 220; }
+    if (peaks.some((p) => p.rt >= hplc.run_min)) errors.push(`A peak lies outside the run time of ${hplc.run_min} min. Correct the retention time or the run time.`);
+    if (!certs.hasChromatogram(hplc)) hplc = null;
+  }
+  return {
+    title: f.title, order_no: f.order_no, task_no: f.task_no, d_ordered: f.d_ordered, d_received: f.d_received, d_analysed: f.d_analysed, d_issued: f.d_issued,
+    client: f.client, substance: f.substance, declared_amount: f.declared_amount, sample: f.sample, manufacturer: f.manufacturer, batch: f.batch,
+    description: f.description, requested: f.requested, rows: f.rows, comments: f.comments, analyst: f.analyst, analyst_role: f.analyst_role, hplc,
+  };
+}
+// The sheet a draft would become, for the preview, the check page and the draft PDF.
+function draftView(ctx, { open = false } = {}) {
+  const d = ctx.draft;
+  const report = reportOf(d, []);
+  const payload = certs.buildPayload({ publicId: d.public_id, revision: ctx.revision, prevHash: null, issuedAt: now(), isDemo: ctx.isDemo, changeNote: d.form.change_note, facts: ctx.facts, report });
+  return certs.sheetView(payload, { draft: true, open });
+}
+function publishProblems(ctx) {
+  const errors = [];
+  const report = reportOf(ctx.draft, errors);
+  if (ctx.draft.form.show_trace && !report.hplc && !errors.length) errors.push('The chromatogram is switched on, but there is no chromatogram file and no peak table. Add one or switch it off.');
+  return errors.concat(certs.validateReport(report, { revise: ctx.draft.mode === 'revise', note: ctx.draft.form.change_note }));
+}
+// Things worth a second look before signing. They do not block publishing.
+function publishNotes(ctx, view) {
+  const d = ctx.draft, notes = [];
+  if (/@/.test(d.form.client)) notes.push('The client field contains an email address. Everything on the report is public to anyone who has the link.');
+  if (view.overall === 'FAIL') notes.push(`${view.fails} result${view.fails === 1 ? ' is' : 's are'} marked FAIL, so the report as a whole is a FAIL.`);
+  if (view.rows.length && view.rows.every((r) => r.outcome === 'INFO')) notes.push('No result has a PASS or FAIL outcome. The report still shows PASS as the overall result, because nothing failed.');
+  if (!view.description) notes.push('There is no sample description.');
+  if (ctx.isDemo) notes.push('This is published as a sample report and marked "Sample report" everywhere it appears.');
+  return notes;
+}
+
+function editorView(req, res, status, ctx, errors = []) {
+  const d = ctx.draft;
+  res.status(status).render('admin/cert_form', {
+    title: d.mode === 'revise' ? `Revise ${d.public_id}` : d.mode === 'record' ? 'New sample report' : `Report for ${ctx.sample.sample_code}`,
+    d, f: d.form, errors, report: draftView(ctx, { open: true }), presets: certs.PRESETS, outcomes: certs.OUTCOMES, problems: publishProblems(ctx),
+    presetsJson: JSON.stringify(Object.fromEntries(Object.entries(certs.PRESETS).map(([k, p]) => [k, p.rows.map((r) => [r.test, r.method, r.result, r.specification, r.outcome])]))).replace(/</g, '\\u003c'),
+    order: ctx.order, sample: ctx.sample, test: ctx.test, cert: ctx.loaded ? ctx.loaded.cert : null, revision: ctx.revision, isDemo: ctx.isDemo, back: ctx.back,
+    addons: ctx.addons, allowPublic: ctx.allowPublic, email: ctx.email, account: ctx.account || null,
+    hasReport: d.report_file ? reportExists(d.report_file) : false, saved: !!certs.drafts.load(d.key), editorUrl: editorUrl(d),
+    receivedAt: ctx.order ? (get("SELECT at FROM order_events WHERE order_id = ? AND status = 'received' ORDER BY id DESC LIMIT 1", ctx.order.id) || {}).at || '' : '',
+    sampleIndex: ctx.sample ? get('SELECT COUNT(*) AS n FROM order_samples WHERE order_id = ? AND id <= ?', ctx.sample.order_id, ctx.sample.id).n : 0,
+    sampleCount: ctx.sample ? get('SELECT COUNT(*) AS n FROM order_samples WHERE order_id = ?', ctx.sample.order_id).n : 0,
+  });
 }
 
 // Listing values are read with json_extract, so the (possibly large) signed payloads are never parsed here.
@@ -906,9 +1031,9 @@ function certList(query, per, offset) {
   if (type) where += ` AND c.is_demo = ${type === 'sample' ? 1 : 0}`;
   if (status) { where += ' AND c.status = ?'; params.push(status); }
   if (q) {
-    where += ` AND (c.public_id LIKE ? ESCAPE '\\' OR o.order_no LIKE ? ESCAPE '\\' OR json_extract(r.payload, '$.sample.substance') LIKE ? ESCAPE '\\'
+    where += ` AND (c.public_id LIKE ? ESCAPE '\\' OR o.order_no LIKE ? ESCAPE '\\' OR json_extract(r.payload, '$.sample.substance') LIKE ? ESCAPE '\\' OR json_extract(r.payload, '$.title') LIKE ? ESCAPE '\\'
       OR json_extract(r.payload, '$.sample.sample_code') LIKE ? ESCAPE '\\' OR json_extract(r.payload, '$.sample.order_ref') LIKE ? ESCAPE '\\')`;
-    const l = likeTerm(q); params.push(l, l, l, l, l);
+    const l = likeTerm(q); params.push(l, l, l, l, l, l);
   }
   const from = `FROM certificates c
     LEFT JOIN cert_revisions r ON r.certificate_id = c.id AND r.rev = (SELECT MAX(rev) FROM cert_revisions WHERE certificate_id = c.id)
@@ -916,200 +1041,276 @@ function certList(query, per, offset) {
   const total = get(`SELECT COUNT(*) AS n ${from}`, ...params).n;
   const rows = all(`SELECT c.public_id, c.status, c.is_demo, c.is_public, c.created_at, r.rev AS revs,
       COALESCE(o.order_no, json_extract(r.payload, '$.sample.order_ref'), '') AS order_no,
-      COALESCE(json_extract(r.payload, '$.sample.substance'), '') AS substance, COALESCE(json_extract(r.payload, '$.sample.sample_code'), '') AS sample_code,
-      json_extract(r.payload, '$.results.hplc_purity_pct') AS purity, COALESCE(json_extract(r.payload, '$.verdict'), '') AS verdict
+      COALESCE(json_extract(r.payload, '$.title'), json_extract(r.payload, '$.sample.substance'), '') AS title, COALESCE(json_extract(r.payload, '$.sample.sample_code'), '') AS sample_code,
+      COALESCE(json_extract(r.payload, '$.summary.overall'), CASE json_extract(r.payload, '$.verdict') WHEN 'CONFIRMED' THEN 'PASS' WHEN 'NOT CONFIRMED' THEN 'FAIL' ELSE '' END) AS overall,
+      COALESCE(json_extract(r.payload, '$.summary.purity'), '') AS purity
     ${from} ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?`, ...params, per, offset);
   return { rows, total, f: { q, type, status } };
 }
 
-// ---- certificates: routes -----------------------------------------------------------------
+// ---- reports: routes --------------------------------------------------------------------------
 router.get('/certificates', (req, res) => {
   const { p, per, offset } = pageOf(req);
   const { rows, total, f } = certList(req.query, per, offset);
+  const drafts = certs.drafts.list();
+  const drafted = new Set(drafts.filter((d) => d.mode === 'order').map((d) => d.sample_id));
   const waiting = all(`SELECT s.id, s.sample_code, s.test_name, s.declared_amount, o.order_no, o.status FROM order_samples s JOIN orders o ON o.id = s.order_id
-    WHERE o.status IN ('received','in_analysis','analysis_complete') AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active') ORDER BY o.id, s.id`);
-  res.render('admin/certificates', { title: 'Certificates', rows, f, waiting, pg: pager(req, total, p, per), demo: get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n });
+    WHERE o.status IN ('received','in_analysis','analysis_complete','certificate_issued') AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active') ORDER BY o.id, s.id`)
+    .map((s) => ({ ...s, hasDraft: drafted.has(s.id) }));
+  res.render('admin/certificates', {
+    title: 'Reports', rows, f, waiting, pg: pager(req, total, p, per), demo: get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n,
+    drafts: drafts.filter((d) => d.mode !== 'order').map((d) => ({ key: d.key, mode: d.mode, title: d.form.title, public_id: d.public_id, updated_at: d.updated_at, href: editorUrl(d) })),
+  });
 });
 
 router.get('/certificates/new-sample', (req, res) => {
-  res.render('admin/cert_sample_new', { title: 'New sample record', tests: all('SELECT t.id, t.name, t.mol_weight, c.name AS category FROM tests t LEFT JOIN categories c ON c.id = t.category_id ORDER BY c.sort, t.sort, t.id') });
+  res.render('admin/cert_sample_new', { title: 'New sample report', tests: all('SELECT t.id, t.name, t.mol_weight, c.name AS category FROM tests t LEFT JOIN categories c ON c.id = t.category_id ORDER BY c.sort, t.sort, t.id') });
 });
 
+// The editor for an order sample (?sample=ID). Opening it starts the draft, so the report number is fixed from the start.
 router.get('/certificates/new', (req, res, next) => {
   try {
     const sampleId = int(req.query.sample, 0);
-    const c = readCtx(sampleId
-      ? { mode: 'order', sample_id: sampleId, generated: req.query.example === '1' }
-      : { mode: 'record', test_id: req.query.test, declared_amount: req.query.amount, lot: req.query.lot, manufacturer: req.query.manufacturer });
-    if (c.mode === 'order') {
-      const s = get('SELECT id FROM order_samples WHERE id = ?', sampleId);
-      if (s) { const base = certs.sampleFromOrder(sampleId); c.received_on = base.received_on; c.analysed_on = base.analysed_on; c.substance = base.substance; }
-    } else { c.analysed_on = today(); c.received_on = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10); c.is_public = true; }
-    const ctx = resolveCtx(c);
-    if (ctx.fatal) return bounce(req, res, ctx);
-    if (c.mode === 'record' && !c.substance) c.substance = ctx.test.name;
-    const f = ctx.isDemo ? formFromInput(certs.sampleInput(ctx.facts, ctx.seedStr)) : blankForm(ctx.facts);
-    certFormView(res, 200, ctx, f, c.mode === 'record' && !c.declared_amount ? ctx.errors : []);
+    if (sampleId) {
+      let draft = certs.drafts.load(draftKeyOf(sampleId));
+      let fresh = false;
+      if (!draft) { draft = orderDraft(sampleId); fresh = true; }
+      if (!draft) return bounce(req, res, { fatal: 'That sample does not exist.' });
+      const ctx = draftCtx(draft);
+      if (ctx.fatal) { if (ctx.stale && !fresh) discardDraft(draft); return bounce(req, res, ctx); }
+      if (fresh) {
+        if (req.query.example === '1') fillExample(draft, ctx.facts, ctx.addons);
+        draft.updated_at = now(); draft.updated_by = req.admin.email;
+        certs.drafts.save(draft.key, draft);
+        ctx.isDemo = !!draft.generated; ctx.allowPublic = ctx.allowPublic || ctx.isDemo;
+      }
+      return editorView(req, res, 200, ctx);
+    }
+    // A stand-alone sample report, started from a test of the catalog.
+    const test = get('SELECT * FROM tests WHERE id = ?', int(req.query.test, 0));
+    if (!test) return res.redirect('/admin/certificates/new-sample');
+    const draft = recordDraft(test, { amount: req.query.amount, lot: req.query.lot, manufacturer: req.query.manufacturer });
+    draft.updated_at = now(); draft.updated_by = req.admin.email;
+    certs.drafts.save(draft.key, draft);
+    res.redirect(editorUrl(draft));
+  } catch (e) { next(e); }
+});
+
+router.get('/certificates/edit', (req, res, next) => {
+  try {
+    const draft = certs.drafts.load(String(req.query.key || ''));
+    if (!draft) return bounce(req, res, { fatal: 'That draft no longer exists. It was published or discarded.' });
+    if (draft.mode !== 'record') return res.redirect(editorUrl(draft));
+    const ctx = draftCtx(draft);
+    if (ctx.fatal) { if (ctx.stale) discardDraft(draft); return bounce(req, res, ctx); }
+    editorView(req, res, 200, ctx);
   } catch (e) { next(e); }
 });
 
 router.get('/certificates/:id/revise', (req, res, next) => {
   try {
     const loaded = certs.loadCertificate(String(req.params.id).toUpperCase());
-    if (!loaded) return notFound(res, 'That certificate');
-    const s = loaded.current && loaded.current.data ? loaded.current.data.sample : {};
-    const ctx = resolveCtx(readCtx({ mode: 'revise', public_id: loaded.cert.public_id, substance: s.substance, received_on: s.received_on, analysed_on: s.analysed_on, change_note: 'x' }));
-    if (ctx.fatal) return bounce(req, res, ctx);
-    ctx.c.change_note = '';
-    certFormView(res, 200, ctx, formFromInput(inputFromRevision(loaded.current.data)), []);
+    if (!loaded) return notFound(res, 'That report');
+    if (!loaded.current || !loaded.current.data) return bounce(req, res, { fatal: 'The current revision of this report cannot be read.', to: `/admin/certificates/${loaded.cert.public_id}` });
+    const draft = certs.drafts.load(`revise-${loaded.cert.public_id}`) || reviseDraft(loaded);
+    const ctx = draftCtx(draft);
+    if (ctx.fatal) { if (ctx.stale) discardDraft(draft); return bounce(req, res, ctx); }
+    editorView(req, res, 200, ctx);
   } catch (e) { next(e); }
 });
 
-// Step 1: the form is checked and shown back as a preview. Nothing is signed or stored here except an uploaded report file.
-router.post('/certificates/preview', certUpload, (req, res, next) => {
-  try {
-    const c = readCtx(req.body);
-    const ctx = resolveCtx(c);
-    if (ctx.fatal) return bounce(req, res, ctx);
-    const f = formFromBody(req.body);
-    const files = req.files || {};
-    const traceFile = files.trace_file && files.trace_file[0];
-    const { input, errors, warnings } = inputFromForm(f, traceFile ? traceFile.buffer.toString('utf8').slice(0, 4 * 1024 * 1024) : null);
-    if (traceFile && input.trace.length) f.trace = formFromInput({ trace: input.trace }).trace;
-    const all_errors = ctx.errors.concat(errors);
-    const stored = storeReport(files.report_pdf && files.report_pdf[0]);
-    if (stored.error) all_errors.push(stored.error);
-    if (stored.name) c.report_file = stored.name;
-    else if (req.body.remove_report === '1') c.report_file = '';
-    if (c.report_file && !reportExists(c.report_file)) c.report_file = '';
-    if (all_errors.length) return certFormView(res, 422, ctx, f, all_errors);
-    previewView(res, ctx, input, warnings);
-  } catch (e) { next(e); }
-});
-
-function previewView(res, ctx, input, warnings) {
-  const c = ctx.c;
-  if (c.mode === 'order' && !ctx.isDemo && looksGenerated(input, ctx.facts, ctx.seedStr)) { c.generated = true; ctx.isDemo = true; }
-  const { results, hplc } = certs.normaliseResults(input, ctx.facts);
-  const auto = certs.verdictFor(results);
-  const verdict = input.verdict || auto.verdict;
-  const notes = warnings.slice();
-  if (input.verdict && input.verdict !== auto.verdict) notes.push(`The verdict was set by hand to ${input.verdict}. The values alone give ${auto.verdict}${auto.reasons.length ? ` (${auto.reasons.join('; ')})` : ''}.`);
-  if (results.ms.observed_da === null) notes.push('No observed mass was entered.');
-  if (input.ms_result && results.ms.expected_da !== null && results.ms.observed_da !== null) {
-    const within = Math.abs(results.ms.expected_da - results.ms.observed_da) <= certs.SPEC.mass_tolerance_da;
-    if (within !== (input.ms_result === 'Confirmed')) notes.push(`The MS result was set by hand to "${input.ms_result}", although the observed mass is ${within ? 'within' : 'outside'} ±${certs.SPEC.mass_tolerance_da} Da of the expected mass.`);
-  }
-  const main = hplc.peaks.reduce((m, p) => (p.area_pct > (m ? m.area_pct : 0) ? p : m), null);
-  if (main && results.hplc_purity_pct !== null && Math.abs(main.area_pct - results.hplc_purity_pct) > 0.05) notes.push(`The HPLC purity (${results.hplc_purity_pct} %) differs from the area of the largest peak (${main.area_pct} %).`);
-  if (results.content_mg !== null && results.label_mg && Math.abs(results.content_mg / results.label_mg - 1) * 100 > certs.SPEC.content_tolerance_pct) notes.push(`The content is ${(results.content_mg / results.label_mg * 100).toFixed(1)} % of the declared ${results.label_mg} mg.`);
-  if (results.endotoxin.result === 'Fail') notes.push(`Endotoxin is above the reference limit of ${certs.SPEC.endotoxin_max_eu_mg} EU/mg.`);
-  res.render('admin/cert_preview', {
-    title: 'Check before issuing', c, facts: ctx.facts, order: ctx.order || null, cert: ctx.loaded ? ctx.loaded.cert : null, rev: ctx.loaded ? ctx.loaded.current.rev + 1 : 1,
-    isDemo: ctx.isDemo, R: results, hplc, verdict, reasons: verdict === auto.verdict ? auto.reasons : [], notes, spec: certs.SPEC,
-    chart: chartFor(hplc), payload: JSON.stringify({ c, input }), hasReport: !!c.report_file,
-  });
+// Finds the draft a form belongs to; a correction or an order report that was not saved yet is started here.
+function draftForKey(key) {
+  const stored = certs.drafts.load(key);
+  if (stored) return stored;
+  const rev = /^revise-([A-Z0-9-]+)$/.exec(key);
+  if (rev) { const loaded = certs.loadCertificate(rev[1]); return loaded && loaded.current && loaded.current.data ? reviseDraft(loaded) : null; }
+  const smp = /^sample-(\d+)$/.exec(key);
+  return smp ? orderDraft(int(smp[1])) : null;
 }
 
-// Reads the hidden JSON a preview page carries and checks it again from scratch.
-function fromPayload(req) {
-  let p;
-  try { p = JSON.parse(String(req.body.payload || '')); } catch { return { fatal: 'The preview data could not be read. Start again from the form.' }; }
-  if (!p || typeof p !== 'object' || typeof p.c !== 'object' || typeof p.input !== 'object' || !p.c || !p.input) return { fatal: 'The preview data could not be read. Start again from the form.' };
-  const ctx = resolveCtx(readCtx(p.c));
-  if (ctx.fatal) return ctx;
-  let f;
-  try { f = formFromInput(p.input); } catch { return { fatal: 'The preview data could not be read. Start again from the form.' }; }
-  if (ctx.c.report_file && !reportExists(ctx.c.report_file)) ctx.c.report_file = '';
-  return { ctx, f };
-}
-
-router.post('/certificates/edit', (req, res, next) => {
+// Saves the editor. Nothing is signed here: "publish" only checks the draft and leads to the check page.
+router.post('/certificates/save', certUpload, (req, res, next) => {
   try {
-    const r = fromPayload(req);
-    if (r.fatal) return bounce(req, res, r);
-    certFormView(res, 200, r.ctx, r.f, []);
+    const ajax = req.query.ajax === '1';
+    const key = String(req.body.key || '');
+    const draft = certs.drafts.valid(key) ? draftForKey(key) : null;
+    if (!draft) return ajax ? res.status(404).json({ ok: false, errors: ['This draft no longer exists.'] }) : bounce(req, res, { fatal: 'That draft no longer exists. It was published or discarded.' });
+    const ctx = draftCtx(draft);
+    if (ctx.fatal) return ajax ? res.status(409).json({ ok: false, errors: [ctx.fatal] }) : bounce(req, res, ctx);
+    const action = typeof req.body.preset === 'string' && req.body.preset ? 'preset' : ['draft', 'publish', 'pdf', 'addrow', 'example'].includes(req.body.action) ? req.body.action : 'draft';
+    const errors = [];
+    const replaced = applyBody(draft, req.body, req.files || {}, errors);
+    if (action === 'preset' && certs.PRESETS[req.body.preset]) draft.form.rows.push(...certs.PRESETS[req.body.preset].rows.map((r) => ({ ...r })));
+    if (action === 'addrow') draft.form.rows.push({ test: '', method: '', result: '', specification: '', outcome: 'PASS' });
+    if (action === 'example' && draft.mode === 'order') { fillExample(draft, ctx.facts, ctx.addons); ctx.isDemo = true; ctx.allowPublic = true; }
+    if (!ctx.allowPublic) draft.is_public = false;
+    draft.updated_at = now(); draft.updated_by = req.admin.email;
+    certs.drafts.save(key, draft);
+    if (replaced) dropReportIfUnused(replaced);
+    if (ajax) return res.json({ ok: !errors.length, errors, saved_at: draft.updated_at });
+    // The editor is shown again with the reasons. Status 200: the draft itself was saved.
+    if (errors.length) return editorView(req, res, 200, ctx, errors);
+    if (action === 'pdf') {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="${draft.public_id || 'report'}-draft.pdf"`);
+      return reportPdf(draftView(ctx)).pipe(res);
+    }
+    if (action === 'publish') {
+      const problems = publishProblems(ctx);
+      if (problems.length) return editorView(req, res, 200, ctx, problems);
+      return res.redirect(303, `/admin/certificates/confirm?key=${encodeURIComponent(key)}`);
+    }
+    req.flash('ok', action === 'example' ? 'The form was filled with example values. It can only be published as a sample report.' : 'Draft saved.');
+    res.redirect(303, editorUrl(draft) + (action === 'addrow' || action === 'preset' ? '#results' : ''));
   } catch (e) { next(e); }
 });
 
-// Step 2: sign and store. Only this route creates a certificate or a revision.
+router.get('/certificates/draft.pdf', (req, res, next) => {
+  try {
+    const draft = certs.drafts.load(String(req.query.key || ''));
+    if (!draft) return notFound(res, 'That draft');
+    const ctx = draftCtx(draft);
+    if (ctx.fatal) return bounce(req, res, ctx);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${draft.public_id || 'report'}-draft.pdf"`);
+    reportPdf(draftView(ctx)).pipe(res);
+  } catch (e) { next(e); }
+});
+
+// The second step of publishing: the finished sheet and what will happen, on a page of its own.
+router.get('/certificates/confirm', (req, res, next) => {
+  try {
+    const draft = certs.drafts.load(String(req.query.key || ''));
+    if (!draft) return bounce(req, res, { fatal: 'That draft no longer exists. It was published or discarded.' });
+    const ctx = draftCtx(draft);
+    if (ctx.fatal) { if (ctx.stale) discardDraft(draft); return bounce(req, res, ctx); }
+    const problems = publishProblems(ctx);
+    if (problems.length) { req.flash('err', `The report is not ready to publish: ${problems[0]}`); return res.redirect(editorUrl(draft)); }
+    const view = draftView(ctx, { open: true });
+    const others = ctx.order ? get(`SELECT COUNT(*) AS n FROM order_samples s WHERE s.order_id = ? AND s.id != ? AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active')`, ctx.order.id, ctx.sample.id).n : 0;
+    res.render('admin/cert_confirm', {
+      title: draft.mode === 'revise' ? `Publish revision ${ctx.revision} of ${draft.public_id}` : `Publish ${draft.public_id}`,
+      d: draft, report: view, notes: publishNotes(ctx, view), stamp: certs.drafts.stamp(draft.key), editorUrl: editorUrl(draft),
+      order: ctx.order, sample: ctx.sample, isDemo: ctx.isDemo, revision: ctx.revision, email: ctx.email, others,
+      willEmail: !!ctx.email && draft.email_customer, willList: draft.mode === 'revise' ? null : !!draft.is_public && ctx.allowPublic,
+      hasReport: draft.report_file ? reportExists(draft.report_file) : false,
+    });
+  } catch (e) { next(e); }
+});
+
+// Signs and stores. Only this route creates a report or a revision, and only from the draft the check page showed.
 router.post('/certificates/issue', async (req, res, next) => {
   try {
-    const r = fromPayload(req);
-    if (r.fatal) return bounce(req, res, r);
-    const { ctx, f } = r;
-    const c = ctx.c;
-    const { input, errors } = inputFromForm(f, null);
-    const problems = ctx.errors.concat(errors);
-    if (problems.length) return certFormView(res, 422, ctx, f, problems);
-    // Integrity rule: values from the example generator are only ever issued as a sample record.
-    const isDemo = ctx.isDemo || (c.mode === 'order' && looksGenerated(input, ctx.facts, ctx.seedStr));
-
-    if (c.mode === 'revise') {
-      const rev = certs.reviseCertificate({ publicId: c.public_id, input, note: c.change_note, dates: ctx.dates });
-      if (c.report_file) {
-        const previous = ctx.loaded.cert.lab_report_file;
-        run('UPDATE certificates SET lab_report_file = ? WHERE public_id = ?', c.report_file, c.public_id);
-        if (previous !== c.report_file) dropReportIfUnused(previous);
-      }
-      log(req, 'certificate.revise', 'certificate', c.public_id, `Revision ${rev}: ${c.change_note}${c.report_file ? ' (instrument report replaced)' : ''}`);
-      req.flash('ok', `Revision ${rev} of ${c.public_id} was signed and published.`);
-      return res.redirect(`/admin/certificates/${c.public_id}`);
+    const key = String(req.body.key || '');
+    const draft = certs.drafts.load(key);
+    if (!draft) return bounce(req, res, { fatal: 'That draft no longer exists. It may already have been published.' });
+    const ctx = draftCtx(draft);
+    if (ctx.fatal) { if (ctx.stale) discardDraft(draft); return bounce(req, res, ctx); }
+    if (!safeEqual(String(req.body.stamp || ''), certs.drafts.stamp(key))) {
+      req.flash('warn', 'The draft was changed after this page was opened. Check it once more.');
+      return res.redirect(`/admin/certificates/confirm?key=${encodeURIComponent(key)}`);
     }
-    const id = c.mode === 'order'
-      ? certs.issueCertificate({ sampleId: ctx.sample.id, input, isDemo, isPublic: c.is_public, dates: ctx.dates })
-      : certs.issueCertificate({ sample: ctx.facts, input, isDemo: true, isPublic: c.is_public });
-    if (c.report_file) run('UPDATE certificates SET lab_report_file = ? WHERE public_id = ?', c.report_file, id);
+    const problems = publishProblems(ctx);
+    if (problems.length) return editorView(req, res, 200, ctx, problems);
+    const report = reportOf(draft, []);
+    const send = draft.email_customer && !!ctx.email;
+    let mailed = null;
+
+    if (draft.mode === 'revise') {
+      const id = draft.public_id;
+      const rev = certs.reviseCertificate({ publicId: id, report, note: draft.form.change_note });
+      if (draft.report_file) {
+        const previous = ctx.loaded.cert.lab_report_file;
+        run('UPDATE certificates SET lab_report_file = ? WHERE public_id = ?', draft.report_file, id);
+        certs.drafts.remove(key);
+        if (previous !== draft.report_file) dropReportIfUnused(previous);
+      } else certs.drafts.remove(key);
+      log(req, 'certificate.revise', 'certificate', id, `Revision ${rev}: ${draft.form.change_note}${draft.report_file ? ' (instrument report replaced)' : ''}`);
+      if (send) mailed = await mail.sendReportEmail(ctx.order.id, id, { revised: true, note: draft.form.change_note });
+      req.flash('ok', `Revision ${rev} of ${id} is signed and published.${mailed ? mailNote(mailed) : ''}`);
+      return res.redirect(`/admin/certificates/${id}`);
+    }
+
+    const isPublic = !!draft.is_public && ctx.allowPublic;
+    const id = draft.mode === 'order'
+      ? certs.issueCertificate({ sampleId: ctx.sample.id, report, isDemo: ctx.isDemo, isPublic, publicId: draft.public_id })
+      : certs.issueCertificate({ sample: ctx.facts, report, isDemo: true, isPublic, publicId: draft.public_id });
+    if (draft.report_file) run('UPDATE certificates SET lab_report_file = ? WHERE public_id = ?', draft.report_file, id);
+    certs.drafts.remove(key);
+    if (report.analyst) setSetting('report_released_by', clean(report.analyst, 80));       // offered again in the next report
     const issued = certs.loadCertificate(id);
-    log(req, 'certificate.issue', 'certificate', id, `${ctx.facts.substance}, ${ctx.facts.sample_code}, ${issued.current.data.verdict}${isDemo ? ', SAMPLE RECORD' : ''}${c.is_public ? ', listed publicly' : ''}`);
-    if (c.mode === 'order') await orders.syncCertificateStatus(ctx.order.id, req.admin.email);
-    req.flash('ok', isDemo ? `Sample record ${id} issued. It is marked publicly as a sample record, not an analytical result.` : `Certificate ${id} was signed and issued.`);
+    log(req, 'certificate.issue', 'certificate', id, `${issued.current.data.title}, ${ctx.facts.sample_code}, ${issued.current.data.summary.overall}${ctx.isDemo ? ', SAMPLE REPORT' : ''}${isPublic ? ', listed publicly' : ''}`);
+
+    let completed = false;
+    if (draft.mode === 'order') {
+      const order = get('SELECT * FROM orders WHERE id = ?', ctx.order.id);
+      if (allCertified(order.id) && order.status !== 'certificate_issued' && orders.allowed(order.status).includes('certificate_issued')) {
+        // Every sample has its report: the order is complete, and the customer gets one message with all of them.
+        await orders.setStatus(order.id, 'certificate_issued', { actor: req.admin.email, ip: req.ip, note: 'All reports published', notify: send });
+        completed = true;
+        if (send) mailed = get("SELECT status, error FROM emails WHERE order_id = ? AND kind = 'certificate_issued' ORDER BY id DESC LIMIT 1", order.id) || null;
+      } else if (send) mailed = await mail.sendReportEmail(order.id, id);
+    }
+    req.flash('ok', `${ctx.isDemo ? 'Sample report' : 'Report'} ${id} is signed and published.${completed ? ` Order ${ctx.order.order_no} is complete.` : ''}${mailed ? mailNote(mailed) : draft.mode === 'order' && !ctx.email ? ' The order has no email address, so nobody was emailed.' : ''}`);
     res.redirect(`/admin/certificates/${id}`);
   } catch (e) { next(e); }
+});
+const mailNote = (r) => (r.status === 'sent' ? ' The customer was emailed.' : r.status === 'stored' ? ' The email was stored in the outbox only, because SMTP is not configured.' : ` The email could not be delivered (${r.error || 'unknown error'}); it is in the outbox.`);
+
+router.post('/certificates/discard', (req, res) => {
+  const draft = certs.drafts.load(String(req.body.key || ''));
+  if (!draft) return res.redirect('/admin/certificates');
+  const ctx = draftCtx(draft);
+  discardDraft(draft);
+  log(req, 'certificate.draft_discarded', 'certificate', draft.public_id, `Draft ${draft.key}${draft.form && draft.form.title ? `: ${draft.form.title}` : ''}`);
+  req.flash('ok', 'The draft was discarded.');
+  res.redirect(localPath(req.body.back, ctx.fatal ? '/admin/certificates' : ctx.back));
 });
 
 router.get('/certificates/:id', (req, res) => {
   const id = String(req.params.id).toUpperCase();
   const loaded = certs.loadCertificate(id);
-  if (!loaded) return notFound(res, 'That certificate');
+  if (!loaded) return notFound(res, 'That report');
   const cur = loaded.current;
-  const sample = loaded.cert.sample_id ? get('SELECT s.*, o.order_no, o.status AS order_status FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.id = ?', loaded.cert.sample_id) : null;
+  const sample = loaded.cert.sample_id ? get('SELECT s.*, o.order_no, o.status AS order_status, o.allow_public, o.email FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.id = ?', loaded.cert.sample_id) : null;
   res.render('admin/cert_detail', {
-    title: id, cert: loaded.cert, revisions: loaded.revisions.slice().reverse(), cur, data: cur ? cur.data : null, R: cur && cur.data ? cur.data.results : null,
+    title: id, cert: loaded.cert, revisions: loaded.revisions.slice().reverse(), cur, data: cur ? cur.data : null,
+    report: cur && cur.data ? certs.sheetView(cur.data, { cert: loaded.cert, rev: cur, latest: cur.rev, open: true }) : null,
     chainValid: loaded.chainValid, sample, keyId: certs.keyId,
-    chart: cur && cur.data ? chartFor(cur.data.hplc) : null,
     hasReport: !!loaded.cert.lab_report_file && fs.existsSync(path.join(REPORT_DIR, path.basename(loaded.cert.lab_report_file))),
+    hasDraft: !!certs.drafts.load(`revise-${id}`),
     lookups: get('SELECT COUNT(*) AS n FROM verify_log WHERE public_id = ? AND found = 1', id).n,
   });
 });
 
 router.post('/certificates/:id/public', (req, res) => {
   const cert = get('SELECT * FROM certificates WHERE public_id = ?', String(req.params.id).toUpperCase());
-  if (!cert) return notFound(res, 'That certificate');
-  const flag = req.body.is_public === '1' ? 1 : 0;
-  run('UPDATE certificates SET is_public = ? WHERE id = ?', flag, cert.id);
-  log(req, flag ? 'certificate.public' : 'certificate.private', 'certificate', cert.public_id, flag ? 'Listed on the public results page' : 'Removed from the public results page');
-  req.flash('ok', flag ? 'The certificate is now listed on the public results page.' : 'The certificate is no longer listed. It can still be verified by anyone who has the ID.');
+  if (!cert) return notFound(res, 'That report');
+  const flag = req.body.is_public === '1';
+  certs.setPublic(cert.public_id, flag, req.admin.email, req.ip);
+  req.flash('ok', flag ? 'The report is now listed in the public results.' : 'The report is no longer listed. It can still be verified by anyone who has the key.');
   res.redirect(`/admin/certificates/${cert.public_id}`);
 });
 
 router.post('/certificates/:id/revoke', (req, res) => {
   const cert = get('SELECT * FROM certificates WHERE public_id = ?', String(req.params.id).toUpperCase());
-  if (!cert) return notFound(res, 'That certificate');
+  if (!cert) return notFound(res, 'That report');
   const back = `/admin/certificates/${cert.public_id}`;
   const reason = clean(req.body.reason, 500);
-  if (cert.status !== 'active') { req.flash('err', 'This certificate is already revoked.'); return res.redirect(back); }
-  if (reason.length < 5) { req.flash('err', 'Give the reason for the revocation. It is shown publicly on the certificate.'); return res.redirect(back); }
+  if (cert.status !== 'active') { req.flash('err', 'This report is already revoked.'); return res.redirect(back); }
+  if (reason.length < 5) { req.flash('err', 'Give the reason for the revocation. It is shown publicly on the report.'); return res.redirect(back); }
   certs.revokeCertificate(cert.public_id, reason);
+  certs.drafts.remove(`revise-${cert.public_id}`);
   log(req, 'certificate.revoke', 'certificate', cert.public_id, reason);
-  req.flash('ok', `Certificate ${cert.public_id} is revoked. The public page now shows the revocation and its reason.`);
+  req.flash('ok', `Report ${cert.public_id} is revoked. The public page now shows the revocation and its reason.`);
   res.redirect(back);
 });
 
 router.post('/certificates/:id/report', withUpload(upload.single('report_pdf')), (req, res, next) => {
   try {
     const cert = get('SELECT * FROM certificates WHERE public_id = ?', String(req.params.id).toUpperCase());
-    if (!cert) return notFound(res, 'That certificate');
+    if (!cert) return notFound(res, 'That report');
     const back = `/admin/certificates/${cert.public_id}`;
     if (req.query.remove === '1') {
       run("UPDATE certificates SET lab_report_file = '' WHERE id = ?", cert.id);
@@ -1135,9 +1336,9 @@ const WALLET_KEYS = ['btc_address', 'usdt_address', 'usdc_address'];
 const SETTING_GROUPS = [
   { id: 'brand', title: 'Brand', fields: [
     { key: 'brand_name', label: 'Brand name', max: 60, required: true },
-    { key: 'cert_prefix', label: 'Certificate ID prefix', max: 3, required: true, hint: '1 to 3 letters. Used for certificates issued from now on; existing IDs keep theirs.' },
+    { key: 'cert_prefix', label: 'Report number prefix', max: 3, required: true, hint: '1 to 3 letters. Used for reports published from now on; existing numbers keep theirs.' },
   ] },
-  { id: 'company', title: 'Company', note: 'Shown in the footer, on the legal pages and on every certificate and email.', fields: [
+  { id: 'company', title: 'Company', note: 'Shown in the footer, on the legal pages and on every report and email.', fields: [
     { key: 'company_name', label: 'Legal name', max: 120 },
     { key: 'company_address', label: 'Registered address', max: 300 },
     { key: 'company_reg', label: 'Registration number', max: 60 },
@@ -1180,7 +1381,7 @@ const SETTING_GROUPS = [
     { key: 'smtp_user', label: 'SMTP user', max: 200, mono: true },
     { key: 'smtp_pass', label: 'SMTP password', type: 'secret', max: 400 },
     { key: 'smtp_secure', label: 'Implicit TLS (port 465)', type: 'bool' },
-    { key: 'mail_from', label: 'From', max: 200, hint: 'For example: Daltonproof <results@example.com>' },
+    { key: 'mail_from', label: 'From', max: 200, hint: 'For example: Vialidated <results@example.com>' },
   ] },
 ];
 const SETTING_FIELDS = SETTING_GROUPS.flatMap((g) => g.fields).filter((f) => f.key);
@@ -1227,7 +1428,7 @@ router.post('/settings', (req, res, next) => {
       if (f.wallet && /\s/.test(v)) errors.push(`${f.label} must not contain spaces.`);
     }
     next_.cert_prefix = next_.cert_prefix.toUpperCase();
-    if (next_.cert_prefix && !/^[A-Z]{1,3}$/.test(next_.cert_prefix)) errors.push('The certificate ID prefix must be 1 to 3 letters.');
+    if (next_.cert_prefix && !/^[A-Z]{1,3}$/.test(next_.cert_prefix)) errors.push('The report number prefix must be 1 to 3 letters.');
     if (next_.btc_usd_rate && !(Number(next_.btc_usd_rate.replace(',', '.')) > 0)) errors.push('The BTC/USD rate must be a positive number, or empty.');
     else if (next_.btc_usd_rate) next_.btc_usd_rate = String(Number(next_.btc_usd_rate.replace(',', '.')));
     if (errors.length) return settingsView(res, 422, publicValues({ ...cur, ...next_ }), errors);

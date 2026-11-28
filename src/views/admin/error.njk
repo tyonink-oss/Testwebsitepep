@@ -1,12 +1,14 @@
 {% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
 {% block main %}
-<div class="adm-head"><div><p class="eyebrow">Error {{ code }}</p><h1>{{ title }}</h1></div></div>
-<p class="lede">{{ message }}</p>
-<p class="acts" style="margin-top:22px"><a class="btn small" href="/admin">Back to the dashboard</a></p>
+{% call m.head(title, [['Admin', '/admin'], ['Error ' ~ code, '']]) %}{% endcall %}
+<main class="apage">
+  <div class="note"><span>{{ message }}</span></div>
+  <p style="margin-top:16px"><a class="btn sm" href="/admin/orders">Back to the orders</a></p>
+</main>
 {% endblock %}
 {% block auth %}
-<p class="eyebrow">Error {{ code }}</p>
-<h1>{{ title }}</h1>
-<p class="muted">{{ message }}</p>
-<p><a class="btn small" href="/admin/login">Sign in</a></p>
+<div><span class="lbl">Error {{ code }}</span><h1>{{ title }}</h1></div>
+<p class="help">{{ message }}</p>
+<p><a class="btn sm" href="/admin/login">Sign in</a></p>
 {% endblock %}

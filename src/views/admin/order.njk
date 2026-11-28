@@ -1,155 +1,171 @@
 {% extends "admin/layout.njk" %}
 {% import "admin/_macros.njk" as m %}
 {% block main %}
-<div class="adm-head">
-  <div><p class="eyebrow"><a href="/admin/orders">Orders</a></p><h1>{{ order.order_no }}</h1></div>
-  <div class="acts">{{ m.status(order.status, labels) }}<a class="btn small ghost" href="/order/{{ order.order_no }}" target="_blank" rel="noopener">Customer view</a></div>
+<div class="ahead">
+  <div>
+    <div class="crumb"><a href="/admin/orders">Orders</a>{{ icon('chevron-right') }}<span>{{ order.order_no }}</span></div>
+    <h1><span class="mono" style="font-size:.9em">{{ order.order_no }}</span> <span class="stt {{ stt[order.status] }}" style="font-size:.8rem">{{ labels[order.status] }}</span></h1>
+  </div>
+  <div class="aacts">
+    <a class="btn ghost" href="/order/{{ order.order_no }}" target="_blank" rel="noopener">{{ icon('external-link') }}Customer view</a>
+    {% if moves.length and not canPay %}<a class="btn ghost" href="#move">{{ icon('undo-2') }}Cancel or refund</a>{% endif %}
+    {% if next.write %}<a class="btn lime" href="/admin/certificates/new?sample={{ next.write.id }}">{{ icon('file-pen-line') }}{% if next.write.hasDraft %}Continue report{% else %}Write report{% endif %}</a>{% endif %}
+  </div>
 </div>
 
-<div class="cols">
-  <div>
-    {% if canPay %}
-    <div class="panel expect fr">
-      <header><h2>Payment expected</h2><span class="tag st-wait">Not received</span></header>
-      <div class="pad">
-        {% if order.pay_method == 'crypto' %}
-        <p class="lab">Exact amount to look for</p>
-        <p class="amount">{{ order.pay_amount }} <small>{{ order.pay_asset }}</small> <button type="button" class="copy" data-copy="{{ order.pay_amount }}">Copy amount</button></p>
-        <dl class="dl">
-          <dt>Asset</dt><dd>{{ order.pay_asset }}</dd>
-          <dt>Network</dt><dd>{{ order.pay_network or 'n/a' }}</dd>
-          <dt>Address</dt><dd>{{ order.pay_address }} <button type="button" class="copy inline" data-copy="{{ order.pay_address }}">Copy</button></dd>
-          {% if order.pay_asset == 'BTC' %}<dt>Rate used</dt><dd>{{ order.pay_rate }} USD/BTC</dd>{% endif %}
-          <dt>Order total</dt><dd>{{ order.total_cents | money }}{% if order.adjust_cents %} (subtotal {{ order.subtotal_cents | money }}, matching offset {{ order.adjust_cents | money }}){% endif %}</dd>
-        </dl>
-        <p class="hint">The exact figure is unique among open orders. A transaction of exactly this amount to this address belongs to this order.</p>
-        {% if placeholders %}<p class="note warn">The wallet addresses are still placeholders. Enter the real addresses under <a href="/admin/settings#payments">Settings</a> before taking payments.</p>{% endif %}
-        {% elif order.pay_method == 'bank' %}
-        <p class="lab">Bank transfer to look for</p>
-        <p class="amount">{{ order.total_cents | money }}</p>
-        <dl class="dl"><dt>Reference</dt><dd>{{ order.order_no }}</dd></dl>
-        {% else %}
-        <p class="lab">Card payment</p>
-        <p class="amount">{{ order.total_cents | money }}</p>
-        <p class="hint">Stripe confirms card payments automatically. Mark the order as paid by hand only if you have verified the payment in the Stripe dashboard.</p>
-        {% endif %}
-        <form method="post" action="/admin/orders/{{ order.order_no }}/status" class="inset">
-          <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="status" value="paid">
-          <div class="field"><label for="reference">Transaction reference (optional)</label><input id="reference" name="reference" type="text" maxlength="120" placeholder="Transaction hash or bank reference" class="mono" autocomplete="off"></div>
-          <label class="check"><input type="checkbox" name="notify" value="1" checked> Email the customer the shipping instructions{% if not order.email %} (this order has no email address){% endif %}</label>
-          <p class="acts"><button class="btn small" type="submit" data-once>Mark payment received</button></p>
-        </form>
-      </div>
-    </div>
-    {% endif %}
-
-    <div class="panel">
-      <header><h2>Samples</h2><span class="muted mono">{{ samples.length }}</span></header>
-      <div class="scroll-x"><table class="tbl">
-        <thead><tr><th>Sample code</th><th>Analysis</th><th>Declared</th><th>Lot</th><th>Manufacturer</th><th class="num">Price</th><th>Certificate</th></tr></thead>
-        <tbody>{% for s in samples %}<tr>
-          <td class="mono">{{ s.sample_code }}</td>
-          <td><b>{{ s.test_name }}</b>{% if s.addons.length %}<div class="sub">{% for a in s.addons %}+ {{ a.name }} ({{ a.price_cents | money }}){% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}</td>
-          <td>{{ s.declared_amount or '—' }}</td>
-          <td class="mono">{{ s.lot or '—' }}</td>
-          <td>{{ s.manufacturer or '—' }}</td>
-          <td class="num mono">{{ s.line_cents | money }}</td>
-          <td>
-            {% if s.cert %}<a class="mono" href="/admin/certificates/{{ s.cert.public_id }}">{{ s.cert.public_id }}</a>{% if s.cert.status == 'revoked' %} <span class="tag warn">Revoked</span>{% endif %}{% endif %}
-            {% if s.canCertify %}<a class="btn small" href="/admin/certificates/new?sample={{ s.id }}">{% if s.cert %}Create replacement{% else %}Create certificate{% endif %}</a>
-            {% elif not s.cert %}<span class="btn small ghost" aria-disabled="true" title="Available once the sample has been received">Create certificate</span>{% endif %}
-          </td>
-        </tr>{% endfor %}</tbody>
-      </table></div>
-      {% if order.notes %}<div class="pad"><p class="lab">Note from the customer</p><p>{{ order.notes | nl2br }}</p></div>{% endif %}
-    </div>
-
-    <div class="panel">
-      <header><h2>Timeline</h2></header>
-      <ol class="tl">
-        {% for e in events %}<li><time datetime="{{ e.at }}">{{ e.at | datetime }}</time><div><b>{{ labels[e.status] or e.status }}</b>{% if e.note %}<span>{{ e.note }}</span>{% endif %}</div></li>{% endfor %}
-      </ol>
-    </div>
-
-    <div class="panel" id="emails">
-      <header><h2>Emails</h2><span class="muted mono">{{ order.email or 'no address' }}</span></header>
-      {% if emails.length %}
-      <div class="scroll-x"><table class="tbl">
-        <thead><tr><th>Sent</th><th>Kind</th><th>Subject</th><th>State</th><th></th></tr></thead>
-        <tbody>{% for e in emails %}<tr>
-          <td>{{ e.created_at | datetime }}</td><td class="mono">{{ e.kind }}</td>
-          <td><a href="/admin/emails/{{ e.id }}">{{ e.subject }}</a>{% if e.error %}<div class="sub">{{ e.error }}</div>{% endif %}</td>
-          <td>{{ m.mailstate(e.status) }}</td>
-          <td class="num"><form method="post" action="/admin/emails/{{ e.id }}/resend" class="inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/orders/{{ order.order_no }}"><button class="btn small ghost" type="submit">Resend</button></form></td>
-        </tr>{% endfor %}</tbody>
-      </table></div>
-      {% else %}<p class="pad muted">No message has been created for this order.</p>{% endif %}
-      {% if order.email %}
-      <form method="post" action="/admin/orders/{{ order.order_no }}/email" class="pad bar tight">
-        <input type="hidden" name="_csrf" value="{{ csrf }}">
-        <div><label for="kind">Send a status email again</label>
-          <select id="kind" name="kind">{% for k in kinds %}<option value="{{ k }}" {% if k == order.status %}selected{% endif %}>{{ 'Order placed' if k == 'placed' else (labels[k] or k) }}</option>{% endfor %}</select></div>
-        <button class="btn small ghost" type="submit">Send</button>
-      </form>
-      {% endif %}
-    </div>
+<main class="apage">
+  <div class="astep" aria-label="Progress of the order">
+    {% for s in steps %}<div class="{{ s.cls }}"><i>{{ loop.index }}</i>{{ s.label }}<small>{{ s.date or '&nbsp;' | safe }}</small></div>{% endfor %}
   </div>
 
-  <div>
-    <div class="panel">
-      <header><h2>Order</h2></header>
-      <dl class="dl pad-x">
-        <dt>Placed</dt><dd>{{ order.created_at | datetime }}</dd>
-        <dt>Updated</dt><dd>{{ order.updated_at | datetime }}</dd>
-        <dt>Email</dt><dd>{{ order.email or 'none given' }}</dd>
-        <dt>Payment</dt><dd>{{ order.pay_method }}{% if order.pay_asset %} · {{ order.pay_amount }} {{ order.pay_asset }}{% endif %}</dd>
-        {% if order.pay_reference %}<dt>Reference</dt><dd>{{ order.pay_reference }}</dd>{% endif %}
-        <dt>Total</dt><dd>{{ order.total_cents | money }}</dd>
-        {% if order.inbound_tracking or order.inbound_carrier %}<dt>Inbound</dt><dd>{{ order.inbound_carrier }} {{ order.inbound_tracking }}</dd>{% endif %}
-      </dl>
-    </div>
+  <div class="nextbox{% if next.done %} done{% endif %}" id="next">
+    <div><b>{{ next.title }}</b><span>{{ next.text }}</span></div>
+    {% if next.write %}<a class="btn lime" href="/admin/certificates/new?sample={{ next.write.id }}">{{ icon('file-pen-line') }}{% if next.write.hasDraft %}Continue report{% else %}Write report{% endif %}</a>{% endif %}
+    {% if next.move %}
+    <form method="post" action="/admin/orders/{{ order.order_no }}/status">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="status" value="{{ next.move }}"><input type="hidden" name="notify" value="1">
+      <button class="btn {% if next.write %}ghost{% else %}lime{% endif %}" type="submit" data-once>{{ icon('check') }}{{ next.moveLabel }}</button>
+    </form>
+    {% endif %}
+    {% if next.pay %}
+    <form class="payform" method="post" action="/admin/orders/{{ order.order_no }}/status">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="status" value="paid">
+      <label class="f"><span>Transaction reference (optional)</span><input name="reference" type="text" maxlength="120" placeholder="Transaction hash or bank reference" class="mono" autocomplete="off"></label>
+      <button class="btn lime" type="submit" data-once>{{ icon('check') }}Mark as paid</button>
+      <label class="check"><input type="checkbox" name="notify" value="1" checked> Email the customer the shipping instructions{% if not order.email %} (this order has no email address){% endif %}</label>
+    </form>
+    {% endif %}
+  </div>
+  {% if canPay and placeholders %}<div class="note warn gap">{{ icon('triangle-alert') }}<span>The wallet addresses are still placeholders. Enter the real addresses under <a href="/admin/settings#payments">Settings</a> before taking payments.</span></div>{% endif %}
 
-    {% if moves.length %}
-    <div class="panel">
-      <header><h2>Move order</h2></header>
-      <form method="post" action="/admin/orders/{{ order.order_no }}/status" class="pad">
-        <input type="hidden" name="_csrf" value="{{ csrf }}">
-        <div class="field"><label for="note">Note for the timeline (optional)</label><input id="note" name="note" type="text" maxlength="300" autocomplete="off"><p class="hint">Visible to the customer on the tracking page.</p></div>
-        <label class="check"><input type="checkbox" name="notify" value="1" checked> Email the customer{% if not order.email %} (no address on this order){% endif %}</label>
-        <div class="moves">
-          {% for s in moves %}
-            {% if s == 'refunded' or s == 'cancelled' %}
-            <button class="btn small danger" type="submit" name="status" value="{{ s }}" data-confirm="{% if s == 'refunded' %}Mark order {{ order.order_no }} as refunded? This cannot be undone here, and the refund itself must be sent separately.{% else %}Cancel order {{ order.order_no }}? This cannot be undone.{% endif %}">{{ 'Refund' if s == 'refunded' else 'Cancel order' }}</button>
-            {% elif s == 'certificate_issued' and not certified %}
-            <button class="btn small ghost" type="button" disabled title="Issue a certificate for every sample first">{{ labels[s] }}</button>
-            {% else %}
-            <button class="btn small {% if not loop.first %}ghost{% endif %}" type="submit" name="status" value="{{ s }}">{{ labels[s] }}</button>
-            {% endif %}
-          {% endfor %}
+  <div class="odet">
+    <div class="form">
+      <section class="sec" id="samples">
+        <header><h2>Samples</h2><small>{{ samples.length }} sample{{ '' if samples.length == 1 else 's' }}{% if addonCount %} · {{ addonCount }} add-on{{ '' if addonCount == 1 else 's' }}{% endif %}</small></header>
+        {% for s in samples %}
+        <div class="srowx">
+          <img src="/static/img/site/n-vial.jpg" alt="" width="52" height="52" loading="lazy">
+          <div><b>{{ s.test_name }}{% if s.declared_amount %} · declared {{ s.declared_amount }}{% endif %}</b>
+            <small>{% if s.addons.length %}Add-ons: {% for a in s.addons %}{{ a.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}No add-ons{% endif %}{% if s.lot %} · lot {{ s.lot }}{% endif %}{% if s.manufacturer %} · {{ s.manufacturer }}{% endif %} · {{ s.line_cents | money }}</small><br>
+            <span class="mono">{{ s.sample_code }}{% if s.activeCert %} · report <a class="lnk" href="/admin/certificates/{{ s.activeCert }}">{{ s.activeCert }}</a>{% elif s.cert and s.cert.status == 'revoked' %} · report {{ s.cert.public_id }} revoked{% elif s.hasDraft %} · draft saved{% endif %}</span></div>
+          <div class="acts2">
+            {% if s.activeCert %}<a class="btn sm ghost" href="/admin/certificates/{{ s.activeCert }}">View report</a>
+            {% elif s.canCertify %}<a class="btn sm lime" href="/admin/certificates/new?sample={{ s.id }}">{% if s.hasDraft %}Continue report{% elif s.cert %}Write replacement{% else %}Write report{% endif %}</a>
+            {% else %}<span class="btn sm ghost" aria-disabled="true" title="Available once the sample has been received">Write report</span>{% endif %}
+          </div>
         </div>
-        {% if inLab and not certified %}<p class="hint">The order completes by itself when every sample has a certificate.</p>{% endif %}
-      </form>
-    </div>
-    {% endif %}
+        {% endfor %}
+      </section>
 
-    <div class="panel">
-      <header><h2>Inbound shipment</h2></header>
-      <form method="post" action="/admin/orders/{{ order.order_no }}/tracking" class="pad">
-        <input type="hidden" name="_csrf" value="{{ csrf }}">
-        <div class="field"><label for="carrier">Carrier</label><input id="carrier" name="carrier" type="text" maxlength="40" value="{{ order.inbound_carrier }}" autocomplete="off"></div>
-        <div class="field"><label for="tracking">Tracking number</label><input id="tracking" name="tracking" type="text" maxlength="60" value="{{ order.inbound_tracking }}" class="mono" autocomplete="off"></div>
-        <button class="btn small ghost" type="submit">Save shipment</button>
-      </form>
+      {% if moves.length %}
+      <section class="sec" id="move">
+        <header><h2>Move this order</h2><small>Each step emails the customer if they left an address</small></header>
+        <form method="post" action="/admin/orders/{{ order.order_no }}/status">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <div class="presets">
+            {% for mv in moves %}
+              {% if mv.danger %}<button type="submit" class="danger" name="status" value="{{ mv.status }}" data-confirm="{% if mv.status == 'refunded' %}Mark order {{ order.order_no }} as refunded? This cannot be undone here, and the refund itself must be sent separately.{% else %}Cancel order {{ order.order_no }}? This cannot be undone.{% endif %}">{{ icon('undo-2') }}{{ mv.label }}</button>
+              {% elif mv.blocked %}<button type="button" disabled title="Publish a report for every sample first">{{ icon('check') }}{{ mv.label }}</button>
+              {% else %}<button type="submit" name="status" value="{{ mv.status }}">{{ icon('check') }}{{ mv.label }}</button>{% endif %}
+            {% endfor %}
+          </div>
+          <div class="g g2 wide" style="margin-top:14px">
+            <label class="f"><span>Note for the customer's tracking page <small>(optional)</small></span><input name="note" type="text" maxlength="300" autocomplete="off"></label>
+            <label class="check" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="notify" value="1" checked> Email the customer{% if not order.email %} (no address on this order){% endif %}</label>
+          </div>
+          <p class="help" style="margin-top:8px">The order completes by itself when every sample has a published report.</p>
+        </form>
+      </section>
+      {% endif %}
+
+      <section class="sec">
+        <header><h2>Internal note</h2><small>Never shown to the customer</small></header>
+        <form method="post" action="/admin/orders/{{ order.order_no }}/note">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <label class="f"><span class="sr">Internal note</span><textarea name="admin_note" maxlength="2000" rows="3" placeholder="For example: vial arrived intact, second vial kept as reserve.">{{ order.admin_note }}</textarea></label>
+          <p style="margin-top:10px"><button class="btn sm ghost" type="submit">Save note</button></p>
+        </form>
+      </section>
+
+      <section class="sec">
+        <header><h2>History</h2></header>
+        <div class="log">
+          {% for e in events %}<div><i></i><span style="color:var(--ink);font-size:.9rem"><b>{{ 'Order placed' if e.status == 'awaiting_payment' else (stepLabels[e.status] or labels[e.status] or e.status) }}</b>{% if e.note and e.note != 'Order placed' %}<span>{{ e.note }}</span>{% endif %}</span><time datetime="{{ e.at }}">{{ e.at | datetime | replace(' UTC', '') }}</time></div>{% endfor %}
+        </div>
+      </section>
+
+      <section class="sec flush" id="emails">
+        <header><h2>Emails</h2><small>{{ order.email or 'no address on this order' }}</small></header>
+        {% if emails.length %}
+        <div class="scrollx"><table class="tbl">
+          <thead><tr><th>Sent</th><th>Subject</th><th>State</th><th></th></tr></thead>
+          <tbody>{% for e in emails %}<tr>
+            <td class="nowrap">{{ e.created_at | datetime | replace(' UTC', '') }}</td>
+            <td><a href="/admin/emails/{{ e.id }}">{{ e.subject }}</a>{% if e.error %}<div class="sub">{{ e.error }}</div>{% endif %}</td>
+            <td>{{ m.mailstate(e.status) }}</td>
+            <td class="acts"><form method="post" action="/admin/emails/{{ e.id }}/resend"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/orders/{{ order.order_no }}"><button class="btn sm ghost" type="submit">Resend</button></form></td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}<p class="pad muted">No message has been created for this order.</p>{% endif %}
+        {% if order.email %}
+        <form method="post" action="/admin/orders/{{ order.order_no }}/email" class="pad" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding-top:14px">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <label class="f" style="flex:1 1 220px"><span>Send a status email again</span>
+            <select name="kind">{% for k in kinds %}<option value="{{ k }}" {% if k == order.status %}selected{% endif %}>{{ 'Order placed' if k == 'placed' else (stepLabels[k] or labels[k] or k) }}</option>{% endfor %}</select></label>
+          <button class="btn sm ghost" type="submit" style="height:42px">Send</button>
+        </form>
+        {% endif %}
+      </section>
     </div>
 
-    <div class="panel">
-      <header><h2>Internal note</h2></header>
-      <form method="post" action="/admin/orders/{{ order.order_no }}/note" class="pad">
-        <input type="hidden" name="_csrf" value="{{ csrf }}">
-        <div class="field"><label for="admin_note">Only visible here</label><textarea id="admin_note" name="admin_note" maxlength="2000" rows="4" class="plain">{{ order.admin_note }}</textarea></div>
-        <button class="btn small ghost" type="submit">Save note</button>
-      </form>
-    </div>
+    <aside class="form">
+      <section class="sec">
+        <header><h2>Payment</h2><span class="stt {% if payState.ok %}done{% elif order.status == 'awaiting_payment' %}pay{% else %}off{% endif %}">{{ 'Not received' if order.status == 'awaiting_payment' else (payState.text | capitalize) }}</span></header>
+        <dl class="kv">
+          {% if order.pay_method == 'crypto' %}
+          <dt>Expected</dt><dd class="mono">{{ order.pay_amount }} {{ order.pay_asset }}{% if canPay %}<button type="button" class="copy" data-copy="{{ order.pay_amount }}">Copy</button>{% endif %}</dd>
+          <dt>Network</dt><dd>{{ order.pay_network or 'n/a' }}</dd>
+          <dt>Address</dt><dd class="mono">{{ order.pay_address }}{% if canPay %}<button type="button" class="copy" data-copy="{{ order.pay_address }}">Copy</button>{% endif %}</dd>
+          {% if order.pay_asset == 'BTC' and order.pay_rate %}<dt>Rate used</dt><dd>{{ order.pay_rate }} USD/BTC</dd>{% endif %}
+          {% else %}
+          <dt>Method</dt><dd>{{ 'Bank transfer' if order.pay_method == 'bank' else 'Card' }}</dd>
+          {% endif %}
+          {% if order.pay_reference %}<dt>Transaction</dt><dd class="mono">{{ order.pay_reference }}</dd>{% endif %}
+          <dt>Order value</dt><dd>{{ order.total_cents | money }}{% if order.adjust_cents %}<small>Subtotal {{ order.subtotal_cents | money }}, matching offset {{ order.adjust_cents | money }}</small>{% endif %}</dd>
+        </dl>
+        {% if canPay and order.pay_method == 'crypto' %}<p class="help">A transaction of exactly this amount to this address belongs to this order.</p>{% endif %}
+      </section>
+
+      <section class="sec">
+        <header><h2>Customer</h2></header>
+        <dl class="kv">
+          <dt>Type</dt><dd>{% if account %}Account{% elif order.user_id %}Account (deleted){% else %}Guest, no account{% endif %}</dd>
+          {% if account %}<dt>Account</dt><dd><a href="/admin/customers?q={{ account.email | urlencode }}">{{ account.email }}</a>{% if account.name %}<small>{{ account.name }}</small>{% endif %}</dd>{% endif %}
+          <dt>Email</dt><dd>{{ order.email or 'None given' }}</dd>
+          <dt>Public results</dt><dd>{% if order.allow_public %}Allowed{% else %}Not allowed{% endif %}<small>{% if order.allow_public %}The customer agreed to list the result publicly.{% else %}Reports of this order stay unlisted.{% endif %}</small></dd>
+          {% if order.notes %}<dt>Note</dt><dd style="font-weight:400">“{{ order.notes | nl2br }}”</dd>{% endif %}
+          <dt>Placed</dt><dd>{{ order.created_at | datetime }}</dd>
+        </dl>
+      </section>
+
+      <section class="sec">
+        <header><h2>Shipping</h2></header>
+        <dl class="kv">
+          <dt>Carrier</dt><dd>{{ order.inbound_carrier or 'Not given' }}</dd>
+          <dt>Tracking</dt><dd class="mono">{{ order.inbound_tracking or '—' }}</dd>
+          <dt>Received</dt><dd>{% if receivedAt %}{{ receivedAt | datetime }}{% else %}Not yet{% endif %}</dd>
+        </dl>
+        <details class="adv">
+          <summary>{{ icon('chevron-right') }}Edit shipping details</summary>
+          <div><form method="post" action="/admin/orders/{{ order.order_no }}/tracking" class="g">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <label class="f"><span>Carrier</span><input name="carrier" type="text" maxlength="40" value="{{ order.inbound_carrier }}" autocomplete="off"></label>
+            <label class="f"><span>Tracking number</span><input name="tracking" type="text" maxlength="60" value="{{ order.inbound_tracking }}" class="mono" autocomplete="off"></label>
+            <p><button class="btn sm ghost" type="submit">Save shipping</button></p>
+          </form></div>
+        </details>
+      </section>
+    </aside>
   </div>
-</div>
+</main>
 {% endblock %}

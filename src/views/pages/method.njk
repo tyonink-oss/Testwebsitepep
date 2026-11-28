@@ -1,52 +1,70 @@
 {% extends "layout.njk" %}
+{% set mainClass = "inner" %}
 {% block main %}
-<div class="page-head"><div class="wrap"><p class="eyebrow">Method</p><h1 style="margin-top:14px">What is measured, and how.</h1><p class="lede">Every certificate reports the same core measurements. This page explains each line, the instrument behind it and what the number can and cannot tell you.</p></div></div>
-<div class="wrap" style="padding:52px 0 0">
-  <div class="mgrid">
-    <div class="mcell fr">
-      {% if siteImg('lab-hplc') %}<img src="{{ siteImg('lab-hplc') }}" alt="HPLC autosampler with sample vials" width="1600" height="1000" loading="lazy">{% endif %}
-      <p class="eyebrow">Core // included in every test</p><h2>HPLC-UV purity and content</h2>
-      <p>The sample is separated on a C18 reversed-phase column and detected by UV absorbance at 220 nm, where the peptide bond absorbs. Purity is the main peak's share of the total integrated signal. Content, the milligrams actually in the vial, is quantified against an external reference standard of known concentration.</p>
-      <dl class="dl"><dt>Reported as</dt><dd>% area · mg per vial</dd><dt>Quantified from</dt><dd>0.05 % area</dd></dl>
-    </div>
-    <div class="mcell fr">
-      {% if siteImg('lab-lcms') %}<img src="{{ siteImg('lab-lcms') }}" alt="Ion source of a mass spectrometer" width="1600" height="1000" loading="lazy">{% endif %}
-      <p class="eyebrow">Core // included in every test</p><h2>LC-MS identity</h2>
-      <p>Purity says how clean a sample is, not what it is. Identity is confirmed by mass spectrometry: the measured intact mass, deconvoluted from several charge states, is compared with the expected mass of the declared compound. A match within ±{{ spec.mass_tolerance_da }} Da gives the verdict <span class="mono">CONFIRMED</span>.</p>
-      <dl class="dl"><dt>Reported as</dt><dd>Observed vs expected mass · ions</dd><dt>Tolerance</dt><dd>± {{ spec.mass_tolerance_da }} Da</dd></dl>
-    </div>
-    <div class="mcell fr">
-      <p class="eyebrow">Add-on</p><h2>LC-MS contamination screening</h2>
-      <p>Each impurity peak is identified by its mass shift from the parent compound: oxidation (+16 Da), deamidation (+1 Da), truncations, incomplete deprotection. You see what the impurities are, not only that they exist. The screen also reports synthesis residuals such as TFA and tBu adducts, and MS purity next to UV purity, because the two do not always agree.</p>
-      <dl class="dl"><dt>Reported as</dt><dd>Assignment · mass shift · %</dd></dl>
-    </div>
-    <div class="mcell fr">
-      {% if siteImg('lab-endotoxin') %}<img src="{{ siteImg('lab-endotoxin') }}" alt="Microplate used for the LAL assay" width="1600" height="1200" loading="lazy">{% endif %}
-      <p class="eyebrow">Add-on</p><h2>Endotoxin (LAL)</h2>
-      <p>A sample can be chromatographically pure and still carry bacterial endotoxin, which HPLC does not see. Endotoxin is measured by the kinetic chromogenic LAL assay and reported per milligram and per vial.</p>
-      <dl class="dl"><dt>Reported as</dt><dd>EU/mg · EU/vial</dd><dt>Assay range</dt><dd>0.005–50 EU/mL</dd></dl>
+<div class="wrap">
+  <div class="phead">
+    <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}<span>The lab</span></div>
+    <h1>What is measured, and how.</h1>
+    <p class="lede">Every report shows the same core measurements. This page explains each line, the instrument behind it and what the number can and cannot tell you.</p>
+  </div>
+
+  <div class="lab" style="margin-top:18px">
+    <div class="labpics"><div class="p1"><img src="/static/img/site/hands-lab.jpg" alt="Gloved hands placing a vial in an autosampler tray" width="1600" height="1062"></div><div class="p2"><img src="/static/img/site/instruments.jpg" alt="HPLC system and mass spectrometer on a lab bench" width="1600" height="1062" loading="lazy"></div></div>
+    <div>
+      <span class="kick">The lab</span>
+      <h2 style="margin-top:16px">Real instruments. Real numbers.</h2>
+      <p class="lede" style="margin-top:18px">We only sell tests. No products, no vendor deals, no affiliate links, so a result has nobody to please.</p>
+      <div class="methods">
+        <div class="mrow"><span class="code">HPLC-UV</span><b>Purity and content</b><span>220 nm</span></div>
+        <div class="mrow"><span class="code">LC-MS</span><b>Identity by mass</b><span>± {{ spec.mass_tolerance_da }} Da</span></div>
+        <div class="mrow"><span class="code">LAL</span><b>Endotoxin</b><span>EU/mg</span></div>
+        <div class="mrow"><span class="code">ICP-MS</span><b>Heavy metals</b><span>ppm</span></div>
+      </div>
     </div>
   </div>
-</div>
-<div class="wrap prose">
-  <h2>All add-on tests</h2>
-  <div class="scroll-x"><table class="tbl"><thead><tr><th>Test</th><th>What it adds</th><th class="num">Price</th></tr></thead><tbody>
-  {% for a in addons %}<tr><td><b>{{ a.name }}</b></td><td>{{ a.description }}</td><td class="num mono">{{ a.price_cents | money }}</td></tr>{% endfor %}
-  </tbody></table></div>
-  <h2>How a certificate is issued</h2>
-  <ol>
-    <li>Your sample arrives and is logged against its sample code. The order page shows “Sample received” with the date.</li>
-    <li>The analyses you ordered are run and the results are entered into the laboratory record.</li>
-    <li>The record is frozen, hashed with SHA-256 and signed with Ed25519. It receives an ID of the form <span class="mono">{{ S.cert_prefix }}-XXXXXX-XXXX</span>.</li>
-    <li>You get the link, a QR code and a PDF. All three lead to the same live record.</li>
-  </ol>
-  <h2>The chromatogram on the certificate</h2>
-  <p>The certificate shows the chromatogram with the integrated peaks. Where the instrument's exported trace is attached to the record, that trace is plotted as it is. Otherwise the plot is drawn from the integrated peak table, and the certificate says so under the plot.</p>
-  <h2>What “signed” protects against</h2>
-  <p>The signature covers the exact bytes of the record. If a single digit were changed afterwards, the check on the certificate page would fail and the page would say so. Corrections are possible only as a new revision that points to the hash of the previous one. Issued revisions cannot be updated or deleted at the database level.</p>
-  <p>You do not have to take the page's word for it: every certificate offers its signed record as JSON, and the <a href="/verify/public-key.pem">public key</a> is published, so the check can be repeated with any Ed25519 implementation.</p>
-  <h2>What a certificate does not say</h2>
-  <p>A result describes the sample we received. It says nothing about other vials from the same lot unless you order variance testing, and it is not a statement about safety or suitability for any use. Lot and manufacturer are printed as declared by the submitter and are not verified.</p>
-  <p style="margin-top:30px"><a class="btn" href="/tests">Order an analysis <span class="arr">→</span></a></p>
+
+  <section style="padding-bottom:0">
+    <div class="head"><div><span class="kick">On every report</span><h2 style="font-size:clamp(1.9rem,3.4vw,2.9rem)">The measurements</h2></div></div>
+    <div class="cards2">
+      <div class="card2"><span class="kick">Core · included in every test</span><h3>HPLC-UV purity and content</h3><p>The sample is separated on a C18 reversed-phase column and detected by UV absorbance at 220 nm, where the peptide bond absorbs. Purity is the main peak's share of the total integrated signal. Content, the milligrams actually in the vial, is quantified against an external reference standard of known concentration.</p><dl class="dlist" style="margin-top:16px"><div><dt>Reported as</dt><dd>% area · mg per vial</dd></div><div><dt>Quantified from</dt><dd>0.05 % area</dd></div></dl></div>
+      <div class="card2"><span class="kick">Core · included in every test</span><h3>LC-MS identity</h3><p>Purity says how clean a sample is, not what it is. Identity is confirmed by mass spectrometry: the measured intact mass, deconvoluted from several charge states, is compared with the expected mass of the declared compound. A match within ± {{ spec.mass_tolerance_da }} Da gives the verdict <span class="mono">CONFIRMED</span>.</p><dl class="dlist" style="margin-top:16px"><div><dt>Reported as</dt><dd>Observed vs expected mass · ions</dd></div><div><dt>Tolerance</dt><dd>± {{ spec.mass_tolerance_da }} Da</dd></div></dl></div>
+      <div class="card2"><span class="kick">Add-on</span><h3>LC-MS contamination screening</h3><p>Each impurity peak is identified by its mass shift from the parent compound: oxidation (+16 Da), deamidation (+1 Da), truncations, incomplete deprotection. You see what the impurities are, not only that they exist. The screen also reports synthesis residuals such as TFA and tBu adducts, and MS purity next to UV purity, because the two do not always agree.</p><dl class="dlist" style="margin-top:16px"><div><dt>Reported as</dt><dd>Assignment · mass shift · %</dd></div></dl></div>
+      <div class="card2"><span class="kick">Add-on</span><h3>Endotoxin (LAL)</h3><p>A sample can be chromatographically pure and still carry bacterial endotoxin, which HPLC does not see. Endotoxin is measured by the kinetic chromogenic LAL assay and reported per milligram and per vial.</p><dl class="dlist" style="margin-top:16px"><div><dt>Reported as</dt><dd>EU/mg · EU/vial</dd></div><div><dt>Assay range</dt><dd>0.005–50 EU/mL</dd></div></dl></div>
+    </div>
+  </section>
+
+  {% if addons.length %}
+  <section id="addons" style="padding-bottom:0;scroll-margin-top:90px">
+    <div class="head"><div><span class="kick">Optional, per sample</span><h2 style="font-size:clamp(1.9rem,3.4vw,2.9rem)">All {{ addons.length }} add-on tests</h2></div><p>Add them on the page of the test you order. The price is per sample.</p></div>
+    <div class="list">
+      {% for a in addons %}<div class="arow"><b>{{ a.name }}</b><small>{{ a.description }}</small><span class="pr">+ {{ a.price_cents | money | replace('.00', '') }}</span></div>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section style="padding-bottom:0">
+    <div class="pgrid">
+      <div class="read prose">
+        <h2>How a report is issued</h2>
+        <ol>
+          <li>Your sample arrives and is logged against its sample code. The order page shows “Sample received” with the date.</li>
+          <li>The analyses you ordered are run and the results are entered into the laboratory record.</li>
+          <li>The record is frozen, hashed with SHA-256 and signed with Ed25519. It receives an ID of the form <span class="mono">{{ S.cert_prefix }}-XXXXXX-XXXX</span>.</li>
+          <li>You get the link, a QR code and a PDF. All three lead to the same live record.</li>
+        </ol>
+        <h2>The chromatogram on the report</h2>
+        <p>The report shows the chromatogram with the integrated peaks. Where the instrument's exported trace is attached to the record, that trace is plotted as it is. Otherwise the plot is drawn from the integrated peak table, and the report says so under the plot.</p>
+        <h2>What “signed” protects against</h2>
+        <p>The signature covers the exact bytes of the record. If a single digit were changed afterwards, the check on the report page would fail and the page would say so. Corrections are possible only as a new revision that points to the hash of the previous one. Issued revisions cannot be updated or deleted at the database level.</p>
+        <p>You do not have to take the page's word for it: every report offers its signed record as JSON, and the <a href="/verify/public-key.pem">public key</a> is published, so the check can be repeated with any Ed25519 implementation.</p>
+        <h2>What a report does not say</h2>
+        <p>A result describes the sample we received. It says nothing about other vials from the same lot unless you order variance testing, and it is not a statement about safety or suitability for any use. Lot and manufacturer are printed as declared by the submitter and are not verified.</p>
+      </div>
+      <aside>
+        {% if example %}<div class="card2">{% if example.is_demo %}<span class="smp">Sample report</span>{% endif %}<h3 style="margin:12px 0 8px">See a report</h3><p class="muted" style="font-size:.95rem">{{ example.substance }}{% if example.declared %} {{ example.declared }}{% endif %}, with the chromatogram, the peak table and the signature check.</p><a class="btn sm block" href="/verify/{{ example.public_id }}" style="margin-top:16px">Open {{ example.public_id }} {{ icon('arrow-right') }}</a></div>{% endif %}
+        <div class="card2"><h3 style="margin-bottom:8px">Ready to test?</h3><p class="muted" style="font-size:.95rem">{{ stats.tests }} analyses, each with identity and the measurements above.</p><a class="btn sm lime block" href="/tests" style="margin-top:16px">See all tests {{ icon('arrow-right') }}</a></div>
+      </aside>
+    </div>
+  </section>
 </div>
 {% endblock %}

@@ -7,6 +7,6 @@
         {% endfor %}
       </div>
       {% else %}
-      <div class="card2 empty"><p>No reports yet. A signed report appears here as soon as an analysis is finished.</p><a class="btn" href="/account/orders">See your orders {{ icon('arrow-right') }}</a></div>
+      <div class="empty"><h3>No reports yet</h3><p>A signed report appears here as soon as an analysis is finished. If you already have a report ID, you can <a href="/verify">open it directly</a>.</p><a class="btn" href="/account/orders">See your orders {{ icon('arrow-right') }}</a></div>
       {% endif %}
 {% endblock %}

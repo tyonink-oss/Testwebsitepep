@@ -595,7 +595,7 @@ function sampleReport(facts, seedStr, addons = []) {
 
 module.exports = {
   SCHEMA, SPEC, OUTCOMES, PRESETS, DEFAULT_CLIENT, publicKeyPem, keyId, checkSignature,
-  issueCertificate, reviseCertificate, revokeCertificate, setPublic, loadCertificate,
+  issueCertificate, reviseCertificate, revokeCertificate, setPublic, loadCertificate, buildPayload,
   sheetModel, sheetView, sheetDate, companyLine, reportFromPayload, reportDefaults, validateReport, skeletonRows, normaliseRows, summarise,
   normaliseResults, normaliseHplc, hasChromatogram, rowsFromMeasurements, verdictFor, sampleFromOrder, labelMg, titleFor,
   sampleInput, samplePeaks, sampleReport, drafts,

@@ -1,13 +1,13 @@
 {% extends "account/_area.njk" %}
 {% block heading %}<h1><span data-greeting>Welcome back</span>{% if me.first %}, {{ me.first }}{% endif %}</h1><p class="lede">{{ summary }}</p>{% endblock %}
 {% block content %}
-      <div class="stat3{% if not stats.turnaround %} two{% endif %}">
+      <div class="stat3{% if not stats.turnaround %} ac-two{% endif %}">
         <div class="statc"><div class="num">{{ stats.active }}</div><div class="k">Active orders</div></div>
         <div class="statc"><div class="num">{{ stats.reports }}</div><div class="k">Signed reports</div></div>
         {% if stats.turnaround %}<div class="statc"><div class="num">{{ stats.turnaround }}<small>days</small></div><div class="k">Your average turnaround</div></div>{% endif %}
       </div>
 
-      {% if notices.length %}<div class="notes">
+      {% if notices.length %}<div class="ac-notes">
         {% for n in notices %}<div class="note warn">{{ icon(n.icon) }}<span><b>{{ n.lead }}</b> {{ n.text }} <a href="/order/{{ n.order_no }}">{{ n.link }}</a></span></div>
         {% endfor %}
       </div>{% endif %}
@@ -19,7 +19,7 @@
         {% endfor %}
       </div>
       {% else %}
-      <div class="card2 empty"><p>{% if orders.length %}Nothing is open right now. Finished orders are under Orders.{% else %}No orders yet. Choose a test and the order appears here.{% endif %}</p><a class="btn" href="/tests">Browse tests {{ icon('arrow-right') }}</a></div>
+      <div class="empty">{% if orders.length %}<h3>Nothing is open right now</h3><p>Your finished orders are listed under <a href="/account/orders">Orders</a>.</p>{% else %}<h3>No orders yet</h3><p>Choose a test and the order appears here. Ordered without signing in? <a href="/account/orders#add">Add the order with its ID</a>.</p>{% endif %}<a class="btn" href="/tests">Browse tests {{ icon('arrow-right') }}</a></div>
       {% endif %}
 
       <div class="shead"><h3>Latest reports</h3><a class="link" href="/account/reports">All reports {{ icon('arrow-up-right') }}</a></div>
@@ -29,6 +29,6 @@
         {% endfor %}
       </div>
       {% else %}
-      <div class="card2 empty"><p>No reports yet. A signed report appears here as soon as an analysis is finished.</p></div>
+      <div class="empty"><h3>No reports yet</h3><p>A signed report appears here as soon as an analysis is finished.</p></div>
       {% endif %}
 {% endblock %}

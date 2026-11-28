@@ -1,0 +1,6 @@
+{# The three steps for sending a sample. Needs: samples, S, brand. #}
+<div class="sendsteps">
+  <div class="ss"><i>1</i><b>Label it</b><p>{% if samples.length == 1 %}Write this code on the vial or on the bag.{% else %}Write each code on its vial or on the bag it is in.{% endif %} Nothing else, no name.</p><div class="codes">{% for s in samples %}<div class="codechip">{{ s.sample_code }}{% if samples.length > 1 %}<small>{{ s.test_name }}</small>{% endif %}</div>{% endfor %}</div></div>
+  <div class="ss"><i>2</i><b>Pack it</b><p>Zip bag, some padding, then a rigid box or a padded envelope. Do not reconstitute the sample.</p><div class="pic"><img src="/static/img/site/shipping.jpg" alt="A padded envelope, a zip bag with a vial and a marker" width="1400" height="930" loading="lazy"></div></div>
+  <div class="ss"><i>3</i><b>Post it</b><p>Any tracked service. Send it to:</p><div class="addrbox"><b>{{ brand }} · Sample intake</b>{% if S.lab_address %}<br>{{ S.lab_address | nl2br }}{% else %}<small>The lab address appears here.<br>Company details coming soon.</small>{% endif %}</div></div>
+</div>

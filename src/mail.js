@@ -32,47 +32,65 @@ async function deliver({ to, subject, html, text, kind, orderId = null, replyTo 
   return { id: Number(info.lastInsertRowid), status, error };
 }
 
-// ---- layout (light, table-based: mail clients do not render the site's dark console reliably) ----
-const INK = '#0b0f0e', MUTED = '#5d6b66', LINE = '#d9dedb', PAPER = '#f1f3f1', SIG = '#e2470f';
+// ---- layout: ink on white with one accent, table-based so every mail client renders it the same ----
+const INK = '#0d0f0e', MUTED = '#6b6f68', LINE = '#dfe1da', PAPER = '#f4f5f2', ACCENT = '#3d8957';   // the one accent of the brand
+const FONT = "'Helvetica Neue',Helvetica,Arial,sans-serif", MONO = "'SFMono-Regular',Consolas,Menlo,monospace";
+const companyLine = (S) => (S.company_name ? [S.company_name, S.company_address, S.company_reg && `Reg. ${S.company_reg}`].filter(Boolean).join(' · ') : 'Company details coming soon');
 function layout(S, heading, bodyHtml, preheader = '') {
-  const company = S.company_name ? [S.company_name, S.company_address, S.company_reg && `Reg. ${S.company_reg}`].filter(Boolean).map(esc).join(' · ') : 'Company details coming soon';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(heading)}</title></head>
-<body style="margin:0;background:${PAPER};color:${INK};font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55">
+<body style="margin:0;background:${PAPER};color:${INK};font-family:${FONT};font-size:15px;line-height:1.55">
 <span style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</span>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER}"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid ${LINE}">
-<tr><td style="padding:22px 34px;background:${INK};color:#ffffff;font-family:Helvetica,Arial,sans-serif;font-size:17px;font-weight:bold;letter-spacing:.14em;text-transform:uppercase"><span style="color:${SIG}">&#9632;</span>&nbsp; ${esc(S.brand_name)}</td></tr>
-<tr><td style="padding:34px 34px 12px"><h1 style="margin:0 0 18px;font-family:Helvetica,Arial,sans-serif;font-size:26px;line-height:1.15;letter-spacing:-.01em;text-transform:uppercase">${esc(heading)}</h1>${bodyHtml}</td></tr>
-<tr><td style="padding:20px 34px 26px;border-top:1px solid ${LINE};color:${MUTED};font-size:12px;line-height:1.5">Independent analytical testing. We sell no peptides or other substances.<br>${company}</td></tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER}"><tr><td align="center" style="padding:28px 14px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid ${LINE};border-top:3px solid ${INK}">
+<tr><td style="padding:20px 32px;border-bottom:1px solid ${LINE};font-family:${FONT};font-size:19px;font-weight:bold;letter-spacing:-.02em;color:${INK}"><span style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:4px;background:${ACCENT};color:#ffffff;font-size:14px;text-align:center;vertical-align:1px">&#10003;</span>&nbsp; ${esc(S.brand_name)}</td></tr>
+<tr><td style="padding:30px 32px 10px"><h1 style="margin:0 0 16px;font-family:${FONT};font-size:24px;line-height:1.2;letter-spacing:-.02em;font-weight:bold;color:${INK}">${esc(heading)}</h1>${bodyHtml}</td></tr>
+<tr><td style="padding:18px 32px 24px;border-top:1px solid ${LINE};background:${PAPER};color:${MUTED};font-size:12px;line-height:1.5">${esc(S.brand_name)} is an independent testing laboratory. We do not sell, manufacture or distribute any compounds.<br>${esc(companyLine(S))}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 const p = (html) => `<p style="margin:0 0 16px">${html}</p>`;
-const mono = (s) => `<span style="font-family:'SFMono-Regular',Consolas,Menlo,monospace;font-size:14px">${esc(s)}</span>`;
-const button = (href, label) => `<p style="margin:22px 0 24px"><a href="${esc(href)}" style="display:inline-block;background:${SIG};color:#000000;text-decoration:none;padding:13px 22px;font-family:'SFMono-Regular',Consolas,Menlo,monospace;font-size:13px;letter-spacing:.1em;text-transform:uppercase">${esc(label)}</a></p>`;
-const kv = (rows) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-top:2px solid ${INK}">${rows.map(([k, v]) => `<tr><td style="padding:9px 0;border-bottom:1px solid ${LINE};color:${MUTED};font-size:11px;letter-spacing:.1em;text-transform:uppercase;width:36%;vertical-align:top">${esc(k)}</td><td style="padding:9px 0;border-bottom:1px solid ${LINE};word-break:break-all">${v}</td></tr>`).join('')}</table>`;
+const mono = (s) => `<span style="font-family:${MONO};font-size:14px">${esc(s)}</span>`;
+const button = (href, label) => `<p style="margin:22px 0 24px"><a href="${esc(href)}" style="display:inline-block;background:${INK};color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:4px;font-family:${FONT};font-size:15px;font-weight:bold">${esc(label)}</a></p>`;
+const kv = (rows) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-top:1px solid ${INK}">${rows.map(([k, v]) => `<tr><td style="padding:9px 12px 9px 0;border-bottom:1px solid ${LINE};color:${MUTED};font-size:13px;width:34%;vertical-align:top">${esc(k)}</td><td style="padding:9px 0;border-bottom:1px solid ${LINE};word-break:break-word">${v}</td></tr>`).join('')}</table>`;
+const reportUrl = (id) => `${config.BASE_URL}/verify/${id}`;
+const site = () => config.BASE_URL.replace(/^https?:\/\//, '');
 
 function samplesTable(order, samples) {
-  const rows = samples.map((s) => `<tr><td style="padding:10px 0;border-bottom:1px solid ${LINE}"><b>${esc(s.test_name)}</b>${s.declared_amount ? ` <span style="color:${MUTED}">${esc(s.declared_amount)}</span>` : ''}<br><span style="color:${MUTED};font-size:12px">Sample code ${mono(s.sample_code)}${s.addons.length ? ` · ${s.addons.map((a) => esc(a.name)).join(', ')}` : ''}${s.cert ? ` · <a href="${config.BASE_URL}/verify/${esc(s.cert.public_id)}" style="color:${SIG}">certificate ${esc(s.cert.public_id)}</a>` : ''}</span></td><td align="right" style="padding:10px 0;border-bottom:1px solid ${LINE};white-space:nowrap;vertical-align:top">${money(s.line_cents)}</td></tr>`).join('');
+  const rows = samples.map((s) => `<tr><td style="padding:10px 0;border-bottom:1px solid ${LINE}"><b>${esc(s.test_name)}</b>${s.declared_amount ? ` <span style="color:${MUTED}">${esc(s.declared_amount)}</span>` : ''}<br><span style="color:${MUTED};font-size:12px">Sample code ${mono(s.sample_code)}${s.addons.length ? ` · ${s.addons.map((a) => esc(a.name)).join(', ')}` : ''}${s.cert && s.cert.status === 'active' ? ` · <a href="${reportUrl(esc(s.cert.public_id))}" style="color:${INK}">report ${esc(s.cert.public_id)}</a>` : ''}</span></td><td align="right" style="padding:10px 0;border-bottom:1px solid ${LINE};white-space:nowrap;vertical-align:top">${money(s.line_cents)}</td></tr>`).join('');
   const line = (k, v, strong) => `<tr><td style="padding:6px 0;color:${strong ? INK : MUTED}">${k}</td><td align="right" style="padding:6px 0;${strong ? 'font-weight:bold' : ''}">${v}</td></tr>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;border-top:2px solid ${INK}">${rows}</table>
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;border-top:1px solid ${INK}">${rows}</table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px">${order.adjust_cents ? line('Subtotal', money(order.subtotal_cents)) + line('Payment matching adjustment', money(order.adjust_cents)) : ''}${line('Total', money(order.total_cents), true)}</table>`;
 }
+const samplesText = (samples) => samples.map((s) => `- ${s.test_name}${s.declared_amount ? ` (${s.declared_amount})` : ''}, sample code ${s.sample_code}${s.addons.length ? `, with ${s.addons.map((a) => a.name).join(', ')}` : ''}`).join('\n');
+
+// Each block returns the HTML and the same content as plain text.
 function paymentBlock(order, S) {
   if (order.pay_method === 'crypto') {
-    return p('Send <strong>exactly</strong> the amount below in one transaction. The exact figure is how the payment is matched to your order, so please do not round it.') +
-      kv([['Asset', esc(order.pay_asset) + (order.pay_network ? ` <span style="color:${MUTED}">(${esc(order.pay_network)})</span>` : '')], ['Exact amount', mono(`${order.pay_amount} ${order.pay_asset}`)], ['Address', mono(order.pay_address)]]);
+    return {
+      html: p('Send <strong>exactly</strong> the amount below in one transaction. The exact figure is how the payment is matched to your order, so please do not round it.') +
+        kv([['Asset', esc(order.pay_asset) + (order.pay_network ? ` <span style="color:${MUTED}">(${esc(order.pay_network)})</span>` : '')], ['Exact amount', mono(`${order.pay_amount} ${order.pay_asset}`)], ['Address', mono(order.pay_address)]]),
+      text: `Send exactly the amount below in one transaction. The exact figure is how the payment is matched to your order, so please do not round it.\n\nAsset: ${order.pay_asset}${order.pay_network ? ` (${order.pay_network})` : ''}\nExact amount: ${order.pay_amount} ${order.pay_asset}\nAddress: ${order.pay_address}`,
+    };
   }
   if (order.pay_method === 'bank') {
-    return p('Transfer the order total to the account below and quote the order ID as the payment reference.') +
-      kv([['Account holder', esc(S.bank_holder)], ['IBAN', mono(S.bank_iban)], ['BIC', mono(S.bank_bic)], ['Amount', mono(money(order.total_cents))], ['Reference', mono(order.order_no)]]);
+    return {
+      html: p('Transfer the order total to the account below and quote the order ID as the payment reference.') +
+        kv([['Account holder', esc(S.bank_holder)], ['IBAN', mono(S.bank_iban)], ['BIC', mono(S.bank_bic)], ['Amount', mono(money(order.total_cents))], ['Reference', mono(order.order_no)]]),
+      text: `Transfer the order total to the account below and quote the order ID as the payment reference.\n\nAccount holder: ${S.bank_holder}\nIBAN: ${S.bank_iban}\nBIC: ${S.bank_bic}\nAmount: ${money(order.total_cents)}\nReference: ${order.order_no}`,
+    };
   }
-  return p('Card payment is completed on the secure payment page. If you have not finished paying, open your order and continue from there.');
+  const line = 'Card payment is completed on the secure payment page. If you have not finished paying, open your order and continue from there.';
+  return { html: p(line), text: line };
 }
 function shippingBlock(order, samples, S) {
-  return p('<b>What to send.</b> One sealed, unopened vial per sample (or the amount stated for the test). Do not reconstitute.') +
-    p(`<b>Label each sample</b> with its sample code: ${samples.map((s) => mono(s.sample_code)).join(', ')}. Write the code on a piece of tape on the vial, or on the bag it is in. Do not put your name on it.`) +
-    p('<b>Pack</b> the vial upright in padding inside a rigid box, and put a note with your order ID in the box. Use a tracked service.') +
-    kv([['Ship to', S.lab_address ? esc(S.lab_address).replace(/\n/g, '<br>') : 'Shipping address coming soon. It is shown on your order page as soon as it is available.'], ['Order ID', mono(order.order_no)]]);
+  const codes = samples.map((s) => s.sample_code);
+  const address = S.lab_address || 'Shipping address coming soon. It is shown on your order page as soon as it is available.';
+  return {
+    html: p('<b>What to send.</b> One sealed, unopened vial per sample (or the amount stated for the test). Do not reconstitute.') +
+      p(`<b>Label each sample</b> with its sample code: ${codes.map(mono).join(', ')}. Write the code on a piece of tape on the vial, or on the bag it is in. Do not put your name on it.`) +
+      p('<b>Pack</b> the vial upright in padding inside a rigid box, and put a note with your order ID in the box. Use a tracked service.') +
+      kv([['Ship to', esc(address).replace(/\n/g, '<br>')], ['Order ID', mono(order.order_no)]]),
+    text: `What to send: one sealed, unopened vial per sample (or the amount stated for the test). Do not reconstitute.\n\nLabel each sample with its sample code: ${codes.join(', ')}. Write the code on a piece of tape on the vial, or on the bag it is in. Do not put your name on it.\n\nPack the vial upright in padding inside a rigid box, and put a note with your order ID in the box. Use a tracked service.\n\nShip to:\n${address}\n\nOrder ID: ${order.order_no}`,
+  };
 }
 
 const SUBJECTS = {
@@ -82,7 +100,7 @@ const SUBJECTS = {
   received: (o) => `${o.order_no}: your sample has arrived`,
   in_analysis: (o) => `${o.order_no}: analysis has started`,
   analysis_complete: (o) => `${o.order_no}: analysis complete`,
-  certificate_issued: (o) => `${o.order_no}: your certificate is ready`,
+  certificate_issued: (o) => `${o.order_no}: your test report is ready`,
   refunded: (o) => `Order ${o.order_no} was refunded`,
   cancelled: (o) => `Order ${o.order_no} was cancelled`,
 };
@@ -91,39 +109,84 @@ function buildOrderEmail(order, kind) {
   const S = settings();
   const samples = require('./orders').samplesOf(order.id);
   const url = `${config.BASE_URL}/order/${order.order_no}`;
-  const id = `<strong>${esc(order.order_no)}</strong>`;
-  let heading, body;
+  const no = order.order_no;
+  const id = `<strong>${esc(no)}</strong>`;
+  const many = samples.length > 1;
+  // html and text are built side by side so the plain-text part says the same as the HTML part.
+  let heading, html, text, cta = ['Track your order', url];
   if (kind === 'placed') {
     heading = 'Order received';
-    body = p(`Thank you. Order ${id} was placed on ${fmtDate(order.created_at)} and is waiting for payment. Keep the order ID: it is the only thing you need to follow your order.`) + paymentBlock(order, S) + samplesTable(order, samples) + button(url, 'Open order');
+    const pay = paymentBlock(order, S);
+    html = p(`Thank you. Order ${id} was placed on ${fmtDate(order.created_at)} and is waiting for payment. Keep the order ID: it is the only thing you need to follow your order.`) + pay.html + samplesTable(order, samples);
+    text = `Thank you. Order ${no} was placed on ${fmtDate(order.created_at)} and is waiting for payment. Keep the order ID: it is the only thing you need to follow your order.\n\n${pay.text}\n\nYour order:\n${samplesText(samples)}\nTotal: ${money(order.total_cents)}`;
+    cta = ['Open your order', url];
   } else if (kind === 'paid') {
     heading = 'Payment confirmed';
-    body = p(`We have received your payment for order ${id}. The next step is yours: send us the sample.`) + shippingBlock(order, samples, S) + button(url, 'Open order and mark as shipped');
+    const ship = shippingBlock(order, samples, S);
+    html = p(`We have received your payment for order ${id}. The next step is yours: send us the sample.`) + ship.html;
+    text = `We have received your payment for order ${no}. The next step is yours: send us the sample.\n\n${ship.text}`;
+    cta = ['Open your order and mark it as shipped', url];
   } else if (kind === 'in_transit') {
     heading = 'Sample on its way';
-    body = p(`Order ${id} is marked as shipped${order.inbound_tracking ? ` (${esc(order.inbound_carrier || 'tracking')} ${mono(order.inbound_tracking)})` : ''}. You will hear from us when it arrives at the laboratory.`) + button(url, 'Track order');
+    const track = order.inbound_tracking ? ` (${order.inbound_carrier || 'tracking'} ${order.inbound_tracking})` : '';
+    html = p(`Order ${id} is marked as shipped${order.inbound_tracking ? ` (${esc(order.inbound_carrier || 'tracking')} ${mono(order.inbound_tracking)})` : ''}. You will hear from us when it arrives at the laboratory.`);
+    text = `Order ${no} is marked as shipped${track}. You will hear from us when it arrives at the laboratory.`;
   } else if (kind === 'received') {
     heading = 'Sample received';
-    body = p(`Your sample for order ${id} has arrived at the laboratory and has been logged against its sample code. Analysis is scheduled.`) + samplesTable(order, samples) + button(url, 'Track order');
+    html = p(`Your sample for order ${id} has arrived at the laboratory and has been logged against its sample code. Analysis is scheduled.`) + samplesTable(order, samples);
+    text = `Your sample for order ${no} has arrived at the laboratory and has been logged against its sample code. Analysis is scheduled.\n\n${samplesText(samples)}`;
   } else if (kind === 'in_analysis') {
     heading = 'Analysis started';
-    body = p(`The analysis for order ${id} is now running.`) + button(url, 'Track order');
+    html = p(`The analysis for order ${id} is now running.`);
+    text = `The analysis for order ${no} is now running.`;
   } else if (kind === 'analysis_complete') {
     heading = 'Analysis complete';
-    body = p(`All measurements for order ${id} are finished. The results are being reviewed and signed; the certificate follows shortly.`) + button(url, 'Track order');
+    html = p(`All measurements for order ${id} are finished. The results are being reviewed and signed; your test report follows shortly.`);
+    text = `All measurements for order ${no} are finished. The results are being reviewed and signed; your test report follows shortly.`;
   } else if (kind === 'certificate_issued') {
-    heading = 'Your certificate is ready';
-    body = p(`The certificate${samples.length > 1 ? 's' : ''} for order ${id} ${samples.length > 1 ? 'have' : 'has'} been issued. Each one is a signed record with its own ID and can be checked by anyone at ${esc(config.BASE_URL.replace(/^https?:\/\//, ''))}/verify.`) +
-      samples.filter((s) => s.cert).map((s) => button(`${config.BASE_URL}/verify/${s.cert.public_id}`, `Open ${s.cert.public_id}`)).join('') + samplesTable(order, samples);
+    const done = samples.filter((s) => s.cert && s.cert.status === 'active');
+    heading = many ? 'Your test reports are ready' : 'Your test report is ready';
+    const lead = `The test report${many ? 's' : ''} for order ${no} ${many ? 'have' : 'has'} been published. Each report is digitally signed and has its own verification key: anyone you share it with can check at ${site()}/verify that it is genuine. A PDF can be downloaded from the report page.`;
+    html = p(lead.replace(no, id)) + done.map((s) => button(reportUrl(s.cert.public_id), `Open report ${s.cert.public_id}`)).join('') + samplesTable(order, samples);
+    text = `${lead}\n\n${done.map((s) => `${s.test_name}: ${reportUrl(s.cert.public_id)}\nPDF: ${reportUrl(s.cert.public_id)}/certificate.pdf`).join('\n\n')}`;
+    cta = null;
   } else if (kind === 'refunded') {
     heading = 'Order refunded';
-    body = p(`Order ${id} has been refunded (${money(order.total_cents)}). Card refunds return to the card; for crypto refunds, reply with the address the funds should go to.`) + button(url, 'Open order');
+    html = p(`Order ${id} has been refunded (${money(order.total_cents)}). Card refunds return to the card; for crypto refunds, reply with the address the funds should go to.`);
+    text = `Order ${no} has been refunded (${money(order.total_cents)}). Card refunds return to the card; for crypto refunds, reply with the address the funds should go to.`;
+    cta = ['Open your order', url];
   } else {
     heading = 'Order cancelled';
-    body = p(`Order ${id} has been cancelled and nothing is due. If you already sent a payment, reply to this message and we will trace it.`) + button(url, 'Open order');
+    html = p(`Order ${id} has been cancelled and nothing is due. If you already sent a payment, reply to this message and we will trace it.`);
+    text = `Order ${no} has been cancelled and nothing is due. If you already sent a payment, reply to this message and we will trace it.`;
+    cta = ['Open your order', url];
   }
   const subject = SUBJECTS[kind](order);
-  return { subject, html: layout(S, heading, body, subject), text: `${subject}\n\nOrder page: ${url}\n` };
+  return {
+    subject,
+    html: layout(S, heading, html + (cta ? button(cta[1], cta[0]) : ''), subject),
+    text: `${heading}\n\n${text}\n\n${cta ? `${cta[0]}: ${cta[1]}` : `Your order: ${url}`}\n\n--\n${S.brand_name} · ${companyLine(S)}\n`,
+  };
+}
+
+// One report of an order: sent when it is published while other samples are still open, or when it is corrected.
+async function sendReportEmail(orderId, publicId, { revised = false, note = '' } = {}) {
+  const order = get('SELECT * FROM orders WHERE id = ?', orderId);
+  if (!order || !order.email) return null;
+  const S = settings();
+  const sample = get('SELECT s.test_name, s.sample_code FROM certificates c JOIN order_samples s ON s.id = c.sample_id WHERE c.public_id = ?', publicId);
+  const what = sample ? `${sample.test_name} (sample ${sample.sample_code})` : 'your sample';
+  const url = reportUrl(publicId);
+  const heading = revised ? 'Your test report was corrected' : 'A test report is ready';
+  const subject = revised ? `${order.order_no}: report ${publicId} was corrected` : `${order.order_no}: the report for ${sample ? sample.test_name : 'your sample'} is ready`;
+  const lead = revised
+    ? `The test report for ${what} of order ${order.order_no} has been corrected. The earlier version stays on record; the report page shows the current revision and what was changed.${note ? ` Correction: ${note}` : ''}`
+    : `The test report for ${what} of order ${order.order_no} has been published. It is digitally signed: anyone you share it with can check at ${site()}/verify that it is genuine. The reports for the other samples of this order follow as they are completed.`;
+  return deliver({
+    to: order.email, subject, kind: revised ? 'report_revised' : 'report_ready', orderId: order.id,
+    html: layout(S, heading, p(esc(lead)) + kv([['Report', mono(publicId)], ['Order', mono(order.order_no)]]) + button(url, `Open report ${publicId}`), subject),
+    text: `${heading}\n\n${lead}\n\nReport: ${url}\nPDF: ${url}/certificate.pdf\nYour order: ${config.BASE_URL}/order/${order.order_no}\n\n--\n${S.brand_name} · ${companyLine(S)}\n`,
+  });
 }
 
 async function sendOrderEmail(orderId, kind) {
@@ -142,7 +205,7 @@ async function sendContact(form) {
 
 async function sendTest(to) {
   const S = settings();
-  return deliver({ to, subject: `${S.brand_name} mail test`, html: layout(S, 'Mail is working', p('This message confirms that outgoing mail is configured correctly.')), text: 'Outgoing mail is configured correctly.', kind: 'test' });
+  return deliver({ to, subject: `${S.brand_name} mail test`, html: layout(S, 'Mail is working', p('This message confirms that outgoing mail is configured correctly.')), text: `Mail is working\n\nThis message confirms that outgoing mail is configured correctly.\n\n--\n${S.brand_name}\n`, kind: 'test' });
 }
 
 // Re-sends a stored message unchanged.
@@ -152,4 +215,4 @@ async function resend(emailId) {
   return deliver({ to: e.to_addr, subject: e.subject, html: e.html, text: e.body_text, kind: e.kind, orderId: e.order_id });
 }
 
-module.exports = { sendOrderEmail, sendContact, sendTest, resend, deliver, buildOrderEmail, ORDER_EMAIL_KINDS: Object.keys(SUBJECTS) };
+module.exports = { sendOrderEmail, sendReportEmail, sendContact, sendTest, resend, deliver, buildOrderEmail, ORDER_EMAIL_KINDS: Object.keys(SUBJECTS) };

@@ -1,17 +1,18 @@
 {% extends "layout.njk" %}
+{% set mainClass = "inner" %}
 {% block main %}
-<div class="page-head"><div class="wrap"><p class="eyebrow">Questions</p><h1 style="margin-top:14px">Frequently asked</h1></div></div>
-<div class="wrap prose faq">
-  <details open><summary>How does ordering work?</summary><p>Choose a test for each sample, pay, and you receive an order ID. Your order page then shows the laboratory address and a code for each sample. Send the sample, follow the status with your order ID, and open the certificate when it is issued. The steps are described under <a href="/send-sample">send your sample</a>.</p></details>
-  <details><summary>Do I need an account?</summary><p>No. There are no accounts. Your order ID is the key to your order page. An email address is optional and only used for order updates.</p></details>
-  <details><summary>How long does an analysis take?</summary><p>The target is {{ stats.target }} business days from the day your sample arrives. Blind screenings and protein analyses take a little longer, sterility testing adds 14 days, and the rush add-on brings a standard analysis down to 48 hours from receipt.</p></details>
-  <details><summary>How do I pay?</summary><p>The available methods are shown at checkout. For crypto payments you get one address and one exact amount. For stablecoins the amount is a few cents below the order total so that no two open orders ask for the same figure; that makes your payment identifiable without a memo.</p></details>
-  <details><summary>Who can see my result?</summary><p>Anyone who has the certificate ID or its link, and nobody else. Certificates are not listed anywhere unless publication is chosen; published ones appear under <a href="/results">public results</a>.</p></details>
-  <details><summary>How do I verify a certificate?</summary><p>Scan its QR code or type the ID at <a href="/verify">Verify</a>. The page loads the record from the laboratory database and checks its signature again while you watch. A certificate that cannot be found there was not issued by us.</p></details>
-  <details><summary>What does “Signature valid” mean?</summary><p>The record is byte-for-byte what was issued. Each certificate is signed when issued; if anything were changed afterwards, the signature check would fail and the page would report it.</p></details>
-  <details><summary>Can a certificate be changed?</summary><p>An issued revision cannot be edited or deleted. If a correction is needed, a new signed revision is added and the earlier one stays visible in the revision history. A certificate can also be revoked; it then stays reachable and is clearly marked.</p></details>
-  <details><summary>What is a “sample record”?</summary><p>Generated example data that shows how certificates look and work. It is not an analytical result and is marked as a sample record everywhere it appears, including on the PDF.</p></details>
-  <details><summary>What if I do not know what is in the vial?</summary><p>Order a <a href="/tests/blind-screening">blind screening</a>. The sample is screened first, the compounds found are identified, and only then quantified.</p></details>
-  <details><summary>Do you sell peptides or tell me how to use them?</summary><p>No to both. We only analyse samples, and we do not give advice on dosing or use.</p></details>
+<div class="wrap faqw">
+  <div class="phead" style="text-align:center">
+    <div class="crumbs" style="justify-content:center"><a href="/">Home</a>{{ icon('chevron-right') }}<span>Questions</span></div>
+    <h1>Questions, answered.</h1>
+    <p class="lede" style="margin-left:auto;margin-right:auto">Ordering, payment, privacy and how a report is verified.</p>
+  </div>
+  <div class="faq">
+    {% set short = false %}{% include "partials/faq.njk" %}
+  </div>
+  <div class="blindbar" style="margin-top:22px">
+    <div><h3>Something else?</h3><p>Ask us. Include your order ID if you have one.</p></div>
+    <a class="btn lime" href="/contact">Contact {{ icon('arrow-right') }}</a>
+  </div>
 </div>
 {% endblock %}

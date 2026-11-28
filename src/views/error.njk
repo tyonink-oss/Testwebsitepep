@@ -1,11 +1,12 @@
 {% extends "layout.njk" %}
+{% set mainClass = "inner" %}
 {% block main %}
-<section>
-  <div class="wrap">
-    <p class="eyebrow">Error {{ code }}</p>
-    <h1 style="margin:14px 0 20px">{{ title }}</h1>
-    <p class="lede">{{ message }}</p>
-    <p style="margin-top:30px;display:flex;gap:12px;flex-wrap:wrap"><a class="btn" href="/tests">Open the test catalog <span class="arr">→</span></a><a class="btn ghost" href="/verify">Verify a certificate</a></p>
+<div class="wrap">
+  <div class="errpage">
+    <span class="kick">{% if code %}Error {{ code }}{% else %}Error{% endif %}</span>
+    <h1>{{ title or 'Something went wrong' }}</h1>
+    <p class="lede">{{ message or 'The page could not be shown.' }}</p>
+    <div class="acts"><a class="btn" href="/tests">See all tests {{ icon('arrow-right') }}</a><a class="btn ghost" href="/track">Track an order</a><a class="btn ghost" href="/verify">Verify a report</a></div>
   </div>
-</section>
+</div>
 {% endblock %}

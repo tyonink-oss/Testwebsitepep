@@ -79,7 +79,36 @@ function liveStats() {
   };
 }
 
+// ---- certificates as the public pages show them ----------------------------------------------
+// A stored payload can be of an older or the current schema; certs.sheetModel reads either and gives the
+// result rows (test, method, result, specification, outcome) that the report itself prints.
 const pctOfLabel = (content, label) => (content !== null && content !== undefined && label ? Math.round(content / label * 1000) / 10 : null);
+const ROW = {
+  identity: /^\s*identity\b/i, purity: /^\s*((rp-)?hplc\s+|uv\s+)?purity\b/i,
+  content: /^\s*(content|quantity|amount|assay|concentration|potency)\b/i, endotoxin: /^\s*endotoxin\b/i,
+};
+const VALUE = /^([<>≤≥]?\s*\d+(?:\.\d+)?)\s*(.*)$/;
+// One result row, split for display: "99.70 %" -> value "99.70", unit "%".
+function cell(row) {
+  if (!row) return null;
+  const m = VALUE.exec(row.result);
+  const spec = row.specification && !/^report$/i.test(row.specification) ? row.specification : '';
+  return { test: row.test, method: row.method, result: row.result, value: m ? m[1].replace(/\s+/g, ' ') : row.result, unit: m ? m[2] : '', spec, outcome: row.outcome };
+}
+function readPayload(payload) {
+  let d; try { d = JSON.parse(payload); } catch { return null; }
+  let m = null; try { m = require('./certs').sheetModel(d); } catch { /* shown without values */ }
+  if (!m) return null;
+  const numbers = d.results || {};
+  const labelMg = require('./certs').labelMg(m.declared_amount);
+  const find = (re) => m.rows.find((r) => re.test(r.test) && r.result) || null;
+  return {
+    d, m, find,
+    purity: typeof numbers.hplc_purity_pct === 'number' ? numbers.hplc_purity_pct : null,
+    content_mg: typeof numbers.content_mg === 'number' ? numbers.content_mg : null,
+    label_mg: labelMg, content_pct: pctOfLabel(typeof numbers.content_mg === 'number' ? numbers.content_mg : null, labelMg),
+  };
+}
 
 // Certificates for listings (ledger, public results, ticker), newest first.
 function certificateRows({ publicOnly = false, limit = 500 } = {}) {
@@ -90,12 +119,14 @@ function certificateRows({ publicOnly = false, limit = 500 } = {}) {
       (SELECT payload FROM cert_revisions WHERE certificate_id = c.id ORDER BY rev DESC LIMIT 1) AS payload
     FROM certificates c ${publicOnly ? "WHERE c.is_public = 1" : ''} ORDER BY c.created_at DESC LIMIT ?`, limit)
     .map((r) => {
-      let d = null; try { d = JSON.parse(r.payload); } catch { /* listed without values */ }
+      const p = readPayload(r.payload), d = p ? p.d : null, m = p ? p.m : null;
       return {
         public_id: r.public_id, status: r.status, is_demo: r.is_demo, is_public: r.is_public, created_at: r.created_at, issued_at: r.created_at, revs: r.revs,
         substance: d ? d.sample.substance : '', declared: d ? d.sample.declared_amount : '', lot: d ? d.sample.lot : '', manufacturer: d ? d.sample.manufacturer : '',
-        analysed_on: d ? d.sample.analysed_on : '', purity: d ? d.results.hplc_purity_pct : null, content_mg: d ? d.results.content_mg : null, verdict: d ? d.verdict : '',
-        content_pct: d ? pctOfLabel(d.results.content_mg, d.results.label_mg) : null,
+        analysed_on: d ? d.sample.analysed_on : '', purity: p ? p.purity : null, content_mg: p ? p.content_mg : null, verdict: d ? d.verdict : '',
+        content_pct: p ? p.content_pct : null,
+        // as printed on the report: PASS or FAIL over all result rows, and the headline values as text
+        overall: m ? m.overall : '', purity_text: m ? m.t_purity : '', content_text: m ? m.t_content : '', identified: m ? m.t_identity : '',
         thumb: thumb(d ? (d.sample.test || d.sample.substance) : ''),
       };
     });
@@ -105,25 +136,20 @@ function certificateRows({ publicOnly = false, limit = 500 } = {}) {
 function certificateSummary(publicId) {
   const row = get(`SELECT c.public_id, c.status, c.is_demo, c.is_public, r.payload, r.issued_at, r.rev FROM certificates c
     JOIN cert_revisions r ON r.certificate_id = c.id WHERE c.public_id = ? ORDER BY r.rev DESC LIMIT 1`, publicId);
-  if (!row) return null;
-  let d; try { d = JSON.parse(row.payload); } catch { return null; }
-  const R = d.results || {}, spec = d.specification || {}, ms = R.ms || {}, endo = R.endotoxin || {};
-  const peaks = (d.hplc && d.hplc.peaks) || [];
-  const main = peaks.reduce((m, p) => (p.area_pct > (m ? m.area_pct : 0) ? p : m), null);
-  const contentPct = pctOfLabel(R.content_mg, R.label_mg);
+  const p = row ? readPayload(row.payload) : null;
+  if (!p) return null;
+  const { d, m } = p;
+  const peaks = (m.hplc && m.hplc.peaks) || [];
+  const main = peaks.reduce((best, k) => (k.area_pct > (best ? best.area_pct : 0) ? k : best), null);
   return {
     public_id: row.public_id, status: row.status, is_demo: row.is_demo, is_public: row.is_public, rev: row.rev, issued_at: row.issued_at,
     substance: d.sample.substance, declared: d.sample.declared_amount, sample_code: d.sample.sample_code, thumb: thumbOf({ name: d.sample.test || d.sample.substance }),
-    verdict: d.verdict,
-    purity: R.hplc_purity_pct ?? null, purity_ok: R.hplc_purity_pct !== null && R.hplc_purity_pct !== undefined && spec.purity_min_pct ? R.hplc_purity_pct >= spec.purity_min_pct : null,
-    content_mg: R.content_mg ?? null, label_mg: R.label_mg ?? null, content_pct: contentPct,
-    content_ok: contentPct !== null && spec.content_tolerance_pct ? Math.abs(contentPct - 100) <= spec.content_tolerance_pct : null,
-    ms_expected: ms.expected_da ?? null, ms_observed: ms.observed_da ?? null, ms_result: ms.result || '',
-    main_rt: main ? main.rt : null, wavelength: d.hplc ? d.hplc.wavelength_nm : null,
-    endotoxin: endo.value_eu_mg !== null && endo.value_eu_mg !== undefined ? { value: endo.value_eu_mg, below_loq: !!endo.below_loq, result: endo.result } : null,
-    detected: (R.contaminants || []).filter((c) => c.concern && c.result === 'Detected').map((c) => c.name),
-    screened: (R.contaminants || []).some((c) => c.concern),
-    hplc: d.hplc,
+    overall: m.overall, fails: m.fails, verdict_text: m.verdict_text, purity_text: m.t_purity, content_text: m.t_content, identified: m.t_identity,
+    purity: p.purity, content_mg: p.content_mg, label_mg: p.label_mg, content_pct: p.content_pct,
+    identity: cell(p.find(ROW.identity)), purityRow: cell(p.find(ROW.purity)), contentRow: cell(p.find(ROW.content)), endotoxin: cell(p.find(ROW.endotoxin)),
+    // the rows that carry a verdict, for a compact "what was checked" line
+    checks: m.rows.filter((r) => r.outcome === 'PASS' || r.outcome === 'FAIL').map((r) => ({ test: r.test, ok: r.outcome === 'PASS' })),
+    main_rt: main ? main.rt : null, wavelength: m.hplc ? m.hplc.wavelength_nm : null, hplc: m.hplc,
   };
 }
 

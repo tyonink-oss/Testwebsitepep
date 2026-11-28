@@ -8,8 +8,8 @@
     <div class="crumbs" style="margin-bottom:0"><a href="/">Home</a>{{ icon('chevron-right') }}<a href="/tests">Tests</a>{{ icon('chevron-right') }}<a href="/tests/{{ t.category_slug }}">{{ t.category_name }}</a>{{ icon('chevron-right') }}<span>{{ t.name }}</span></div>
   </div>
 
-  <div class="pd">
-    <div>
+  <div class="pd pd3">
+    <div class="pd-a">
       {% if vial %}
       <div class="media stage2"><span class="ring2"></span><img class="v" src="/static/img/site/vial-cutout.webp" alt="A sample vial with white powder" width="674" height="1500">
       {% else %}
@@ -24,11 +24,11 @@
         <div class="mini m2"><small>Content</small><b>How much of each?</b>Against its own standard</div>
         <div class="mini m3"><small>Ratio</small><b>The actual mix</b>Not only a combined total</div>
         {% elif t.photo == 'oil' %}
-        <div class="mini m1"><small>Identity</small><b>Is it {{ t.name }}?</b>Against reference standards</div>
+        <div class="mini m1"><small>Identity</small><b>{% if t.name | length > 16 %}Is it what the label says?{% else %}Is it {{ t.name }}?{% endif %}</b>Against reference standards</div>
         <div class="mini m2"><small>Concentration</small><b>How strong is it?</b>mg/mL, mg per unit or %</div>
         <div class="mini m3"><small>Others</small><b>Anything else in it?</b>Other steroids are reported</div>
         {% else %}
-        <div class="mini m1"><small>Identity</small><b>Is it {{ t.name }}?</b>Confirmed by LC-MS</div>
+        <div class="mini m1"><small>Identity</small><b>{% if t.name | length > 16 %}Is it what the label says?{% else %}Is it {{ t.name }}?{% endif %}</b>Confirmed by LC-MS</div>
         <div class="mini m2"><small>Purity</small><b>How pure is it?</b>Main peak by HPLC-UV</div>
         <div class="mini m3"><small>Content</small><b>How much is in it?</b>Against a reference standard</div>
         {% endif %}
@@ -55,28 +55,6 @@
           </div>
         </div>
 
-        <div class="psec" id="method">
-          <h2>Method</h2>
-          <dl class="kv">
-            {% if t.method %}<div><dt>Instruments</dt><dd>{{ t.method }}</dd></div>{% endif %}
-            {% if t.detection_limit %}<div><dt>Detection</dt><dd>{{ t.detection_limit }}</dd></div>{% endif %}
-            <div><dt>Turnaround</dt><dd>About {{ t.turnaround_days }} working days from the day your sample arrives.</dd></div>
-            <div><dt>You receive</dt><dd>A signed report with the results, the chromatogram and the peak table, as a link and as a PDF with a QR code.</dd></div>
-          </dl>
-          <p style="margin-top:16px"><a class="link" href="/method">How each measurement works {{ icon('arrow-up-right') }}</a></p>
-        </div>
-
-        <div class="psec" id="sample">
-          <h2>Sample &amp; shipping</h2>
-          <ul>
-            {% if t.sample_requirement %}<li><b>What to send:</b> {{ t.sample_requirement }}</li>{% endif %}
-            <li>After payment your order page shows the lab address and a code for each sample.</li>
-            <li>Write the sample code on the vial or on the bag. No name is needed.</li>
-            <li>Pack it padded in a rigid box and use a tracked service.</li>
-          </ul>
-          <p style="margin-top:16px"><a class="link" href="/send-sample">How to send a sample {{ icon('arrow-up-right') }}</a></p>
-          {% if example %}<div class="note" style="margin-top:18px">{{ icon('file-search') }}<span><b>Want to see the result first?</b> <a href="/verify/{{ example.public_id }}">Open {{ 'a sample report' if example.is_demo else 'a published report' }}</a>{% if example.is_demo %}. It is example data and marked as such.{% else %} for {{ example.substance }}.{% endif %}</span></div>{% endif %}
-        </div>
       </div>
     </div>
 
@@ -86,7 +64,7 @@
         {% if edit %}<input type="hidden" name="replace" value="{{ edit.index }}">{% endif %}
         <a class="ipill" href="/tests/{{ t.category_slug }}">{{ t.category_name }}</a>
         <h1>{{ named }}</h1>
-        <p class="muted">{{ t.gets | replace(' · ', ', ') }}. Results in about {{ t.turnaround_days }} working days.</p>
+        <p class="muted">{% if t.kind == 'blind' %}We identify what is in the sample{% if 'Quantity' in t.gets %} and how much of it{% endif %}.{% elif t.kind == 'blend' %}Every component identified and quantified.{% elif t.photo == 'oil' %}Identity and concentration.{% else %}Identity, purity and content.{% endif %} Results in about {{ t.turnaround_days }} working days.</p>
         <div class="specs">
           {% if t.cas or t.formula or t.mol_weight %}
           <div><small>CAS</small><b>{{ t.cas or 'n/a' }}</b></div><div><small>Formula</small><b class="f"{% if t.formula %} title="{{ t.formula }}"{% endif %}>{{ (formulaHtml | safe) if formulaHtml else 'n/a' }}</b></div><div><small>Mol. weight</small><b>{% if t.mol_weight %}{{ t.mol_weight | fixed(2) }} Da{% else %}n/a{% endif %}</b></div>
@@ -128,6 +106,32 @@
         </div>
       </form>
     </aside>
+
+    <div class="pd-c prose">
+      <div class="psec" id="method">
+        <h2>Method</h2>
+        <dl class="dlist">
+          {% if t.method %}<div><dt>Instruments</dt><dd>{{ t.method }}</dd></div>{% endif %}
+          {% if formulaHtml %}<div><dt>Formula</dt><dd style="overflow-wrap:anywhere">{{ formulaHtml | safe }}{% if t.mol_weight %} · {{ t.mol_weight | fixed(2) }} Da{% endif %}</dd></div>{% endif %}
+          {% if t.detection_limit %}<div><dt>Detection</dt><dd>{{ t.detection_limit }}</dd></div>{% endif %}
+          <div><dt>Turnaround</dt><dd>About {{ t.turnaround_days }} working days from the day your sample arrives.</dd></div>
+          <div><dt>You receive</dt><dd>A signed report with the results, the chromatogram and the peak table, as a link and as a PDF with a QR code.</dd></div>
+        </dl>
+        <p style="margin-top:16px"><a class="link" href="/method">How each measurement works {{ icon('arrow-up-right') }}</a></p>
+      </div>
+
+      <div class="psec" id="sample">
+        <h2>Sample &amp; shipping</h2>
+        <ul>
+          {% if t.sample_requirement %}<li><b>What to send:</b> {{ t.sample_requirement }}</li>{% endif %}
+          <li>After payment your order page shows the lab address and a code for each sample.</li>
+          <li>Write the sample code on the vial or on the bag. No name is needed.</li>
+          <li>Pack it padded in a rigid box and use a tracked service.</li>
+        </ul>
+        <p style="margin-top:16px"><a class="link" href="/send-sample">How to send a sample {{ icon('arrow-up-right') }}</a></p>
+        {% if example %}<div class="note" style="margin-top:18px">{{ icon('file-search') }}<span><b>Want to see the result first?</b> <a href="/verify/{{ example.public_id }}">Open {{ 'a sample report' if example.is_demo else 'a published report' }}</a>{% if example.is_demo %}. It is example data and marked as such.{% else %} for {{ example.substance }}.{% endif %}</span></div>{% endif %}
+      </div>
+    </div>
   </div>
 
   {% if related.length %}

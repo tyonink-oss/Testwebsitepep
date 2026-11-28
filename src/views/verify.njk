@@ -1,37 +1,29 @@
 {% extends "layout.njk" %}
-{% block head %}<link rel="stylesheet" href="/static/css/cert.css?v=21">{% endblock %}
+{% set mainClass = "inner" %}
 {% block main %}
-<section class="verify-hero">
-  <div class="wrap">
-    <p class="eyebrow">Certificate lookup // no account needed</p>
-    <h1 style="margin-top:18px"><span data-scramble>Verify a certificate</span></h1>
-    <p class="lede">Enter the ID printed on the certificate or shown under its QR code. The record is loaded from the laboratory database and its signature is checked again as the page loads.</p>
-    <form class="vform fr" action="/verify" method="get">
-      <span class="pr" aria-hidden="true">&gt;</span>
-      <label class="sr" for="vid">Certificate ID</label>
-      <input id="vid" name="id" type="text" value="{{ query }}" placeholder="{{ prefix }}-XXXXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus>
-      <button type="submit">Verify →</button>
-    </form>
-    {% if notFound %}<p class="msg" role="alert">No certificate matches “{{ query }}”. Check the characters: IDs use the form {{ prefix }}-XXXXXX-XXXX. A certificate that cannot be found here was not issued by {{ brand }}.</p>{% endif %}
-    {% if error %}<p class="msg" role="alert">{{ error }}</p>{% endif %}
+{% set rows = latestPublicResults(6) %}
+<div class="wrap">
+  <div class="vhero">
+    <span class="kick">Verify</span>
+    <h1 style="margin-top:14px">Is this report genuine?</h1>
+    <p class="lede">Enter the ID printed on a report, or scan its QR code. You see the original record, with its signature checked again as the page loads.</p>
+    <form class="vform" action="/verify" method="get">{{ icon('shield-check') }}<label class="sr" for="vid">Report ID</label><input id="vid" name="id" type="text" value="{{ query }}" placeholder="{{ prefix }}-XXXXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required{% if notFound or error %} aria-invalid="true" aria-describedby="vmsg"{% endif %}><button class="btn lime" type="submit">Verify {{ icon('arrow-right') }}</button></form>
+    {% if notFound %}<div class="note warn vmsg" id="vmsg" role="alert">{{ icon('circle-alert') }}<span><b>No report matches “{{ query }}”.</b> Check the characters: an ID looks like {{ prefix }}-XXXXXX-XXXX. A report that cannot be found here was not issued by {{ brand }}.</span></div>{% endif %}
+    {% if error %}<div class="note warn vmsg" id="vmsg" role="alert">{{ icon('circle-alert') }}<span>{{ error }}</span></div>{% endif %}
+    <div class="vhint"><span>{{ icon('qr-code') }}Or scan the QR code on the report</span><span>{{ icon('user-round-x') }}No account needed</span><span>{{ icon('eye-off') }}Shows no personal details</span></div>
   </div>
-</section>
-<section>
-  <div class="wrap two">
-    <div>
-      <p class="eyebrow">What a lookup shows</p>
-      <h2 style="margin:14px 0 18px">The record, the signature and the history.</h2>
-      <p class="lede">Each certificate is a signed entry in an append-only record. The lookup shows the verdict, HPLC purity, mass confirmation and chromatogram, and tells you whether the signature still matches the data.</p>
-      <p style="margin-top:22px"><a class="link" href="/method">How samples are tested →</a> &nbsp;&nbsp; <a class="link" href="/results">Public results →</a></p>
-    </div>
-    <div>
-      {% if recent.length %}
-      <p class="eyebrow" style="margin-bottom:16px">Recently published</p>
-      <table class="tbl"><tbody>
-      {% for r in recent %}<tr><td class="mono"><a href="/verify/{{ r.public_id }}">{{ r.public_id }}</a></td><td>{{ r.substance }}</td><td class="num">{% if r.status == 'revoked' %}<span class="tag warn">Revoked</span>{% elif r.is_demo %}<span class="tag sample">Sample record</span>{% else %}<span class="tag ok">{{ r.verdict | capitalize }}</span>{% endif %}</td></tr>{% endfor %}
-      </tbody></table>
-      {% endif %}
-    </div>
+
+  <div class="three">
+    <div class="card2"><span class="ic">{{ icon('fingerprint-pattern') }}</span><h3>Signed by the lab</h3><p>Every report carries a digital signature. Change one digit and the check fails.</p></div>
+    <div class="card2"><span class="ic">{{ icon('history') }}</span><h3>Full history</h3><p>If a report is ever corrected, the earlier version stays visible with the reason.</p></div>
+    <div class="card2"><span class="ic">{{ icon('file-search') }}</span><h3>The original data</h3><p>Results, chromatogram and peak table, exactly as issued.</p></div>
   </div>
-</section>
+
+  {% if rows.length %}
+  <section style="padding-bottom:0">
+    <div class="head"><div><span class="kick">{% if rows | rejectattr('is_demo') | length %}Published by customers{% else %}Sample data{% endif %}</span><h2 style="font-size:clamp(1.9rem,3.4vw,2.9rem)">Latest public results</h2></div><a class="link" href="/results">All results {{ icon('arrow-up-right') }}</a></div>
+    {% include "partials/rtable.njk" %}
+  </section>
+  {% endif %}
+</div>
 {% endblock %}

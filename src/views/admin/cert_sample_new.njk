@@ -1,15 +1,18 @@
 {% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
 {% block main %}
-<div class="adm-head"><div><p class="eyebrow"><a href="/admin/certificates">Certificates</a></p><h1>New sample record</h1></div></div>
-<p class="note warn" style="margin-bottom:20px">A sample record shows what a certificate looks like. It is not tied to an order, its values are generated, and it is always marked publicly as "Sample record, not an analytical result".</p>
-<form method="get" action="/admin/certificates/new" class="panel">
-  <header><h2>Sample</h2></header>
-  <div class="pad fgrid">
-    <div class="field c6"><label for="test">Test from the catalog</label>
-      <select id="test" name="test" required autofocus>{% for t in tests %}<option value="{{ t.id }}">{{ t.name }}{% if t.category %} · {{ t.category }}{% endif %}</option>{% endfor %}</select></div>
-    <div class="field c3"><label for="amount">Declared amount</label><input id="amount" name="amount" type="text" maxlength="40" value="10 mg" required></div>
-    <div class="field c3"><label for="lot">Lot (optional)</label><input id="lot" name="lot" type="text" maxlength="60" class="mono" autocomplete="off"></div>
-    <div class="c12"><button class="btn small" type="submit">Continue</button> <a class="btn small ghost" href="/admin/certificates">Cancel</a></div>
-  </div>
-</form>
+{% call m.head('New sample report', [['Reports', '/admin/certificates'], ['New sample report', '']]) %}{% endcall %}
+<main class="apage" style="max-width:860px">
+  <div class="note gap">{{ icon('info') }}<span>A sample report shows visitors what a report looks like. It is not tied to an order, it starts with generated example values, and it is always marked “Sample report” wherever it appears.</span></div>
+  <form method="get" action="/admin/certificates/new" class="sec">
+    <header><h2>Start from a test</h2></header>
+    <div class="fgrid">
+      <label class="f c6"><span>Test from the catalog</span>
+        <select name="test" required autofocus>{% for t in tests %}<option value="{{ t.id }}">{{ t.name }}{% if t.category %} · {{ t.category }}{% endif %}</option>{% endfor %}</select></label>
+      <label class="f c3"><span>Declared amount</span><input name="amount" type="text" maxlength="40" value="10 mg" required></label>
+      <label class="f c3"><span>Lot <small>(optional)</small></span><input name="lot" type="text" maxlength="60" class="mono" autocomplete="off"></label>
+    </div>
+    <div class="savebar" style="margin-top:16px"><button class="btn" type="submit">Continue to the editor</button><a class="btn ghost" href="/admin/certificates">Cancel</a></div>
+  </form>
+</main>
 {% endblock %}

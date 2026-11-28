@@ -7,7 +7,7 @@
 {% macro password(id, name, label, kind, error, hint, link) %}
 <div class="fld{% if error %} bad{% endif %}">
   <span><label for="{{ id }}">{{ label }}</label>{% if link %}<a href="{{ link.href }}">{{ link.text }}</a>{% endif %}</span>
-  <div class="pwf"><input class="inp" id="{{ id }}" type="password" name="{{ name }}" autocomplete="{{ 'new-password' if kind == 'new' else 'current-password' }}" maxlength="200"{% if kind == 'new' %} minlength="10"{% endif %} required{% if error %} aria-invalid="true"{% endif %}{% if hint %} aria-describedby="{{ id }}-hint"{% endif %}><button class="pwt" type="button" data-pw-toggle aria-controls="{{ id }}" hidden>Show</button></div>
+  <div class="ac-pw"><input class="inp" id="{{ id }}" type="password" name="{{ name }}" autocomplete="{{ 'new-password' if kind == 'new' else 'current-password' }}" maxlength="200"{% if kind == 'new' %} minlength="10"{% endif %} required{% if error %} aria-invalid="true"{% endif %}{% if hint %} aria-describedby="{{ id }}-hint"{% endif %}><button class="ac-pwt" type="button" data-pw-toggle aria-controls="{{ id }}" hidden>Show</button></div>
   {% if hint %}<small class="hint" id="{{ id }}-hint">{{ hint }}</small>{% endif %}{{ err(error) }}
 </div>
 {% endmacro %}

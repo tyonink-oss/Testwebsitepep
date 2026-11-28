@@ -1,40 +1,36 @@
 {% extends "admin/layout.njk" %}
 {% import "admin/_macros.njk" as m %}
 {% block main %}
-<div class="adm-head">
-  <div><p class="eyebrow">Outbox</p><h1>Emails</h1></div>
-  <div class="acts">{% if smtp %}<span class="tag ok">SMTP configured</span>{% else %}<span class="tag st-act">SMTP not configured</span><a class="btn small ghost" href="/admin/settings#mail">Mail settings</a>{% endif %}</div>
-</div>
-{% if not smtp %}<p class="note warn" style="margin-bottom:20px">Messages are stored here but not delivered until an SMTP host is entered under Settings.</p>{% endif %}
+{% call m.head('Emails', [['Admin', '/admin'], ['Emails', '']]) %}{% if smtp %}<span class="tag ok">SMTP configured</span>{% else %}<span class="tag wait">SMTP not configured</span><a class="btn ghost" href="/admin/settings#mail">Mail settings</a>{% endif %}{% endcall %}
+<main class="apage">
+  {% if not smtp %}<div class="note warn gap">{{ icon('triangle-alert') }}<span>Messages are stored here but not delivered until an SMTP host is entered under Settings.</span></div>{% endif %}
+  <form class="fbar" method="get" action="/admin/emails" role="search">
+    <label class="f grow"><span>Recipient, subject or kind</span><input name="q" type="search" value="{{ f.q }}" data-search></label>
+    <label class="f"><span>State</span><select name="status" data-autosubmit><option value="">All</option>{% for s in states %}<option value="{{ s }}" {% if f.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    <button class="btn sm" type="submit">Filter</button>
+    {% if f.q or f.status %}<a class="btn sm ghost" href="/admin/emails">Reset</a>{% endif %}
+  </form>
 
-<form class="bar" method="get" action="/admin/emails" role="search">
-  <div><label for="q">Recipient, subject or kind</label><input id="q" name="q" type="search" value="{{ f.q }}" data-search></div>
-  <div><label for="status">State</label>
-    <select id="status" name="status" data-autosubmit><option value="">All</option>{% for s in states %}<option value="{{ s }}" {% if f.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
-  <button class="btn small" type="submit">Filter</button>
-  {% if f.q or f.status %}<a class="btn small ghost" href="/admin/emails">Reset</a>{% endif %}
-</form>
-
-{% if rows.length %}
-<div class="panel flush">
-  <div class="scroll-x"><table class="tbl">
-    <thead><tr><th>Date</th><th>To</th><th>Subject</th><th>Kind</th><th>State</th><th>Error</th><th></th></tr></thead>
-    <tbody>{% for e in rows %}<tr>
-      <td>{{ e.created_at | datetime }}</td>
-      <td class="clip">{{ e.to_addr }}</td>
-      <td><a href="/admin/emails/{{ e.id }}">{{ e.subject }}</a>{% if e.order_no %}<div class="sub mono"><a href="/admin/orders/{{ e.order_no }}">{{ e.order_no }}</a></div>{% endif %}</td>
-      <td class="mono">{{ e.kind }}</td>
-      <td>{{ m.mailstate(e.status) }}</td>
-      <td class="clip" title="{{ e.error }}">{{ e.error or '—' }}</td>
-      <td class="num nowrap">
-        <a class="btn small ghost" href="/admin/emails/{{ e.id }}/html" target="_blank" rel="noopener">View</a>
-        <form method="post" action="/admin/emails/{{ e.id }}/resend" class="inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn small ghost" type="submit">Resend</button></form>
-      </td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
-</div>
-{{ m.pager(pg) }}
-{% else %}
-<div class="empty"><p class="eyebrow plain">Nothing found</p><p class="muted">{% if f.q or f.status %}No message matches this filter.{% else %}No message has been created yet.{% endif %}</p></div>
-{% endif %}
+  {% if rows.length %}
+  <section class="sec flush">
+    <div class="scrollx"><table class="tbl">
+      <thead><tr><th>Date</th><th>To</th><th>Subject</th><th>Kind</th><th>State</th><th></th></tr></thead>
+      <tbody>{% for e in rows %}<tr>
+        <td class="nowrap">{{ e.created_at | datetime }}</td>
+        <td class="clip">{{ e.to_addr }}</td>
+        <td><a href="/admin/emails/{{ e.id }}">{{ e.subject }}</a>{% if e.order_no %}<div class="sub mono"><a href="/admin/orders/{{ e.order_no }}">{{ e.order_no }}</a></div>{% endif %}{% if e.error %}<div class="sub" style="color:var(--red)">{{ e.error }}</div>{% endif %}</td>
+        <td class="mono">{{ e.kind }}</td>
+        <td>{{ m.mailstate(e.status) }}</td>
+        <td class="acts">
+          <a class="btn sm ghost" href="/admin/emails/{{ e.id }}/html" target="_blank" rel="noopener">View</a>
+          <form method="post" action="/admin/emails/{{ e.id }}/resend"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm ghost" type="submit">Resend</button></form>
+        </td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {{ m.pager(pg, 'message') }}
+  {% else %}
+  <div class="empty"><b>No messages here</b>{% if f.q or f.status %}Nothing matches this filter.{% else %}No message has been created yet.{% endif %}</div>
+  {% endif %}
+</main>
 {% endblock %}

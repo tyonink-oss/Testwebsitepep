@@ -1,28 +1,40 @@
 {% extends "layout.njk" %}
+{% set mainClass = "inner" %}
 {% block main %}
-<div class="page-head"><div class="wrap"><p class="eyebrow">Send your sample</p><h1 style="margin-top:14px">How to send a sample.</h1><p class="lede">The address and your sample codes appear on your order page as soon as the payment is confirmed. This is what happens before and after.</p></div></div>
-<div class="wrap prose">
-  {% if siteImg('sample-packaging') %}<img src="{{ siteImg('sample-packaging') }}" alt="A vial packed upright in a padded box" width="1600" height="1200" loading="lazy" style="border:1px solid var(--line-2);margin-bottom:10px">{% endif %}
-  <h2>1. Order and pay</h2>
-  <p>Choose the analysis for each sample in the <a href="/tests">test catalog</a> and check out. You receive an order ID of the form <span class="mono">ORD-XXXXX</span>. Each sample in the order gets its own code, for example <span class="mono">ORD-XXXXX-1</span>.</p>
-  <h2>2. Label</h2>
-  <p>Write the sample code on a strip of tape on the vial, or on the small bag you put it in. Do not write your name. If you send several samples, the codes are how we tell them apart.</p>
-  <h2>3. What to send</h2>
-  <ul>
-    <li><b>Lyophilised peptides:</b> one sealed, unopened vial per sample. Do not reconstitute it.</li>
-    <li><b>Powders:</b> 30 mg in a sealed vial or bag.</li>
-    <li><b>Oils and solutions:</b> 1 mL in a sealed vial.</li>
-    <li><b>Tablets and capsules:</b> two units.</li>
-    <li><b>Variance testing:</b> two vials from the same lot.</li>
-  </ul>
-  <p>The exact requirement is stated on each test page.</p>
-  <h2>4. Pack</h2>
-  <p>Stand the vial upright, wrap it in padding and place it in a rigid box, not a plain envelope. Add a note with your order ID. Lyophilised material travels well at ambient temperature for normal transit times; proteins such as growth hormone should be shipped cold where possible.</p>
-  <h2>5. Ship tracked</h2>
-  <p>Use a tracked service and mark the order as shipped on your order page; a tracking number is optional. You are responsible for knowing whether the material may be posted from where you are.</p>
-  <h2>6. Follow the order</h2>
-  <p>Enter your order ID on the <a href="/track">tracking page</a> at any time. You see each step with its date: payment confirmed, sample in transit, sample received, in analysis, analysis complete, certificate issued. The target is {{ stats.target }} business days from receipt to certificate; sterility testing adds 14 days.</p>
-  <h2>After the analysis</h2>
-  <p>Remaining sample material is kept for 30 days in case a measurement has to be repeated, and is then destroyed. Samples are not returned.</p>
+<div class="wrap">
+  <div class="phead">
+    <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}<span>Send your sample</span></div>
+    <h1>How to send a sample.</h1>
+    <p class="lede">The address and your sample codes appear on your order page as soon as the payment is confirmed. This is what happens before and after.</p>
+  </div>
+  <div class="pgrid">
+    <div class="read prose">
+      <h2>1. Order and pay</h2>
+      <p>Choose the analysis for each sample in the <a href="/tests">test catalog</a> and check out. You receive an order ID of the form <span class="mono">ORD-XXXXX</span>. Each sample in the order gets its own code, for example <span class="mono">ORD-XXXXX-1</span>.</p>
+      <h2>2. Label</h2>
+      <p>Write the sample code on a strip of tape on the vial, or on the small bag you put it in. Do not write your name. If you send several samples, the codes are how we tell them apart.</p>
+      <h2>3. What to send</h2>
+      <ul>
+        <li><b>Lyophilised peptides:</b> one sealed, unopened vial per sample. Do not reconstitute it.</li>
+        <li><b>Powders:</b> 30 mg in a sealed vial or bag.</li>
+        <li><b>Oils and solutions:</b> 1 mL in a sealed vial.</li>
+        <li><b>Tablets and capsules:</b> two units.</li>
+        <li><b>Variance testing:</b> two vials from the same lot.</li>
+      </ul>
+      <p>The exact requirement is stated on each test page.</p>
+      <h2>4. Pack</h2>
+      <p>Stand the vial upright, wrap it in padding and place it in a rigid box, not a plain envelope. Add a note with your order ID. Lyophilised material travels well at ambient temperature for normal transit times; proteins such as growth hormone should be shipped cold where possible.</p>
+      <h2>5. Ship tracked</h2>
+      <p>Use a tracked service and mark the order as sent on your order page; a tracking number is optional. You are responsible for knowing whether the material may be posted from where you are.</p>
+      <h2>6. Follow the order</h2>
+      <p>Enter your order ID on the <a href="/track">tracking page</a> at any time. You see each step with its date: payment confirmed, sample in transit, sample received, in analysis, analysis complete, report issued. The target is {{ stats.target }} business days from receipt to report; sterility testing adds 14 days.</p>
+      <h2>After the analysis</h2>
+      <p>Remaining sample material is kept for 30 days in case a measurement has to be repeated, and is then destroyed. Samples are not returned.</p>
+    </div>
+    <aside>
+      <div class="card2" style="padding:0;overflow:hidden"><img src="/static/img/site/shipping.jpg" alt="A padded envelope, a zip bag with a vial and a marker" width="1400" height="930" style="width:100%;height:auto"><div style="padding:20px 24px 24px"><h3 style="margin-bottom:8px">Where does it go?</h3><p class="muted" style="font-size:.95rem">{% if S.lab_address %}{{ S.lab_address | nl2br }}{% else %}The lab address is shown on your order page after payment. Company details coming soon.{% endif %}</p></div></div>
+      <div class="card2"><h3 style="margin-bottom:8px">Already ordered?</h3><p class="muted" style="font-size:.95rem">Your order page has your sample codes and the address.</p><a class="btn sm block" href="/track" style="margin-top:16px">Track an order {{ icon('arrow-right') }}</a></div>
+    </aside>
+  </div>
 </div>
 {% endblock %}

@@ -1,0 +1,44 @@
+{% extends "admin/layout.njk" %}
+{% import "admin/_macros.njk" as m %}
+{% block main %}
+<div class="ahead">
+  <div>
+    <div class="crumb">
+      {% if d.mode == 'order' %}<a href="/admin/orders">Orders</a>{{ icon('chevron-right') }}<a href="/admin/orders/{{ order.order_no }}">{{ order.order_no }}</a>{{ icon('chevron-right') }}<a href="{{ editorUrl }}">Report</a>
+      {% else %}<a href="/admin/certificates">Reports</a>{{ icon('chevron-right') }}<a href="{{ editorUrl }}">{{ d.public_id }}</a>{% endif %}{{ icon('chevron-right') }}<span>Check and publish</span>
+    </div>
+    <h1>Check and publish <span class="chip">Not signed yet</span>{% if isDemo %} <span class="chip">Sample report</span>{% endif %}</h1>
+    {% if d.mode == 'order' %}<div class="flowbar"><span class="done"><b>Sample received</b></span><i></i><span class="done"><b>Analysed</b></span><i></i><span class="done"><b>Write report</b></span><i></i><span class="cur"><b>Check and publish</b></span></div>{% endif %}
+  </div>
+  <div class="aacts">
+    <a class="btn ghost hide-m" href="/admin/certificates/draft.pdf?key={{ d.key | urlencode }}" target="_blank" rel="noopener">{{ icon('file-text') }}Preview PDF</a>
+    <a class="btn ghost" href="{{ editorUrl }}">{{ icon('pencil-line') }}Back to editing</a>
+  </div>
+</div>
+
+<main class="confirm">
+  <div class="pv">{% include "partials/sheet.njk" %}</div>
+  <aside>
+    <section class="sec">
+      <header><h2>When you publish</h2></header>
+      <ul class="will">
+        <li>{{ icon('check') }}<span><b>{% if d.mode == 'revise' %}Revision {{ revision }} of {{ d.public_id }} is signed.{% else %}The report is signed as {{ d.public_id }}.{% endif %}</b> It cannot be edited afterwards. A mistake is corrected by a new revision, or the report is revoked.</span></li>
+        {% if d.mode == 'order' %}<li>{{ icon('check') }}<span>{% if others %}<b>Order {{ order.order_no }} stays open.</b> {{ others }} more sample{{ '' if others == 1 else 's' }} of this order wait{{ 's' if others == 1 else '' }} for a report.{% else %}<b>Order {{ order.order_no }} is marked “Report published”.</b> The customer sees the report on the order page.{% endif %}</span></li>{% endif %}
+        <li class="{% if not willEmail %}no{% endif %}">{{ icon('mail') }}<span>{% if willEmail %}<b>The customer is emailed</b> at {{ email }} with the link to the report.{% elif email %}<b>Nobody is emailed.</b> Emailing is switched off for this report.{% elif d.mode == 'record' %}<b>Nobody is emailed.</b> A sample report belongs to no order.{% else %}<b>Nobody is emailed.</b> The order has no email address.{% endif %}</span></li>
+        {% if willList != null %}<li class="{% if not willList %}no{% endif %}">{{ icon('globe') }}<span>{% if willList %}<b>Listed in the public results.</b>{% else %}<b>Not listed in the public results.</b> Anyone who has the key can still verify it.{% endif %}</span></li>{% endif %}
+        {% if d.mode == 'revise' %}<li>{{ icon('history') }}<span><b>Correction note:</b> {{ d.form.change_note }}</span></li>{% endif %}
+        <li class="{% if not hasReport %}no{% endif %}">{{ icon('file-text') }}<span>{% if hasReport %}<b>Instrument report attached</b> ({{ d.report_name or 'PDF' }}), offered on the public page.{% else %}No instrument report is attached.{% endif %}</span></li>
+      </ul>
+    </section>
+    {% if notes.length %}<div class="note">{{ icon('info') }}<span><b>Please check</b><ul>{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul></span></div>{% endif %}
+    <div class="pubcard big">
+      <div><b>{% if d.mode == 'revise' %}Sign and publish revision {{ revision }}{% else %}Sign and publish{% endif %}</b><span>Result: {{ report.overall }} · {{ report.rows.length }} result{{ '' if report.rows.length == 1 else 's' }}, {{ report.fails }} fail{{ '' if report.fails == 1 else 's' }}</span></div>
+      <form method="post" action="/admin/certificates/issue">
+        <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ d.key }}"><input type="hidden" name="stamp" value="{{ stamp }}">
+        <button class="btn lime" type="submit" data-once>{{ icon('send') }}Sign and publish</button>
+      </form>
+    </div>
+    <p class="help">Something wrong? <a class="lnk" href="{{ editorUrl }}">Go back to the editor</a>. The draft stays as it is.</p>
+  </aside>
+</main>
+{% endblock %}

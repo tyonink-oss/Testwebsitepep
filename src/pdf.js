@@ -17,10 +17,12 @@ const FONTS = {
   bold: path.join(FONT_DIR, 'geist-sans/files/geist-sans-latin-600-normal.woff'),
   mono: path.join(FONT_DIR, 'geist-mono/files/geist-mono-latin-500-normal.woff'),
 };
-// Palette. The accent is one calm colour; red appears only on a failed result.
-const INK = '#0d0f0e', INK2 = '#454842', MUTED = '#777a73', LINE = '#d9dcd4', SOFT = '#f4f5f2', WHITE = '#ffffff';
-const ACCENT = '#1f4d3f', PASS = ACCENT, FAIL = '#a3271b', FAIL_WASH = '#f6e4e1';
-const C = { ink: INK, ink2: INK2, muted: MUTED, line: LINE, soft: SOFT, accent: ACCENT, green: PASS, red: FAIL, redWash: FAIL_WASH, white: WHITE };
+// Every colour of the PDF. One calm accent; red appears only on a failed result.
+const C = {
+  ink: '#0d0f0e', ink2: '#454842', muted: '#777a73', line: '#d9dcd4', soft: '#f4f5f2', white: '#ffffff',
+  accent: '#3d8957', wash: '#e0f0e4', onAccent: '#eef6f0',
+  red: '#a3271b', redWash: '#f6e4e1',
+};
 const W = 595.28, H = 841.89, M = 40, FULL = W - 2 * M;
 const FOOT = 58;                                        // space kept free at the bottom of every page
 const BOTTOM = H - FOOT;
@@ -51,11 +53,17 @@ function drawLogo(doc, x, y, height, brand) {
 // The embedded faces are Latin subsets. A character the mono face lacks (≤ ≥) is set in the sans face;
 // what neither has is written out, so the PDF never shows a missing-glyph box.
 const SPELL = { 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta', 'Δ': 'delta ', 'μ': 'µ', '′': "'", '″': '"', '−': '-', '‑': '-', ' ': ' ', ' ': ' ', '→': '>', '←': '<', '✓': 'yes', '✗': 'no', '℃': '°C' };
-function fontFor(doc, name, text) {
-  doc.font(name);
+// Splits text into runs the mono face can set and runs it cannot (those go to the sans face).
+function monoRuns(doc, s) {
+  doc.font('mono');
   const f = doc._font && doc._font.font;
-  if (name === 'mono' && f && f.hasGlyphForCodePoint) for (const ch of text) if (!f.hasGlyphForCodePoint(ch.codePointAt(0))) return 'medium';
-  return name;
+  const runs = [];
+  for (const ch of s) {
+    const ok = !f || !f.hasGlyphForCodePoint || ch === '\n' || f.hasGlyphForCodePoint(ch.codePointAt(0));
+    const last = runs[runs.length - 1];
+    if (last && last.ok === ok) last.text += ch; else runs.push({ ok, text: ch });
+  }
+  return runs;
 }
 function clean(doc, value) {
   let s = String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '');
@@ -65,24 +73,36 @@ function clean(doc, value) {
   if (f && f.hasGlyphForCodePoint) s = Array.from(s).map((ch) => (ch === '\n' || f.hasGlyphForCodePoint(ch.codePointAt(0)) ? ch : '?')).join('');
   return s;
 }
+// For measuring, a character the mono face lacks counts as one mono cell.
+const monoShape = (doc, s) => monoRuns(doc, s).map((r) => (r.ok ? r.text : 'x'.repeat(Array.from(r.text).length))).join('');
 // Sets one run of text and returns its height.
 function put(doc, value, x, y, { font = 'sans', size = 8.5, color = C.ink, width, align = 'left', spacing = 0, upper = false, lineGap = 1.2 } = {}) {
   let s = clean(doc, value);
   if (upper) s = s.toUpperCase();
-  doc.font(fontFor(doc, font, s)).fontSize(size).fillColor(color);
   const opts = { width, align, characterSpacing: spacing, lineGap, lineBreak: width !== undefined };
+  if (font === 'mono') {
+    const runs = monoRuns(doc, s);
+    if (runs.some((r) => !r.ok)) {
+      doc.fontSize(size).fillColor(color);
+      runs.forEach((r, i) => { doc.font(r.ok ? 'mono' : 'medium'); if (i === 0) doc.text(r.text, x, y, { ...opts, continued: runs.length > 1 }); else doc.text(r.text, { ...opts, continued: i < runs.length - 1 }); });
+      return width !== undefined ? measure(doc, s, { font, size, width, spacing, lineGap }) : size * 1.2;
+    }
+  }
+  doc.font(font).fontSize(size).fillColor(color);
   doc.text(s, x, y, opts);
   return width !== undefined ? doc.heightOfString(s, opts) : size * 1.2;
 }
 function measure(doc, value, { font = 'sans', size = 8.5, width, spacing = 0, lineGap = 1.2 } = {}) {
-  const s = clean(doc, value);
-  doc.font(fontFor(doc, font, s)).fontSize(size);
+  let s = clean(doc, value);
+  if (font === 'mono') s = monoShape(doc, s);
+  doc.font(font).fontSize(size);
   return doc.heightOfString(s, { width, characterSpacing: spacing, lineGap });
 }
 function widthOf(doc, value, { font = 'sans', size = 8.5, spacing = 0, upper = false } = {}) {
   let s = clean(doc, value);
   if (upper) s = s.toUpperCase();
-  doc.font(fontFor(doc, font, s)).fontSize(size);
+  if (font === 'mono') s = monoShape(doc, s);
+  doc.font(font).fontSize(size);
   return doc.widthOfString(s, { characterSpacing: spacing });
 }
 const label = (doc, value, x, y, opts = {}) => put(doc, value, x, y, { font: 'mono', size: 6, color: C.muted, spacing: 0.55, upper: true, ...opts });
@@ -96,12 +116,16 @@ function drawQr(doc, text, x, y, size) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (data[r * n + c]) doc.rect(x + (c + quiet) * cell, y + (r + quiet) * cell, cell + 0.05, cell + 0.05).fill();
   doc.restore();
 }
-// Outcome marks: a thin outlined chip for a pass, a solid red one for a fail, grey for "reported only".
+// Outcome marks: a pass is the light wash with accent text and a faint accent border, a fail is solid red,
+// "reported only" is grey.
 function outcomeBadge(doc, outcome, xRight, y) {
   const w = 33, h = 11.5, x = xRight - w;
   if (outcome === 'FAIL') doc.roundedRect(x, y, w, h, 1.5).fill(C.red);
-  else doc.roundedRect(x + 0.3, y + 0.3, w - 0.6, h - 0.6, 1.5).lineWidth(0.6).strokeColor(outcome === 'PASS' ? C.green : C.muted).stroke();
-  put(doc, outcome, x, y + 3, { font: 'bold', size: 6, color: outcome === 'FAIL' ? C.white : outcome === 'PASS' ? C.green : C.ink2, width: w, align: 'center', spacing: 0.55 });
+  else if (outcome === 'PASS') {
+    doc.roundedRect(x, y, w, h, 1.5).fill(C.wash);
+    doc.roundedRect(x + 0.3, y + 0.3, w - 0.6, h - 0.6, 1.5).lineWidth(0.6).strokeOpacity(0.3).strokeColor(C.accent).stroke().strokeOpacity(1);
+  } else doc.roundedRect(x + 0.3, y + 0.3, w - 0.6, h - 0.6, 1.5).lineWidth(0.6).strokeColor(C.line).stroke();
+  put(doc, outcome, x, y + 3, { font: 'bold', size: 6, color: outcome === 'FAIL' ? C.white : outcome === 'PASS' ? C.accent : C.ink2, width: w, align: 'center', spacing: 0.55 });
 }
 
 // ---- sections ---------------------------------------------------------------------------------
@@ -162,8 +186,8 @@ function titleStrip(doc, R, y, ctx) {
   const sx = W - M - stripW, sy = y + ctx.d.gap + 2;
   let cx = sx;
   for (const c of cells) {
-    if (c.box) doc.rect(cx, sy, c.w, stripH).fill(R.overall === 'FAIL' ? C.red : C.green);
-    label(doc, c.label, cx + padX, sy + 9, { color: c.box ? '#dfe8e3' : C.muted });
+    if (c.box) doc.rect(cx, sy, c.w, stripH).fill(R.overall === 'FAIL' ? C.red : C.accent);
+    label(doc, c.label, cx + padX, sy + 9, { color: c.box ? C.onAccent : C.muted });
     put(doc, c.value, cx + padX, sy + 19, { font: 'bold', size: c.box ? 15 : 13, color: c.box ? C.white : C.ink });
     if (!c.box && cx > sx + cells[0].w + 0.5) vrule(doc, cx, sy, sy + stripH);
     cx += c.w;
@@ -252,7 +276,7 @@ function band(doc, R, y, ctx) {
   const key = R.vkey || 'Assigned on publish';
   while (keySize > 6.5 && widthOf(doc, key, { font: 'mono', size: keySize }) > tw) keySize -= 0.5;
   put(doc, key, tx, top + 10, { font: 'mono', size: keySize });
-  put(doc, R.signature.text, tx, top + 27, { font: 'bold', size: 7.4, color: R.signature.ok ? C.green : R.signature.kind === 'bad' ? C.red : C.ink2, width: tw });
+  put(doc, R.signature.text, tx, top + 27, { font: 'bold', size: 7.4, color: R.signature.ok ? C.accent : R.signature.kind === 'bad' ? C.red : C.ink2, width: tw });
   put(doc, `Check it at ${R.verifyHost}`, tx, top + 38.5, { size: 6.9, color: C.muted, width: tw });
   y += bandH;
   rule(doc, y);
@@ -301,7 +325,7 @@ function chromatogram(doc, R, y, ctx) {
   if (t.main) {
     doc.moveTo(t.main.x, t.pad.t).lineTo(t.main.x, t.base).dash(2, { space: 2.5 }).lineWidth(0.5).strokeColor(C.ink).stroke().undash();
     const lw = widthOf(doc, t.main.label, { font: 'mono', size: 6 });
-    put(doc, t.main.label, t.main.anchor === 'end' ? t.main.x - 6 - lw : t.main.x + 6, t.pad.t + 2, { font: 'mono', size: 6 });
+    put(doc, t.main.label, t.main.x + 6 + lw > t.w - t.pad.r ? t.main.x - 6 - lw : t.main.x + 6, t.pad.t + 2, { font: 'mono', size: 6 });
   }
   doc.restore();
   return y + boxH + 4;

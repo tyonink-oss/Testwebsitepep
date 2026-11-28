@@ -25,6 +25,7 @@ const resetPosts = rateLimiter(30, 10 * MIN);
 const TOO_MANY = 'Too many attempts from this connection. Wait a few minutes and try again.';
 const BAD_LOGIN = 'Email or password not accepted.';
 const BAD_PASSWORD = 'The current password was not accepted.';
+const NOT_CREATED = 'An account could not be created with these details. If you already have one, sign in or reset your password.';
 const PENDING_MS = 10 * MIN;
 
 // ---- session -------------------------------------------------------------------------------
@@ -100,6 +101,7 @@ router.post('/signin', noStore, (req, res) => {
   if (req.account) return res.redirect('/account');
   const c = carry(req.body);
   const email = accounts.normEmail(req.body.email);
+  delete req.session.p2;                                   // a new attempt drops a half-finished earlier one
   const view = (status, error) => authPage(req, res, 'signin', { carry: c, form: { email }, error }, status);
   if (signinFails.blocked(req.ip) || addressFails.blocked(email)) return view(429, TOO_MANY);
   const user = accounts.authenticate(email, String(req.body.password || ''));
@@ -129,9 +131,11 @@ router.post('/signup', noStore, (req, res) => {
     const user = accounts.authenticate(form.email, password);
     if (user) return passwordAccepted(req, res, user, c);
     signinFails.hit(req.ip); addressFails.hit(form.email);
-    return view(422, { error: 'An account could not be created with these details. If you already have one, sign in or reset your password.' });
+    return view(422, { error: NOT_CREATED });
   }
-  const user = accounts.createUser({ email: form.email, name: form.name, password });
+  let user;
+  try { user = accounts.createUser({ email: form.email, name: form.name, password }); }
+  catch { return view(422, { error: NOT_CREATED }); }       // two sign-ups with one address at the same moment
   accounts.sendVerification(user);
   req.flash('ok', 'Your account is ready. We sent a link to confirm your email address.');
   finish(req, res, user, c);
@@ -145,7 +149,7 @@ function pendingUser(req) {
   if (!user || !user.totp_enabled || accounts.stamp(user) !== p.v) { delete req.session.p2; return null; }
   return user;
 }
-const codePage = (req, res, data = {}, status = 200) => res.status(status).render('account/code', { title: 'Sign-in code', noindex: true, mainClass: 'inner', bodyClass: 'authp', ...data });
+const codePage = (req, res, data = {}, status = 200) => res.status(status).render('account/code', { title: 'Sign-in code', noindex: true, mainClass: 'inner', bodyClass: 'authp authstep', ...data });
 router.get('/signin/code', noStore, (req, res) => {
   if (req.account) return res.redirect('/account');
   if (!pendingUser(req)) return res.redirect('/signin');
@@ -172,7 +176,7 @@ router.post('/signout', (req, res) => {
 router.get('/signout', (req, res) => res.redirect(req.account ? '/account' : '/signin'));
 
 // ---- forgotten password ----------------------------------------------------------------------
-const forgotPage = (req, res, data = {}, status = 200) => res.status(status).render('account/forgot', { title: 'Reset your password', noindex: true, mainClass: 'inner', bodyClass: 'authp', form: {}, ...data });
+const forgotPage = (req, res, data = {}, status = 200) => res.status(status).render('account/forgot', { title: 'Reset your password', noindex: true, mainClass: 'inner', bodyClass: 'authp authstep', form: {}, ...data });
 router.get('/forgot', (req, res) => forgotPage(req, res, { form: { email: req.account ? req.account.email : '' } }));
 router.post('/forgot', (req, res) => {
   const email = accounts.normEmail(req.body.email);
@@ -184,7 +188,7 @@ router.post('/forgot', (req, res) => {
   forgotPage(req, res, { sent: email });               // the same answer whether or not the address has an account
 });
 
-const resetPage = (req, res, data = {}, status = 200) => res.status(status).render('account/reset', { title: 'Choose a new password', noindex: true, mainClass: 'inner', bodyClass: 'authp', minPassword: accounts.PASSWORD_MIN, token: req.params.token, ...data });
+const resetPage = (req, res, data = {}, status = 200) => res.status(status).render('account/reset', { title: 'Choose a new password', noindex: true, mainClass: 'inner', bodyClass: 'authp authstep', minPassword: accounts.PASSWORD_MIN, token: req.params.token, ...data });
 router.get('/reset/:token', noStore, (req, res) => {
   if (!accounts.byResetToken(req.params.token)) return resetPage(req, res, { invalid: true }, 404);
   resetPage(req, res);
@@ -206,7 +210,7 @@ router.post('/reset/:token', noStore, (req, res) => {
 
 // ---- email confirmation ----------------------------------------------------------------------
 // The link opens a page with a button; only the POST confirms. Mail scanners that follow links change nothing.
-const confirmPage = (req, res, data = {}, status = 200) => res.status(status).render('account/confirm', { title: 'Confirm your email address', noindex: true, mainClass: 'inner', bodyClass: 'authp', token: req.params.token, ...data });
+const confirmPage = (req, res, data = {}, status = 200) => res.status(status).render('account/confirm', { title: 'Confirm your email address', noindex: true, mainClass: 'inner', bodyClass: 'authp authstep', token: req.params.token, ...data });
 router.get('/account/confirm/:token', noStore, (req, res) => {
   const user = accounts.byVerifyToken(req.params.token);
   if (!user) return confirmPage(req, res, { invalid: true }, 404);

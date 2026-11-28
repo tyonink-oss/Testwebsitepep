@@ -83,10 +83,12 @@ function setPassword(user, password) {
 }
 const setName = (user, name) => run('UPDATE users SET name = ? WHERE id = ?', cleanName(name), user.id);
 
-// Removes the account. Its orders stay and remain reachable by their order ID.
+// Removes the account and the account mails kept in the outbox. Its orders stay as they are and remain
+// reachable by their order ID.
 function deleteUser(user) {
   tx(() => {
     run('UPDATE orders SET user_id = NULL WHERE user_id = ?', user.id);
+    run("DELETE FROM emails WHERE order_id IS NULL AND kind LIKE 'account!_%' ESCAPE '!' AND to_addr IN (?, ?)", user.email, user.pending_email || user.email);
     run('DELETE FROM users WHERE id = ?', user.id);
   });
 }
@@ -322,8 +324,8 @@ function profile(user) {
 
 // ---- emails: short, plain, HTML and text, no tracking ----------------------------------------
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// Ink on white, one accent for the button. The accent lives in this one constant until the final one is chosen.
-const MAIL = { ink: '#0d0f0e', accent: '#1f4d3f', muted: '#6f736c', line: '#dfe1da' };
+// Ink on white, one accent for the button.
+const MAIL = { ink: '#0d0f0e', accent: '#3d8957', muted: '#6f736c', line: '#dfe1da' };
 function emailHtml(S, heading, paragraphs, action) {
   const company = S.company_name ? [S.company_name, S.company_address, S.company_reg && `Reg. ${S.company_reg}`].filter(Boolean).map(esc).join(' · ') : 'Company details coming soon';
   const body = paragraphs.map((t) => `<p style="margin:0 0 16px">${esc(t)}</p>`).join('');

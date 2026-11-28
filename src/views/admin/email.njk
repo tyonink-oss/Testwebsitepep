@@ -1,34 +1,37 @@
 {% extends "admin/layout.njk" %}
 {% import "admin/_macros.njk" as m %}
 {% block main %}
-<div class="adm-head">
-  <div><p class="eyebrow"><a href="/admin/emails">Emails</a></p><h1 class="small">{{ email.subject }}</h1></div>
-  <div class="acts">
+<div class="ahead">
+  <div>
+    <div class="crumb"><a href="/admin/emails">Emails</a>{{ icon('chevron-right') }}<span>Message {{ email.id }}</span></div>
+    <h1 class="small">{{ email.subject }}</h1>
+  </div>
+  <div class="aacts">
     {{ m.mailstate(email.status) }}
-    <a class="btn small" href="/admin/emails/{{ email.id }}/html" target="_blank" rel="noopener">Open HTML in a new tab</a>
-    <form method="post" action="/admin/emails/{{ email.id }}/resend" class="inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/emails/{{ email.id }}"><button class="btn small ghost" type="submit">Resend</button></form>
+    <a class="btn ghost" href="/admin/emails/{{ email.id }}/html" target="_blank" rel="noopener">{{ icon('external-link') }}Open the HTML version</a>
+    <form method="post" action="/admin/emails/{{ email.id }}/resend" class="inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/emails/{{ email.id }}"><button class="btn" type="submit">Resend</button></form>
   </div>
 </div>
-<div class="cols">
-  <div>
-    <div class="panel">
+<main class="apage">
+  <div class="odet">
+    <section class="sec">
       <header><h2>Plain-text part</h2></header>
-      <pre class="pad pre">{{ email.body_text }}</pre>
-    </div>
+      <pre class="pre">{{ email.body_text }}</pre>
+    </section>
+    <aside class="stack">
+      <section class="sec">
+        <header><h2>Message</h2></header>
+        <dl class="kv">
+          <dt>Created</dt><dd>{{ email.created_at | datetime }}</dd>
+          <dt>To</dt><dd>{{ email.to_addr }}</dd>
+          <dt>Kind</dt><dd class="mono">{{ email.kind }}</dd>
+          <dt>State</dt><dd>{{ email.status }}</dd>
+          {% if email.error %}<dt>Error</dt><dd>{{ email.error }}</dd>{% endif %}
+          {% if email.order_no %}<dt>Order</dt><dd><a href="/admin/orders/{{ email.order_no }}">{{ email.order_no }}</a></dd>{% endif %}
+        </dl>
+      </section>
+      <p class="help">“stored” means SMTP was not configured when the message was created, so it was not delivered. Resending creates a new outbox entry.</p>
+    </aside>
   </div>
-  <div>
-    <div class="panel">
-      <header><h2>Message</h2></header>
-      <dl class="dl pad-x">
-        <dt>Created</dt><dd>{{ email.created_at | datetime }}</dd>
-        <dt>To</dt><dd>{{ email.to_addr }}</dd>
-        <dt>Kind</dt><dd>{{ email.kind }}</dd>
-        <dt>State</dt><dd>{{ email.status }}</dd>
-        {% if email.error %}<dt>Error</dt><dd>{{ email.error }}</dd>{% endif %}
-        {% if email.order_no %}<dt>Order</dt><dd><a href="/admin/orders/{{ email.order_no }}">{{ email.order_no }}</a></dd>{% endif %}
-      </dl>
-    </div>
-    <p class="hint">"stored" means SMTP was not configured when the message was created, so it was not delivered. Resending creates a new outbox entry.</p>
-  </div>
-</div>
+</main>
 {% endblock %}

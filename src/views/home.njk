@@ -1,4 +1,5 @@
 {% extends "layout.njk" %}
+{% macro mark(row, pass, fail) %}{% if row.outcome == 'PASS' %}<span class="ok">{{ icon('check') }}{{ pass }}</span>{% elif row.outcome == 'FAIL' %}<span class="ok no">{{ icon('x') }}{{ fail }}</span>{% endif %}{% endmacro %}
 {% block main %}
 <section class="hero">
   <div class="wrap">
@@ -20,11 +21,11 @@
         <div class="ring"></div>
         {% if hero %}
         <div class="calls l">
-          <div class="call"><small>Identity · LC-MS{% if hero.ms_result %}<span class="ok">{{ icon('check' if hero.ms_result == 'Confirmed' else 'x') }}{{ hero.ms_result }}</span>{% endif %}</small><b>{{ hero.substance }}</b><p>{% if hero.ms_observed != null and hero.ms_expected != null %}{{ hero.ms_observed }} Da measured, {{ hero.ms_expected }} expected{% else %}Intact mass compared with the expected mass{% endif %}</p></div>
-          {% if hero.content_mg != null %}
-          <div class="call"><small>Content{% if hero.content_ok != null %}<span class="ok">{{ icon('check' if hero.content_ok else 'x') }}{{ 'In spec' if hero.content_ok else 'Off label' }}</span>{% endif %}</small><b>{{ hero.content_mg | fixed(2) }}<span>mg</span></b><p>{% if hero.content_pct != null %}{{ hero.content_pct | fixed(1) }} % of the {{ hero.declared }} on the label{% else %}Quantified against a reference standard{% endif %}</p></div>
+          <div class="call"><small>Identity{% if hero.identity and hero.identity.method %} · {{ hero.identity.method }}{% endif %}{% if hero.identity %}{{ mark(hero.identity, 'Confirmed', 'Not confirmed') }}{% endif %}</small><b>{{ hero.substance }}</b><p>{% if hero.identity %}{{ hero.identity.result }} measured{% if hero.identity.spec %}, {{ hero.identity.spec }} expected{% endif %}{% else %}Declared {{ hero.declared or 'amount not stated' }}{% endif %}</p></div>
+          {% if hero.contentRow %}
+          <div class="call"><small>Content{{ mark(hero.contentRow, 'In spec', 'Out of spec') }}</small><b>{{ hero.contentRow.value }}<span>{{ hero.contentRow.unit }}</span></b><p>{% if hero.content_pct != null %}{{ hero.content_pct | fixed(1) }} % of the {{ hero.declared }} on the label{% else %}{{ hero.contentRow.spec or hero.contentRow.method or 'Quantified against a reference standard' }}{% endif %}</p></div>
           {% else %}
-          <div class="call"><small>Content</small><b>{{ hero.declared or 'Not declared' }}</b><p>Amount declared on the label</p></div>
+          <div class="call"><small>Declared</small><b>{{ hero.declared or 'Not stated' }}</b><p>Amount on the label, as declared by the customer</p></div>
           {% endif %}
         </div>
         {% else %}
@@ -36,9 +37,13 @@
         <div class="vial"><img src="/static/img/site/vial-cutout.webp" alt="A glass sample vial with white powder" width="674" height="1500"></div>
         {% if hero %}
         <div class="calls r">
-          <div class="call"><small>Purity · HPLC{% if hero.purity_ok != null %}<span class="ok">{{ icon('check' if hero.purity_ok else 'x') }}{{ 'In spec' if hero.purity_ok else 'Below spec' }}</span>{% endif %}</small><b>{{ hero.purity | fixed(2) }}<span>%</span></b><p>{% if hero.main_rt != null %}Main peak at {{ hero.main_rt | fixed(2) }} min{% if hero.wavelength %}, {{ hero.wavelength }} nm{% endif %}{% else %}Main peak as a share of the UV signal{% endif %}</p></div>
+          {% if hero.purityRow %}
+          <div class="call"><small>Purity · HPLC{{ mark(hero.purityRow, 'In spec', 'Below spec') }}</small><b>{{ hero.purityRow.value }}<span>{{ hero.purityRow.unit }}</span></b><p>{% if hero.main_rt != null %}Main peak at {{ hero.main_rt | fixed(2) }} min{% if hero.wavelength %}, {{ hero.wavelength }} nm{% endif %}{% else %}{{ hero.purityRow.spec or hero.purityRow.method or 'Main peak as a share of the UV signal' }}{% endif %}</p></div>
+          {% else %}
+          <div class="call"><small>Result{% if hero.overall == 'PASS' %}<span class="ok">{{ icon('check') }}Pass</span>{% elif hero.overall == 'FAIL' %}<span class="ok no">{{ icon('x') }}Fail</span>{% endif %}</small><b>{{ hero.identified or hero.overall }}</b><p>{{ hero.verdict_text }}</p></div>
+          {% endif %}
           {% if hero.endotoxin %}
-          <div class="call"><small>Endotoxin · LAL<span class="ok">{{ icon('check' if hero.endotoxin.result == 'Pass' else 'x') }}{{ hero.endotoxin.result }}</span></small><b>{% if hero.endotoxin.below_loq %}&lt; {% endif %}{{ hero.endotoxin.value | fixed(2) }}<span>EU/mg</span></b><p>Optional add-on test</p></div>
+          <div class="call"><small>Endotoxin{% if hero.endotoxin.method %} · {{ hero.endotoxin.method }}{% endif %}{{ mark(hero.endotoxin, 'Pass', 'Fail') }}</small><b>{{ hero.endotoxin.value }}<span>{{ hero.endotoxin.unit }}</span></b><p>Optional add-on test</p></div>
           {% else %}
           <div class="call"><small>Optional</small><b>+{{ stats.addons }}<span>add-ons</span></b><p>Endotoxin, sterility, heavy metals and more</p></div>
           {% endif %}
@@ -109,9 +114,9 @@
       {% if hero.is_demo %}<span class="sampletag">SAMPLE REPORT</span>{% endif %}
       <div class="doc-top"><div><small>Certificate of analysis</small><h3>{{ hero.substance }}{% if hero.declared %} {{ hero.declared }}{% endif %}</h3><span class="mono">{{ hero.public_id }} · issued {{ hero.issued_at | date }}</span></div>{% if sigValid %}<span class="pillok">{{ icon('shield-check') }}Signature valid</span>{% endif %}</div>
       <div class="kpis">
-        <div class="kpi"><small>Purity</small><b>{{ hero.purity | fixed(2) }}<span>%</span></b><i>{% if hero.purity_ok == true %}Within spec{% elif hero.purity_ok == false %}Below spec{% else %}HPLC{% endif %}</i></div>
-        <div class="kpi"><small>Content</small>{% if hero.content_mg != null %}<b>{{ hero.content_mg | fixed(2) }}<span>mg</span></b><i>{% if hero.content_pct != null %}{{ hero.content_pct | fixed(1) }} % of label{% else %}Per vial{% endif %}</i>{% else %}<b>n/a</b><i>Not measured</i>{% endif %}</div>
-        <div class="kpi"><small>Identity</small>{% if hero.ms_observed != null %}<b>{{ hero.ms_observed }}<span>Da</span></b>{% else %}<b>LC-MS</b>{% endif %}<i>{{ hero.ms_result or 'Not reported' }}</i></div>
+        <div class="kpi"><small>Purity</small>{% if hero.purityRow %}<b>{{ hero.purityRow.value }}<span>{{ hero.purityRow.unit }}</span></b><i>{% if hero.purityRow.outcome == 'PASS' %}Within spec{% elif hero.purityRow.outcome == 'FAIL' %}Below spec{% else %}As measured{% endif %}</i>{% else %}<b>n/a</b><i>Not tested</i>{% endif %}</div>
+        <div class="kpi"><small>Content</small>{% if hero.contentRow %}<b>{{ hero.contentRow.value }}<span>{{ hero.contentRow.unit }}</span></b><i>{% if hero.content_pct != null %}{{ hero.content_pct | fixed(1) }} % of label{% else %}As measured{% endif %}</i>{% else %}<b>n/a</b><i>Not tested</i>{% endif %}</div>
+        <div class="kpi"><small>Identity</small>{% if hero.identity %}<b>{{ hero.identity.value }}<span>{{ hero.identity.unit }}</span></b><i>{% if hero.identity.outcome == 'PASS' %}Confirmed{% elif hero.identity.outcome == 'FAIL' %}Not confirmed{% else %}As measured{% endif %}</i>{% else %}<b>n/a</b><i>Not tested</i>{% endif %}</div>
       </div>
       {% if chart %}
       <div class="chart"><div class="chart-top"><span>HPLC-UV · {{ chart.wavelength }} NM</span><span>SIGNAL, % OF MAIN PEAK</span></div>

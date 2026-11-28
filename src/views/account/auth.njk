@@ -22,7 +22,7 @@
       <form method="post" action="/signup">
         <input type="hidden" name="next" value="{{ carry.next }}"><input type="hidden" name="order" value="{{ carry.order }}">
         <label class="fld{% if errors.email %} bad{% endif %}"><span>Email address</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="username" maxlength="160" required{% if errors.email %} aria-invalid="true"{% endif %}{% if not form.email %} autofocus{% endif %}>{{ m.err(errors.email) }}</label>
-        <label class="fld"><span>Name <i class="opt">optional</i></span><input class="inp" type="text" name="name" value="{{ form.name }}" autocomplete="name" maxlength="80"></label>
+        <label class="fld"><span>Name <i class="ac-opt">optional</i></span><input class="inp" type="text" name="name" value="{{ form.name }}" autocomplete="name" maxlength="80"></label>
         {{ m.password('pw', 'password', 'Password', 'new', errors.password, 'At least ' ~ minPassword ~ ' characters. A sentence works well.') }}
         <button class="btn lime block" type="submit">Create account {{ icon('arrow-right') }}</button>
       </form>
@@ -30,7 +30,7 @@
       <div class="or">or without an account</div>
       <form method="get" action="/track">
         <div class="fld"><span><label for="trk">Track an order with its ID</label></span>
-          <div class="row2"><input class="inp mono" id="trk" type="text" name="id" placeholder="ORD-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required><button class="btn" type="submit">Track</button></div>
+          <div class="ac-row"><input class="inp mono" id="trk" type="text" name="id" placeholder="ORD-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required><button class="btn" type="submit">Track</button></div>
         </div>
       </form>
 {% endblock %}

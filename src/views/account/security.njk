@@ -2,7 +2,7 @@
 {% import "account/_m.njk" as m %}
 {% block heading %}<h1>Security</h1><p class="lede">Your password, two-factor sign-in and the account itself.</p>{% endblock %}
 {% block content %}
-      <div class="stack">
+      <div class="ac-stack">
         <div class="card2" id="password">
           <h3>Password</h3>
           <form method="post" action="/account/security/password">
@@ -17,31 +17,31 @@
 {% if recoveryCodes %}
           <div class="note" role="status">{{ icon('shield-check') }}<span><b>Two-factor sign-in is on.</b> From now on, signing in asks for a code from your app.</span></div>
           <p><b>Save these recovery codes now.</b> Each one works once if you cannot use your app. They are not shown again.</p>
-          <ul class="codes">{% for c in recoveryCodes %}<li>{{ c }}</li>{% endfor %}</ul>
+          <ul class="ac-codes">{% for c in recoveryCodes %}<li>{{ c }}</li>{% endfor %}</ul>
           <a class="btn" href="/account/security">I have saved them</a>
 {% elif totpOn %}
-          <p class="cur"><b>Authenticator app</b><span class="sts done">On</span></p>
+          <p class="ac-cur"><b>Authenticator app</b><span class="sts done">On</span></p>
           <p>Signing in asks for a six-digit code from your app. {{ recoveryLeft }} recovery code{{ '' if recoveryLeft == 1 else 's' }} left.</p>
-          <form method="post" action="/account/security/2fa/disable" class="sep">
+          <form method="post" action="/account/security/2fa/disable" class="ac-sep">
             {{ m.password('cp-2fa', 'current_password', 'Current password', 'current', errors.totp_password, 'Needed to switch two-factor sign-in off.') }}
             <button class="btn ghost" type="submit">Switch off</button>
           </form>
 {% elif totpPending %}
           <p>Scan the code with an authenticator app (for example Aegis, Google Authenticator or 1Password), then enter the six digits the app shows.</p>
-          <div class="tfa">
-            <div class="q">{{ qrSvg | safe }}</div>
+          <div class="ac-tfa">
+            <div class="ac-qr">{{ qrSvg | safe }}</div>
             <div>
-              <p class="k">Cannot scan? Enter this key in the app:</p>
-              <p class="secret">{{ secret }}</p>
+              <p class="ac-k">Cannot scan? Enter this key in the app:</p>
+              <p class="ac-secret">{{ secret }}</p>
               <form method="post" action="/account/security/2fa/confirm">
-                <label class="fld{% if errors.code %} bad{% endif %}"><span>Six-digit code</span><input class="inp mono code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000000" required{% if errors.code %} aria-invalid="true"{% endif %}>{{ m.err(errors.code) }}</label>
+                <label class="fld{% if errors.code %} bad{% endif %}"><span>Six-digit code</span><input class="inp mono ac-otp" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000000" required{% if errors.code %} aria-invalid="true"{% endif %}>{{ m.err(errors.code) }}</label>
                 <button class="btn" type="submit">Switch on</button>
               </form>
               <form method="post" action="/account/security/2fa/cancel"><button class="btn ghost sm" type="submit">Cancel setup</button></form>
             </div>
           </div>
 {% else %}
-          <p class="cur"><b>Authenticator app</b><span class="sts run">Off</span></p>
+          <p class="ac-cur"><b>Authenticator app</b><span class="sts run">Off</span></p>
           <p>Add a second step to signing in: a six-digit code from an authenticator app on your phone.</p>
           <form method="post" action="/account/security/2fa/start">
             {{ m.password('cp-2fa', 'current_password', 'Current password', 'current', errors.totp_password, 'Needed to start the setup.') }}
@@ -52,7 +52,7 @@
 
         <div class="card2" id="delete">
           <h3>Delete account</h3>
-          <p>Deleting removes your name, email address and password. Your orders and reports are not deleted: they stay reachable with their order and report IDs, as for any guest order.</p>
+          <p>Deleting removes your name, email address and password. Your orders and reports are not deleted: they stay reachable with their order and report IDs, as for any guest order, and each order keeps the contact address it was placed with.</p>
           <form method="post" action="/account/delete">
             {{ m.password('cp-del', 'current_password', 'Current password', 'current', errors.delete_password) }}
             <label class="agree ck"><input type="checkbox" name="confirm" value="1" required><span class="cb">{{ icon('check') }}</span><span>I understand that this cannot be undone.</span></label>

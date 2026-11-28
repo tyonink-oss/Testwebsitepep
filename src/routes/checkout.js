@@ -174,7 +174,8 @@ function orderView(order, req) {
     flow: orders.FLOW, labels: orders.LABELS, headline: HEADLINE[order.status], pill: PILL[order.status], coin: COIN[order.pay_asset] || '',
     payQr: uri ? qr.svg(uri, { fg: '#0c0d0b', bg: '#ffffff', quiet: 1 }) : '', placeholders: S.wallets_are_placeholders === '1',
     justPlaced: req.query.placed === '1', cancelledPay: req.query.cancelled === '1',
-    canChoosePublic: !ended && order.status !== 'certificate_issued',
+    canChoosePublic: !ended && order.status !== 'certificate_issued', anyReport: samples.some((s) => s.report),
+    rateText: order.pay_rate && Number(order.pay_rate) > 0 ? `$${Number(order.pay_rate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '',
     guest: !order.user_id && !req.user, mine: !!(req.user && order.user_id === req.user.id),
     example: store.certificateRows({ publicOnly: true, limit: 40 }).find((r) => r.is_demo && r.status === 'active') || null,
   };

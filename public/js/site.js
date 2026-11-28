@@ -84,15 +84,18 @@
   });
 
   // ---- copy buttons ---------------------------------------------------------------------------
+  function legacyCopy(text) {
+    var ta = doc.createElement('textarea'), ok = false;
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    doc.body.appendChild(ta); ta.select();
+    try { ok = doc.execCommand('copy'); } catch (err) { ok = false; }
+    doc.body.removeChild(ta);
+    return ok;
+  }
   function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
-    return new Promise(function (resolve, reject) {
-      var ta = doc.createElement('textarea');
-      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-      doc.body.appendChild(ta); ta.select();
-      try { doc.execCommand('copy') ? resolve() : reject(new Error('copy failed')); } catch (err) { reject(err); }
-      doc.body.removeChild(ta);
-    });
+    var old = function () { return legacyCopy(text) ? Promise.resolve() : Promise.reject(new Error('copy failed')); };
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).catch(old);
+    return old();
   }
   doc.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-copy]') : null;

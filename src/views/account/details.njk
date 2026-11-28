@@ -1,22 +1,22 @@
 {% extends "account/_area.njk" %}
 {% import "account/_m.njk" as m %}
-{% block heading %}<h1>Details</h1><p class="lede">Your name and the email address you sign in with. Nothing else is stored.</p>{% endblock %}
+{% block heading %}<h1>Details</h1><p class="lede">Your name and the email address you sign in with.</p>{% endblock %}
 {% block content %}
-      <div class="stack">
+      <div class="ac-stack">
         <div class="card2">
           <h3>Name</h3>
           <form method="post" action="/account/details">
-            <label class="fld"><span>Name <i class="opt">optional</i></span><input class="inp" type="text" name="name" value="{{ me.name }}" autocomplete="name" maxlength="80"></label>
+            <label class="fld"><span>Name <i class="ac-opt">optional</i></span><input class="inp" type="text" name="name" value="{{ me.name }}" autocomplete="name" maxlength="80"></label>
             <button class="btn" type="submit">Save</button>
           </form>
         </div>
 
         <div class="card2" id="email">
           <h3>Email address</h3>
-          <p class="cur"><b>{{ me.email }}</b>{% if me.verified %}<span class="sts done">Confirmed</span>{% else %}<span class="sts wait">Not confirmed yet</span>{% endif %}</p>
+          <p class="ac-cur"><b>{{ me.email }}</b>{% if me.verified %}<span class="sts done">Confirmed</span>{% else %}<span class="sts wait">Not confirmed yet</span>{% endif %}</p>
           {% if me.pending_email %}
           <div class="note warn">{{ icon('mail') }}<span><b>Waiting for confirmation of {{ me.pending_email }}.</b> Open the link we sent to that address. Until then your account keeps using {{ me.email }}.</span></div>
-          <div class="btnrow">
+          <div class="ac-btns">
             <form method="post" action="/account/details/verify"><button class="btn ghost sm" type="submit">Send the link again</button></form>
             <form method="post" action="/account/details/email/cancel"><button class="btn ghost sm" type="submit">Cancel the change</button></form>
           </div>
@@ -24,7 +24,7 @@
           <p>Confirm the address with the link we sent you. Orders placed with it as a guest are then added to your account automatically.</p>
           <form method="post" action="/account/details/verify"><button class="btn ghost sm" type="submit">Send the link again</button></form>
           {% endif %}
-          <form method="post" action="/account/details/email" class="sep">
+          <form method="post" action="/account/details/email" class="ac-sep">
             <label class="fld{% if errors.email %} bad{% endif %}"><span>New email address</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="email" maxlength="160" required{% if errors.email %} aria-invalid="true"{% endif %}>{{ m.err(errors.email) }}</label>
             {{ m.password('cp-email', 'current_password', 'Current password', 'current', errors.current_password, 'Needed to change the address.') }}
             <button class="btn" type="submit">Change email address</button>

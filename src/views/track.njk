@@ -1,25 +1,21 @@
 {% extends "layout.njk" %}
-{% block head %}<link rel="stylesheet" href="/static/css/cert.css?v=21">{% endblock %}
+{% set mainClass = "inner" %}
 {% block main %}
-<section class="verify-hero">
-  <div class="wrap">
-    <p class="eyebrow">Order tracking // no account needed</p>
-    <h1 style="margin-top:18px"><span data-scramble>Track an order</span></h1>
-    <p class="lede">Enter the order ID you received at checkout. You will see every step with its date, from payment to the issued certificate.</p>
-    <form class="vform fr" action="/track" method="get">
-      <span class="pr" aria-hidden="true">&gt;</span>
-      <label class="sr" for="tid">Order ID</label>
-      <input id="tid" name="id" type="text" value="{{ query }}" placeholder="ORD-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus>
-      <button type="submit">Track →</button>
-    </form>
-    {% if notFound %}<p class="msg" role="alert">No order matches “{{ query }}”. Order IDs have the form ORD-XXXXX and never contain the letters I, L, O or the digits 0 and 1.</p>{% endif %}
-    {% if error %}<p class="msg" role="alert">{{ error }}</p>{% endif %}
+<div class="wrap">
+  <div class="vhero">
+    <span class="kick">Track</span>
+    <h1 style="margin-top:14px">Where is my order?</h1>
+    <p class="lede">Enter the order ID you received when you ordered. You see every step with its date, from payment to the signed report.</p>
+    <form class="vform" action="/track" method="get">{{ icon('package-search') }}<label class="sr" for="tid">Order ID</label><input id="tid" name="id" type="text" value="{{ query }}" placeholder="ORD-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required{% if notFound or error %} aria-invalid="true" aria-describedby="tmsg"{% endif %}><button class="btn lime" type="submit">Track {{ icon('arrow-right') }}</button></form>
+    {% if notFound %}<div class="note warn vmsg" id="tmsg" role="alert">{{ icon('circle-alert') }}<span><b>No order matches “{{ query }}”.</b> An order ID looks like ORD-XXXXX: five characters after the dash, never the letters I, L or O and never the digits 0 or 1. Capitals, spaces and the dash do not matter.</span></div>{% endif %}
+    {% if error %}<div class="note warn vmsg" id="tmsg" role="alert">{{ icon('circle-alert') }}<span>{{ error }}</span></div>{% endif %}
+    <div class="vhint"><span>{{ icon('user-round-x') }}No account needed</span><span>{{ icon('key-round') }}The order ID is all you need</span><span>{{ icon('eye-off') }}Shows no personal details</span></div>
   </div>
-</section>
-<section>
-  <div class="wrap two">
-    <div><p class="eyebrow">Looking for a result?</p><h2 style="margin:14px 0 18px">Certificates have their own ID.</h2><p class="lede">Once your analysis is issued, the certificate ID appears on your order page. Anyone you share it with can check it.</p><p style="margin-top:22px"><a class="link" href="/verify">Verify a certificate →</a></p></div>
-    <div><p class="eyebrow">Not ordered yet?</p><h2 style="margin:14px 0 18px">Start with a test.</h2><p class="lede">Choose the substance, pay, and you receive the address and a sample code within minutes.</p><p style="margin-top:22px"><a class="link" href="/tests">Open the test catalog →</a></p></div>
+
+  <div class="three">
+    <div class="card2"><span class="ic">{{ icon('badge-check') }}</span><h3>Looking for a result?</h3><p>A report has its own ID. It is shown on your order page once the report is issued, and anyone you share it with can check it.</p><p style="margin-top:14px"><a class="link" href="/verify">Verify a report {{ icon('arrow-up-right') }}</a></p></div>
+    <div class="card2"><span class="ic">{{ icon('user-round') }}</span><h3>Ordered with an account?</h3><p>Your orders and reports are listed there, so you do not need to keep the order IDs.</p><p style="margin-top:14px"><a class="link" href="{{ '/account' if user else '/signin' }}">{{ 'Open my account' if user else 'Sign in' }} {{ icon('arrow-up-right') }}</a></p></div>
+    <div class="card2"><span class="ic">{{ icon('flask-conical') }}</span><h3>Not ordered yet?</h3><p>Choose a test, pay, and you get the lab address and a code for each sample.</p><p style="margin-top:14px"><a class="link" href="/tests">Open the test catalog {{ icon('arrow-up-right') }}</a></p></div>
   </div>
-</section>
+</div>
 {% endblock %}
