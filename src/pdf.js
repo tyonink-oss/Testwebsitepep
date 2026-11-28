@@ -23,6 +23,8 @@ const C = {
   accent: '#3d8957', wash: '#e0f0e4', onAccent: '#eef6f0',
   red: '#a3271b', redWash: '#f6e4e1',
 };
+// Corner radii in points: the soft line style of the site, kept small enough to read as a document.
+const RADIUS = { box: 6, chip: 2.5 };
 const W = 595.28, H = 841.89, M = 40, FULL = W - 2 * M;
 const FOOT = 58;                                        // space kept free at the bottom of every page
 const BOTTOM = H - FOOT;
@@ -120,11 +122,11 @@ function drawQr(doc, text, x, y, size) {
 // "reported only" is grey.
 function outcomeBadge(doc, outcome, xRight, y) {
   const w = 33, h = 11.5, x = xRight - w;
-  if (outcome === 'FAIL') doc.roundedRect(x, y, w, h, 1.5).fill(C.red);
+  if (outcome === 'FAIL') doc.roundedRect(x, y, w, h, RADIUS.chip).fill(C.red);
   else if (outcome === 'PASS') {
-    doc.roundedRect(x, y, w, h, 1.5).fill(C.wash);
-    doc.roundedRect(x + 0.3, y + 0.3, w - 0.6, h - 0.6, 1.5).lineWidth(0.6).strokeOpacity(0.3).strokeColor(C.accent).stroke().strokeOpacity(1);
-  } else doc.roundedRect(x + 0.3, y + 0.3, w - 0.6, h - 0.6, 1.5).lineWidth(0.6).strokeColor(C.line).stroke();
+    doc.roundedRect(x, y, w, h, RADIUS.chip).fill(C.wash);
+    doc.roundedRect(x + 0.3, y + 0.3, w - 0.6, h - 0.6, RADIUS.chip).lineWidth(0.6).strokeOpacity(0.3).strokeColor(C.accent).stroke().strokeOpacity(1);
+  } else doc.roundedRect(x + 0.3, y + 0.3, w - 0.6, h - 0.6, RADIUS.chip).lineWidth(0.6).strokeColor(C.line).stroke();
   put(doc, outcome, x, y + 3, { font: 'bold', size: 6, color: outcome === 'FAIL' ? C.white : outcome === 'PASS' ? C.accent : C.ink2, width: w, align: 'center', spacing: 0.55 });
 }
 
@@ -150,8 +152,8 @@ function header(doc, R, y) {
   for (const t of R.tags.slice().reverse()) {
     const tw = widthOf(doc, t.text, { font: 'mono', size: 5.6, spacing: 0.5, upper: true }) + 10;
     tx -= tw;
-    if (t.kind === 'bad') doc.roundedRect(tx, y + 8.8, tw, 10.6, 1.5).fill(C.red);
-    else doc.roundedRect(tx, y + 8.8, tw, 10.6, 1.5).lineWidth(0.6).strokeColor(C.ink).stroke();
+    if (t.kind === 'bad') doc.roundedRect(tx, y + 8.8, tw, 10.6, RADIUS.chip).fill(C.red);
+    else doc.roundedRect(tx, y + 8.8, tw, 10.6, RADIUS.chip).lineWidth(0.6).strokeColor(C.ink).stroke();
     put(doc, t.text, tx + 5, y + 11.7, { font: 'mono', size: 5.6, color: t.kind === 'bad' ? C.white : C.ink, spacing: 0.5, upper: true });
     tx -= 5;
   }
@@ -169,7 +171,7 @@ function notice(doc, R, y) {
   if (!text) return y;
   const bad = R.state === 'revoked' || R.state === 'invalid';
   const h = measure(doc, text, { font: 'medium', size: 8, width: FULL - 20 }) + 11;
-  doc.rect(M, y + 8, FULL, h).lineWidth(0.6).fillAndStroke(bad ? C.redWash : C.soft, bad ? C.red : C.ink);
+  doc.roundedRect(M, y + 8, FULL, h, RADIUS.box).lineWidth(0.6).fillAndStroke(bad ? C.redWash : C.soft, bad ? C.red : C.ink);
   put(doc, text, M + 10, y + 13.5, { font: 'medium', size: 8, color: bad ? C.red : C.ink, width: FULL - 20 });
   return y + h + 8;
 }
@@ -186,14 +188,14 @@ function titleStrip(doc, R, y, ctx) {
   const sx = W - M - stripW, sy = y + ctx.d.gap + 2;
   let cx = sx;
   for (const c of cells) {
-    // a copy that is revoked or did not verify never shows a coloured verdict
-    if (c.box) doc.rect(cx, sy, c.w, stripH).fill(R.state === 'invalid' || R.state === 'revoked' ? C.ink2 : R.overall === 'FAIL' ? C.red : C.accent);
+    // a copy that is revoked or did not verify never shows a coloured verdict; the fill follows the rounded strip
+    if (c.box) doc.save().roundedRect(sx, sy, stripW, stripH, RADIUS.box).clip().rect(cx, sy, c.w, stripH).fill(R.state === 'invalid' || R.state === 'revoked' ? C.ink2 : R.overall === 'FAIL' ? C.red : C.accent).restore();
     label(doc, c.label, cx + padX, sy + 9, { color: c.box ? C.onAccent : C.muted });
     put(doc, c.value, cx + padX, sy + 19, { font: 'bold', size: c.box ? 15 : 13, color: c.box ? C.white : C.ink });
     if (!c.box && cx > sx + cells[0].w + 0.5) vrule(doc, cx, sy, sy + stripH);
     cx += c.w;
   }
-  doc.rect(sx, sy, stripW, stripH).lineWidth(0.6).strokeColor(C.line).stroke();
+  doc.roundedRect(sx, sy, stripW, stripH, RADIUS.box).lineWidth(0.6).strokeColor(C.line).stroke();
 
   // title and numbers, left
   const tw = FULL - stripW - 18;
@@ -307,7 +309,7 @@ function chromatogram(doc, R, y, ctx) {
   const { sheetTrace } = require('./chromatogram');
   const t = sheetTrace(R.hplc, FULL - 20, ctx.d.chart);
   y += 2;
-  doc.rect(M, y, FULL, boxH).lineWidth(0.6).strokeColor(C.line).stroke();
+  doc.roundedRect(M, y, FULL, boxH, RADIUS.box).lineWidth(0.6).strokeColor(C.line).stroke();
   label(doc, `Chromatogram · HPLC-UV ${t.wavelength} nm${t.source !== 'instrument' ? ' · drawn from the peak table' : ''}`, M + 10, y + 8);
   label(doc, 'Signal, % of main peak', M + 10, y + 8, { width: FULL - 20, align: 'right' });
   doc.save().translate(M + 10, y + 19);

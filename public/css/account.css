@@ -1,4 +1,3 @@
-/* lines: sharp (corner radii of 3 to 6 px) */
 /* Customer accounts: what the sign-in pages and the account area need on top of site.css.
    No colours of its own: ink, white, greys and the accent all come from the variables of site.css,
    and every corner radius comes from its radius variables (--R, --r2, --inr, --pill).

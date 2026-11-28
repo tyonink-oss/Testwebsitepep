@@ -42,14 +42,14 @@ function layout(S, heading, bodyHtml, preheader = '') {
 <span style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER}"><tr><td align="center" style="padding:28px 14px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid ${LINE};border-top:3px solid ${INK}">
-<tr><td style="padding:20px 32px;border-bottom:1px solid ${LINE};font-family:${FONT};font-size:19px;font-weight:bold;letter-spacing:-.02em;color:${INK}"><span style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:4px;background:${ACCENT};color:#ffffff;font-size:14px;text-align:center;vertical-align:1px">&#10003;</span>&nbsp; ${esc(S.brand_name)}</td></tr>
+<tr><td style="padding:20px 32px;border-bottom:1px solid ${LINE};font-family:${FONT};font-size:19px;font-weight:bold;letter-spacing:-.02em;color:${INK}"><span style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:10px;background:${ACCENT};color:#ffffff;font-size:14px;text-align:center;vertical-align:1px">&#10003;</span>&nbsp; ${esc(S.brand_name)}</td></tr>
 <tr><td style="padding:30px 32px 10px"><h1 style="margin:0 0 16px;font-family:${FONT};font-size:24px;line-height:1.2;letter-spacing:-.02em;font-weight:bold;color:${INK}">${esc(heading)}</h1>${bodyHtml}</td></tr>
 <tr><td style="padding:18px 32px 24px;border-top:1px solid ${LINE};background:${PAPER};color:${MUTED};font-size:12px;line-height:1.5">${esc(S.brand_name)} is an independent testing laboratory. We do not sell, manufacture or distribute any compounds.<br>${esc(companyLine(S))}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 const p = (html) => `<p style="margin:0 0 16px">${html}</p>`;
 const mono = (s) => `<span style="font-family:${MONO};font-size:14px">${esc(s)}</span>`;
-const button = (href, label) => `<p style="margin:22px 0 24px"><a href="${esc(href)}" style="display:inline-block;background:${INK};color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:4px;font-family:${FONT};font-size:15px;font-weight:bold">${esc(label)}</a></p>`;
+const button = (href, label) => `<p style="margin:22px 0 24px"><a href="${esc(href)}" style="display:inline-block;background:${INK};color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:10px;font-family:${FONT};font-size:15px;font-weight:bold">${esc(label)}</a></p>`;
 const kv = (rows) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-top:1px solid ${INK}">${rows.map(([k, v]) => `<tr><td style="padding:9px 12px 9px 0;border-bottom:1px solid ${LINE};color:${MUTED};font-size:13px;width:34%;vertical-align:top">${esc(k)}</td><td style="padding:9px 0;border-bottom:1px solid ${LINE};word-break:break-word">${v}</td></tr>`).join('')}</table>`;
 const reportUrl = (id) => `${config.BASE_URL}/verify/${id}`;
 const site = () => config.BASE_URL.replace(/^https?:\/\//, '');

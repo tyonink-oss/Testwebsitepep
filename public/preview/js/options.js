@@ -6,7 +6,7 @@
   var q = new URLSearchParams(location.search);
   function read(k, d) { var v = q.get(k); if (v) return v; try { return localStorage.getItem('vd2-' + k) || d; } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem('vd2-' + k, v); } catch (e) { /* storage unavailable: the choice lasts for this page */ } }
-  var accent = read('accent', 'sage'), lines = read('lines', 'sharp');
+  var accent = read('accent', 'sage'), lines = read('lines', 'soft');
   function applyLines(v) {
     document.querySelectorAll('link[rel="stylesheet"]').forEach(function (l) {
       var h = l.getAttribute('href'); if (!h) return;
