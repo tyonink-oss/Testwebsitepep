@@ -16,7 +16,7 @@
         <h3>Add an order with its ID</h3>
         <p>Ordered without signing in? Enter the order ID from your confirmation and the order joins this account.</p>
         <form method="post" action="/account/orders/attach">
-          <div class="fld"><span><label for="oid">Order ID</label></span>
+          <div class="fld{% if errors.order %} bad{% endif %}"><span><label for="oid">Order ID</label></span>
             <div class="row2"><input class="inp mono" id="oid" type="text" name="order" value="{{ form.order }}" placeholder="ORD-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required{% if errors.order %} aria-invalid="true"{% endif %}><button class="btn" type="submit">Add order</button></div>
             {{ m.err(errors.order) }}
           </div>

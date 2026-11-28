@@ -1,40 +1,64 @@
 {% extends "layout.njk" %}
+{% set mainClass = "inner" %}
 {% block main %}
-<div class="page-head"><div class="wrap"><p class="crumbs"><a href="/cart">Your order</a><span>/</span>Checkout</p><h1>Checkout</h1></div></div>
 <div class="wrap">
-<form class="cart" method="post" action="/checkout" novalidate>
-  <div>
-    {% if errors | length %}<div class="errors" role="alert">Please correct the highlighted fields.</div>{% endif %}
-    <fieldset>
-      <legend><span class="eyebrow">01</span>Contact <span class="opt" style="margin-left:auto">optional</span></legend>
-      <div class="field {% if errors.email %}bad{% endif %}"><label for="f-email">Email address</label><input id="f-email" name="email" type="email" value="{{ form.email }}" autocomplete="email" placeholder="Leave empty to stay anonymous">{% if errors.email %}<div class="err">{{ errors.email }}</div>{% endif %}</div>
-      <p class="hint">With an email you get the confirmation, shipping instructions and status updates in your inbox. Without one, everything is on your order page: you only need to keep the order ID.</p>
-      <div class="field" style="margin-top:18px"><label for="f-notes">Note for the laboratory <span class="opt">optional</span></label><textarea id="f-notes" name="notes" style="min-height:80px">{{ form.notes }}</textarea></div>
-    </fieldset>
-    <fieldset>
-      <legend><span class="eyebrow">02</span>Payment</legend>
-      {% if m.any %}
-      <div class="pay-opts">
-        {% for c in m.crypto %}<label class="pay-opt"><input type="radio" name="method" value="crypto:{{ c.asset }}" {% if form.method == 'crypto:' + c.asset %}checked{% endif %}><span><b>{{ c.name }} ({{ c.asset }})</b><small>{% if c.asset == 'BTC' %}Amount fixed at the current rate when you place the order.{% else %}1 {{ c.asset }} = $1.00. You pay an exact amount a few cents below the total.{% endif %}</small></span><span class="net">{{ c.network }}</span></label>{% endfor %}
-        {% if m.card %}<label class="pay-opt"><input type="radio" name="method" value="card" {% if form.method == 'card' %}checked{% endif %}><span><b>Card</b><small>Visa, Mastercard, Amex, Apple Pay and Google Pay on the secure Stripe page.</small></span><span class="net">Stripe</span></label>{% endif %}
-        {% if m.bank %}<label class="pay-opt"><input type="radio" name="method" value="bank" {% if form.method == 'bank' %}checked{% endif %}><span><b>Bank transfer</b><small>Account details and your payment reference follow on the next page.</small></span><span class="net">SEPA / wire</span></label>{% endif %}
-      </div>
-      {% if errors.method %}<div class="field bad"><div class="err">{{ errors.method }}</div></div>{% endif %}
-      {% if m.crypto.length %}<p class="hint" style="margin-top:14px">Crypto orders are matched by amount. You get one address and one exact figure; sending exactly that figure links the payment to your order, so no memo is needed.</p>{% endif %}
-      {% else %}<p class="note warn">No payment method is available at the moment. Please <a href="/contact">contact us</a> to place this order.</p>{% endif %}
-    </fieldset>
-    <div class="field {% if errors.confirm %}bad{% endif %}">
-      <label class="check"><input type="checkbox" name="confirm" value="1" {% if form.confirm %}checked{% endif %} required><span>The samples are mine to submit and I am allowed to send them to the laboratory from where I am. I understand that results relate only to the sample received, and I accept the <a href="/terms" target="_blank" rel="noopener">terms of service</a>.</span></label>
-      {% if errors.confirm %}<div class="err">{{ errors.confirm }}</div>{% endif %}
+  <div class="phead">
+    <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}<a href="/cart">Your order</a>{{ icon('chevron-right') }}<span>Checkout</span></div>
+    <div class="prow">
+      <h1>Checkout</h1>
+      <div class="flowsteps" aria-label="Steps"><span class="on"><i>1</i>Review</span><em></em><span><i>2</i>Pay</span><em></em><span><i>3</i>Send sample</span><em></em><span><i>4</i>Report</span></div>
     </div>
   </div>
-  <aside class="summary fr">
-    <h2>Order</h2>
-    {% for l in lines %}<div class="mini"><div class="n">{{ loop.index | pad }}</div><div>{{ l.test.name }}{% if l.declared_amount %} <span class="muted">{{ l.declared_amount }}</span>{% endif %}{% if l.addons.length %}<br><span class="muted mono" style="font-size:.66rem">{% for a in l.addons %}+ {{ a.name }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}</div><b>{{ l.line_cents | money }}</b></div>{% endfor %}
-    <div class="sumrow total"><span>Total</span><b>{{ subtotal | money }}</b></div>
-    <button class="btn sigb block" type="submit" style="margin-top:20px" {% if not m.any %}disabled{% endif %}>Place order <span class="arr">→</span></button>
-    <p class="hint" style="margin-top:14px">Next: payment details, then the address to send your sample to.</p>
-  </aside>
-</form>
+
+  <form class="co" method="post" action="/checkout" novalidate>
+    <div class="stack">
+      {% if errors | length %}<div class="note warn" role="alert">{{ icon('circle-alert') }}<span><b>Please check the marked fields.</b> Nothing has been ordered yet.</span></div>{% endif %}
+
+      <div class="card2">
+        <div class="cstep"><i>2</i><h3>Where do we send updates?</h3><small>Optional</small></div>
+        <div class="g2">
+          <label class="fld{% if errors.email %} bad{% endif %}"><span>Email address <small>optional</small></span><input class="inp" name="email" type="email" value="{{ form.email }}" autocomplete="email" placeholder="you@example.com"{% if errors.email %} aria-invalid="true"{% endif %}>{% if errors.email %}<span class="err">{{ errors.email }}</span>{% endif %}</label>
+          <label class="fld"><span>Note for the lab <small>optional</small></span><input class="inp" name="notes" type="text" maxlength="600" value="{{ form.notes }}" placeholder="Anything we should know" autocomplete="off"></label>
+        </div>
+        <div class="note" style="margin-top:14px">{{ icon('key-round') }}<span>{% if user %}<b>Signed in.</b> This order is saved in your account. You also get an order ID that works without signing in.{% else %}<b>No email? No problem.</b> You get an order ID after ordering. It is all you need to follow your order and open your report.{% endif %}</span></div>
+      </div>
+
+      <div class="card2">
+        <div class="cstep"><i>3</i><h3>Pay with</h3><small>{% if m.card or m.bank %}Choose one{% else %}Crypto only for now{% endif %}</small></div>
+        {% if m.any %}
+        <div class="radios" role="radiogroup" aria-label="Payment method">
+          {% for c in m.crypto %}
+          <label class="radio ck"><input type="radio" name="method" value="crypto:{{ c.asset }}"{% if form.method == 'crypto:' ~ c.asset %} checked{% endif %}><span class="ci">{{ '₿' if c.asset == 'BTC' else ('₮' if c.asset == 'USDT' else '$') }}</span><b>{{ 'Bitcoin' if c.asset == 'BTC' else c.asset }}</b><small>{% if c.asset == 'BTC' %}Amount fixed at the rate when you order{% else %}Stablecoin, exact dollar amount{% endif %} · {{ c.network }}</small><span class="cb tk">{{ icon('check') }}</span></label>
+          {% endfor %}
+          {% if m.card %}<label class="radio ck"><input type="radio" name="method" value="card"{% if form.method == 'card' %} checked{% endif %}><span class="ci">{{ icon('credit-card') }}</span><b>Card</b><small>On the secure Stripe page</small><span class="cb tk">{{ icon('check') }}</span></label>{% endif %}
+          {% if m.bank %}<label class="radio ck"><input type="radio" name="method" value="bank"{% if form.method == 'bank' %} checked{% endif %}><span class="ci">{{ icon('landmark') }}</span><b>Bank transfer</b><small>Account details on the next page</small><span class="cb tk">{{ icon('check') }}</span></label>{% endif %}
+        </div>
+        {% if errors.method %}<p class="err" style="margin-top:12px">{{ errors.method }}</p>{% endif %}
+        {% if m.crypto.length %}<div class="note" style="margin-top:14px">{{ icon('scan-line') }}<span>After you place the order you get <b>one exact amount</b> and an address. The amount is unique to your order, so the payment can be matched to it without a memo.</span></div>{% endif %}
+        {% else %}
+        <div class="note warn">{{ icon('circle-alert') }}<span><b>No payment method is available at the moment.</b> Your samples stay in your order. Please <a href="/contact">contact us</a> to place it.</span></div>
+        {% endif %}
+      </div>
+
+      <div class="card2">
+        <label class="agree ck"><input type="checkbox" name="allow_public" value="1"{% if form.allow_public %} checked{% endif %}><span class="cb">{{ icon('check') }}</span><span><b>List my result in the public results when it is ready.</b> Off by default. A published report shows the sample and its results, never who ordered it. You can change this on your order page until the report is issued.</span></label>
+        <label class="agree ck"><input type="checkbox" name="confirm" value="1"{% if form.confirm %} checked{% endif %} required{% if errors.confirm %} aria-invalid="true"{% endif %}><span class="cb">{{ icon('check') }}</span><span>I am ordering an analysis only. I understand that {{ brand }} does not sell, return or supply any substance, that the samples are mine to submit and that I may send them from where I am, and that results relate to the sample I send. I accept the <a href="/terms" target="_blank" rel="noopener">terms of service</a>.</span></label>
+        {% if errors.confirm %}<p class="err">{{ errors.confirm }}</p>{% endif %}
+      </div>
+    </div>
+
+    <aside class="sum">
+      <h3>Summary</h3>
+      {% for l in lines %}
+      <div class="srow"><span>{{ l.test.name }}{% if l.declared_amount %} · {{ l.declared_amount }}{% endif %}</span><b>{{ l.test.price_cents | money }}</b></div>
+      {% for a in l.addons %}<div class="srow"><span>{{ a.name }}</span><b>{{ a.price_cents | money }}</b></div>{% endfor %}
+      {% endfor %}
+      <div class="srow t"><span>Total</span><span class="num">{{ subtotal | money }}</span></div>
+      <div class="approx">{% if m.crypto.length %}You get the exact amount to send on the next page{% else %}&nbsp;{% endif %}</div>
+      <button class="btn lime block" type="submit"{% if not m.any %} disabled{% endif %}>Place order {{ icon('arrow-right') }}</button>
+      <div class="assure"><div>{{ icon('check') }}Results in about {{ stats.target }} working days</div><div>{{ icon('check') }}Signed report with QR verification</div><div>{{ icon('check') }}No name or card needed</div></div>
+      <p style="margin-top:16px;font-size:.88rem"><a href="/cart" style="text-decoration:underline">Back to your samples</a></p>
+    </aside>
+  </form>
 </div>
 {% endblock %}

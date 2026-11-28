@@ -34,7 +34,7 @@
               <p class="k">Cannot scan? Enter this key in the app:</p>
               <p class="secret">{{ secret }}</p>
               <form method="post" action="/account/security/2fa/confirm">
-                <label class="fld"><span>Six-digit code</span><input class="inp mono code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000000" required{% if errors.code %} aria-invalid="true"{% endif %}>{{ m.err(errors.code) }}</label>
+                <label class="fld{% if errors.code %} bad{% endif %}"><span>Six-digit code</span><input class="inp mono code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000000" required{% if errors.code %} aria-invalid="true"{% endif %}>{{ m.err(errors.code) }}</label>
                 <button class="btn" type="submit">Switch on</button>
               </form>
               <form method="post" action="/account/security/2fa/cancel"><button class="btn ghost sm" type="submit">Cancel setup</button></form>
@@ -55,7 +55,7 @@
           <p>Deleting removes your name, email address and password. Your orders and reports are not deleted: they stay reachable with their order and report IDs, as for any guest order.</p>
           <form method="post" action="/account/delete">
             {{ m.password('cp-del', 'current_password', 'Current password', 'current', errors.delete_password) }}
-            <label class="chk"><input type="checkbox" name="confirm" value="1" required><span>I understand that this cannot be undone.</span></label>
+            <label class="agree ck"><input type="checkbox" name="confirm" value="1" required><span class="cb">{{ icon('check') }}</span><span>I understand that this cannot be undone.</span></label>
             {{ m.err(errors.delete_confirm) }}
             <button class="btn ghost" type="submit">Delete my account</button>
           </form>

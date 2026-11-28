@@ -8,6 +8,8 @@ const { get, all, run, tx, now, settings } = require('./db');
 const util = require('./util');
 const mail = require('./mail');
 const orders = require('./orders');
+const store = require('./store');
+const certs = require('./certs');
 
 const PASSWORD_MIN = 10;
 const PASSWORD_MAX = 200;                       // scrypt input is bounded so a huge body cannot stall the process
@@ -211,17 +213,11 @@ const shortDate = (iso) => {
   if (d.getUTCFullYear() !== new Date().getUTCFullYear()) opts.year = 'numeric';
   return d.toLocaleDateString('en-GB', opts);
 };
-// A neutral product photo that fits what was sent in.
+// A neutral product photo that fits what was sent in (the same choice the catalog makes).
 function thumbFor(samples) {
-  if (samples.length > 1) return 'n-vials.jpg';
-  const s = samples[0];
-  const t = s && s.test_id ? get('SELECT t.kind, t.slug, c.slug AS cat FROM tests t LEFT JOIN categories c ON c.id = t.category_id WHERE t.id = ?', s.test_id) : null;
-  if (!t) return 'n-vial.jpg';
-  if (t.kind === 'blind') return /oil/.test(t.slug) ? 'n-oil.jpg' : /oral|tablet|capsule/.test(t.slug) ? 'n-tablets.jpg' : 'n-blind.jpg';
-  if (t.cat === 'anabolic-steroids') return 'n-oil.jpg';
-  if (t.cat === 'sarms') return 'n-capsules.jpg';
-  if (t.cat === 'pharmaceutical') return 'n-tablets.jpg';
-  return t.kind === 'blend' ? 'n-vials.jpg' : 'n-vial.jpg';
+  if (samples.length > 1) return '/static/img/site/n-vials.jpg';
+  const s = samples[0] || {};
+  return typeof store.thumbOf === 'function' ? store.thumbOf({ id: s.test_id, slug: s.test_slug, name: s.test_name }) : '/static/img/site/n-vial.jpg';
 }
 function ordersOf(userId) {
   return all('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', userId).map((o) => {
@@ -240,7 +236,14 @@ function ordersOf(userId) {
   });
 }
 
-const r2 = (n) => (n === null || n === undefined || isNaN(Number(n)) ? null : Number(n));
+const numOrNull = (n) => (n === null || n === undefined || n === '' || isNaN(Number(n)) ? null : Number(n));
+// PASS or FAIL exactly as the report itself states it (the sheet model is what the report page and the PDF print).
+function overallOf(d) {
+  if (!d) return '';
+  try { const o = certs.sheetModel(d).overall; if (o) return o; } catch { /* fall back to the stored verdict */ }
+  if (d.summary && d.summary.overall) return d.summary.overall;
+  return d.verdict === 'CONFIRMED' ? 'PASS' : d.verdict ? 'FAIL' : '';
+}
 // Reports (signed certificates) that belong to the samples of this account's orders, newest first.
 function reportsOf(userId) {
   return all(`SELECT c.public_id, c.status, c.is_demo, c.created_at, o.order_no, s.sample_code, s.test_name, s.declared_amount,
@@ -248,23 +251,23 @@ function reportsOf(userId) {
     FROM certificates c JOIN order_samples s ON s.id = c.sample_id JOIN orders o ON o.id = s.order_id
     WHERE o.user_id = ? ORDER BY c.created_at DESC, c.id DESC`, userId).map((r) => {
     let d = null; try { d = JSON.parse(r.payload); } catch { /* listed without values */ }
-    const substance = d && d.sample ? d.sample.substance : r.test_name;
-    const declared = d && d.sample ? d.sample.declared_amount : r.declared_amount;
-    const purity = d && d.results ? r2(d.results.hplc_purity_pct) : null;
-    const content = d && d.results ? r2(d.results.content_mg) : null;
-    const label = d && d.results ? r2(d.results.label_mg) : null;
-    const verdict = d ? String(d.verdict || '') : '';
-    const revoked = r.status !== 'active';
-    const pctLabel = content !== null && label ? Math.round((content / label) * 1000) / 10 : null;
+    const sample = (d && d.sample) || {}, results = (d && d.results) || {};
+    const substance = sample.substance || r.test_name;
+    const declared = sample.declared_amount !== undefined ? sample.declared_amount : r.declared_amount;
+    const purity = numOrNull(results.hplc_purity_pct);
+    const content = numOrNull(results.content_mg);
+    const labelMg = numOrNull(results.label_mg) || (/^\s*([\d.]+)\s*mg\b/i.exec(String(declared || '')) || [])[1];      // "10 mg" on the label
+    const pctLabel = content !== null && Number(labelMg) > 0 ? Math.round((content / Number(labelMg)) * 1000) / 10 : null;
     // Headline value: purity where it was measured, else the amount found.
     const headline = purity !== null ? { value: purity.toFixed(2), unit: '% purity' } : content !== null ? { value: content.toFixed(2), unit: 'mg found' } : null;
     const detail = [purity !== null && content !== null ? `${content.toFixed(2)} mg found` : '', pctLabel !== null ? `${pctLabel.toFixed(1)} % of label` : ''].filter(Boolean).join(' · ');
+    const revoked = r.status !== 'active';
+    const overall = overallOf(d);
     return {
       public_id: r.public_id, order_no: r.order_no, sample_code: r.sample_code, revoked, sample: !!r.is_demo,
       title: `${substance}${declared ? ` ${declared}` : ''}`, day: shortDate(d && d.issued_at ? d.issued_at : r.created_at),
       headline, detail: detail || `Sample ${r.sample_code}`,
-      // The outcome is the certificate's own verdict: identity confirmed and no high-concern adulterant found.
-      outcome: revoked ? { label: 'Withdrawn', cls: 'run' } : verdict === 'CONFIRMED' ? { label: 'Pass', cls: 'done' } : verdict === 'NOT CONFIRMED' ? { label: 'Fail', cls: 'pay' } : { label: 'Report', cls: 'run' },
+      outcome: revoked ? { label: 'Withdrawn', cls: 'run' } : overall === 'PASS' ? { label: 'Pass', cls: 'done' } : overall === 'FAIL' ? { label: 'Fail', cls: 'pay' } : { label: 'Report', cls: 'run' },
     };
   });
 }
@@ -319,18 +322,20 @@ function profile(user) {
 
 // ---- emails: short, plain, HTML and text, no tracking ----------------------------------------
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Ink on white, one accent for the button. The accent lives in this one constant until the final one is chosen.
+const MAIL = { ink: '#0d0f0e', accent: '#1f4d3f', muted: '#6f736c', line: '#dfe1da' };
 function emailHtml(S, heading, paragraphs, action) {
   const company = S.company_name ? [S.company_name, S.company_address, S.company_reg && `Reg. ${S.company_reg}`].filter(Boolean).map(esc).join(' · ') : 'Company details coming soon';
   const body = paragraphs.map((t) => `<p style="margin:0 0 16px">${esc(t)}</p>`).join('');
-  const button = action ? `<p style="margin:24px 0"><a href="${esc(action.url)}" style="display:inline-block;background:#0c0d0b;color:#ffffff;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:bold">${esc(action.label)}</a></p>
-<p style="margin:0 0 16px;color:#7b7e77;font-size:13px;word-break:break-all">If the button does not work, copy this address into your browser:<br>${esc(action.url)}</p>` : '';
+  const button = action ? `<p style="margin:24px 0"><a href="${esc(action.url)}" style="display:inline-block;background:${MAIL.accent};color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:4px;font-weight:bold">${esc(action.label)}</a></p>
+<p style="margin:0 0 16px;color:${MAIL.muted};font-size:13px;word-break:break-all">If the button does not work, copy this address into your browser:<br>${esc(action.url)}</p>` : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(heading)}</title></head>
-<body style="margin:0;background:#f2f3ef;color:#0c0d0b;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f3ef"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #dfe1d9;border-radius:16px">
-<tr><td style="padding:24px 32px 0;font-size:18px;font-weight:bold;letter-spacing:-.02em">${esc(S.brand_name)}</td></tr>
-<tr><td style="padding:20px 32px 8px"><h1 style="margin:0 0 16px;font-size:22px;line-height:1.2;letter-spacing:-.02em">${esc(heading)}</h1>${body}${button}</td></tr>
-<tr><td style="padding:18px 32px 24px;border-top:1px solid #dfe1d9;color:#7b7e77;font-size:12px;line-height:1.5">${esc(S.brand_name)} is an independent testing service. We sell no substances.<br>${company}</td></tr>
+<body style="margin:0;background:#ffffff;color:${MAIL.ink};font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff"><tr><td align="center" style="padding:28px 16px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid ${MAIL.line};border-radius:4px">
+<tr><td style="padding:22px 32px;border-bottom:1px solid ${MAIL.line};font-size:18px;font-weight:bold;letter-spacing:-.02em;color:${MAIL.ink}">${esc(S.brand_name)}</td></tr>
+<tr><td style="padding:26px 32px 8px"><h1 style="margin:0 0 16px;font-size:22px;line-height:1.2;letter-spacing:-.02em;color:${MAIL.ink}">${esc(heading)}</h1>${body}${button}</td></tr>
+<tr><td style="padding:18px 32px 22px;border-top:1px solid ${MAIL.line};color:${MAIL.muted};font-size:12px;line-height:1.5">${esc(S.brand_name)} is an independent testing service. We sell no substances.<br>${company}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 function send(to, kind, subject, heading, paragraphs, action) {

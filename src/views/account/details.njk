@@ -25,7 +25,7 @@
           <form method="post" action="/account/details/verify"><button class="btn ghost sm" type="submit">Send the link again</button></form>
           {% endif %}
           <form method="post" action="/account/details/email" class="sep">
-            <label class="fld"><span>New email address</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="email" maxlength="160" required{% if errors.email %} aria-invalid="true"{% endif %}>{{ m.err(errors.email) }}</label>
+            <label class="fld{% if errors.email %} bad{% endif %}"><span>New email address</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="email" maxlength="160" required{% if errors.email %} aria-invalid="true"{% endif %}>{{ m.err(errors.email) }}</label>
             {{ m.password('cp-email', 'current_password', 'Current password', 'current', errors.current_password, 'Needed to change the address.') }}
             <button class="btn" type="submit">Change email address</button>
           </form>

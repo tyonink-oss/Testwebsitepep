@@ -21,7 +21,7 @@
 {% else %}
       <form method="post" action="/signup">
         <input type="hidden" name="next" value="{{ carry.next }}"><input type="hidden" name="order" value="{{ carry.order }}">
-        <label class="fld"><span>Email address</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="username" maxlength="160" required{% if errors.email %} aria-invalid="true"{% endif %}{% if not form.email %} autofocus{% endif %}>{{ m.err(errors.email) }}</label>
+        <label class="fld{% if errors.email %} bad{% endif %}"><span>Email address</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="username" maxlength="160" required{% if errors.email %} aria-invalid="true"{% endif %}{% if not form.email %} autofocus{% endif %}>{{ m.err(errors.email) }}</label>
         <label class="fld"><span>Name <i class="opt">optional</i></span><input class="inp" type="text" name="name" value="{{ form.name }}" autocomplete="name" maxlength="80"></label>
         {{ m.password('pw', 'password', 'Password', 'new', errors.password, 'At least ' ~ minPassword ~ ' characters. A sentence works well.') }}
         <button class="btn lime block" type="submit">Create account {{ icon('arrow-right') }}</button>

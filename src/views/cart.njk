@@ -1,34 +1,46 @@
 {% extends "layout.njk" %}
+{% set mainClass = "inner" %}
 {% block main %}
-<div class="page-head"><div class="wrap"><p class="crumbs"><a href="/tests">Tests</a><span>/</span>Your order</p><h1>Your order</h1></div></div>
 <div class="wrap">
-{% if lines.length %}
-<div class="cart">
-  <div>
-    {% for l in lines %}
-    <div class="sline">
-      <div class="n">{{ loop.index | pad }}</div>
-      <div>
-        <h3><a href="/test/{{ l.test.slug }}">{{ l.test.name }}</a></h3>
-        <div class="meta">{% if l.declared_amount %}Declared {{ l.declared_amount }}{% else %}Amount not declared{% endif %}{% if l.lot %} · Lot {{ l.lot }}{% endif %}{% if l.manufacturer %} · {{ l.manufacturer }}{% endif %}</div>
-        {% if l.addons.length %}<ul class="adds">{% for a in l.addons %}<li><span>+ {{ a.name }}</span><span>{{ a.price_cents | money }}</span></li>{% endfor %}</ul>{% endif %}
-        <form method="post" action="/cart/remove"><input type="hidden" name="index" value="{{ l.index }}"><button class="rm" type="submit">Remove sample</button></form>
-      </div>
-      <div class="amt">{{ l.line_cents | money }}</div>
+  <div class="phead">
+    <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}<a href="/tests">Tests</a>{{ icon('chevron-right') }}<span>Your order</span></div>
+    <div class="prow">
+      <h1>Your order</h1>
+      {% if lines.length %}<div class="flowsteps" aria-label="Steps"><span class="on"><i>1</i>Review</span><em></em><span><i>2</i>Pay</span><em></em><span><i>3</i>Send sample</span><em></em><span><i>4</i>Report</span></div>{% endif %}
     </div>
-    {% endfor %}
-    <p style="margin-top:24px"><a class="link" href="/tests">Add another sample →</a></p>
   </div>
-  <aside class="summary fr">
-    <h2>Summary</h2>
-    <div class="sumrow"><span>Samples</span><b>{{ lines.length }}</b></div>
-    <div class="sumrow total"><span>Total</span><b>{{ subtotal | money }}</b></div>
-    <a class="btn sigb block" href="/checkout" style="margin-top:20px">Checkout <span class="arr">→</span></a>
-    <p class="hint" style="margin-top:14px">No account. You receive an order ID; shipping instructions follow after payment.</p>
-  </aside>
-</div>
-{% else %}
-<div class="empty" style="margin:48px 0 100px"><h3>No samples in your order yet</h3><p class="muted" style="margin:12px 0 24px">Choose an analysis from the catalog to start.</p><a class="btn" href="/tests">Open the test catalog <span class="arr">→</span></a></div>
-{% endif %}
+
+  {% if lines.length %}
+  <div class="co">
+    <div class="stack">
+      <div class="card2">
+        <div class="cstep"><i>1</i><h3>Your samples</h3><small>{{ lines.length }} sample{{ '' if lines.length == 1 else 's' }}{% if addonCount %}, {{ addonCount }} add-on{{ '' if addonCount == 1 else 's' }}{% endif %}</small></div>
+        {% for l in lines %}
+        {% set n = loop.index %}
+        <div class="oline"><span class="thumb"><img src="{{ l.test.thumb }}" alt="" width="54" height="54"></span><div><b>{{ l.test.name }}</b><small>{% if l.declared_amount %}Declared {{ l.declared_amount }}{% else %}Amount not declared{% endif %}{% if l.lot %} · Lot {{ l.lot }}{% endif %}{% if l.manufacturer %} · {{ l.manufacturer }}{% endif %} · sample {{ n }}</small><br><a class="rm" href="/test/{{ l.test.slug }}?edit={{ l.index }}">Edit</a> <form method="post" action="/cart/remove"><input type="hidden" name="index" value="{{ l.index }}"><button class="rm" type="submit" aria-label="Remove sample {{ n }}, {{ l.test.name }}">Remove</button></form></div><span class="num">{{ l.test.price_cents | money | replace('.00', '') }}</span></div>
+        {% for a in l.addons %}
+        <div class="oline"><span class="thumb" style="display:grid;place-items:center">{{ icon('plus') }}</span><div><b>{{ a.name }}</b><small>Add-on for sample {{ n }}</small></div><span class="num">{{ a.price_cents | money | replace('.00', '') }}</span></div>
+        {% endfor %}
+        {% endfor %}
+        <a class="btn sm line ghost" href="/tests" style="margin-top:14px">{{ icon('plus') }}Add another sample</a>
+      </div>
+      <div class="note">{{ icon('info') }}<span><b>One line per sample.</b> To test several vials of the same substance, add the test once for each vial. Every sample gets its own code and its own report.</span></div>
+    </div>
+
+    <aside class="sum">
+      <h3>Summary</h3>
+      {% for l in lines %}
+      <div class="srow"><span>{{ l.test.name }}</span><b>{{ l.test.price_cents | money }}</b></div>
+      {% for a in l.addons %}<div class="srow"><span>{{ a.name }}</span><b>{{ a.price_cents | money }}</b></div>{% endfor %}
+      {% endfor %}
+      <div class="srow t"><span>Total</span><span class="num">{{ subtotal | money }}</span></div>
+      <div class="approx">Payment details follow on the next step</div>
+      <a class="btn lime block" href="/checkout">Continue {{ icon('arrow-right') }}</a>
+      <div class="assure"><div>{{ icon('check') }}Results in about {{ stats.target }} working days</div><div>{{ icon('check') }}Signed report with QR verification</div><div>{{ icon('check') }}No name or card needed</div></div>
+    </aside>
+  </div>
+  {% else %}
+  <div class="empty"><h3>No samples in your order yet</h3><p>Choose an analysis from the catalog to start. If you do not know what you have, a blind screening identifies it first.</p><a class="btn" href="/tests">Open the test catalog {{ icon('arrow-right') }}</a></div>
+  {% endif %}
 </div>
 {% endblock %}
