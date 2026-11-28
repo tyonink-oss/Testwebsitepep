@@ -48,7 +48,7 @@
         {% if data %}
         <dt>Substance</dt><dd>{{ data.sample.substance }}{% if data.sample.declared_amount %} <small>Declared {{ data.sample.declared_amount }}</small>{% endif %}</dd>
         <dt>Test</dt><dd>{{ data.sample.test }}</dd>
-        <dt>Sample code</dt><dd class="mono">{{ data.sample.sample_code or '—' }}</dd>
+        <dt>Sample no. on report</dt><dd class="mono">{{ data.sample.sample_code or '—' }}</dd>
         {% endif %}
         <dt>Order</dt><dd>{% if sample %}<a href="/admin/orders/{{ sample.order_no }}">{{ sample.order_no }}</a><small>{{ labels[sample.order_status] }}</small>{% else %}None: stand-alone report{% endif %}</dd>
         <dt>Published</dt><dd>{{ cert.created_at | datetime }}</dd>

@@ -75,11 +75,11 @@ try {
 
   // ---- 2. markup ------------------------------------------------------------------------------
   const home = await (await fetch(BASE + '/')).text();
-  check('stylesheet and script versions are bumped on the site', /site\.css\?v=34/.test(home) && /theme\.css\?v=2/.test(home) && /site\.js\?v=32/.test(home));
+  check('stylesheet and script versions are bumped on the site', /site\.css\?v=50/.test(home) && /theme\.css\?v=50/.test(home) && /site\.js\?v=50/.test(home));
   const report = await (await fetch(BASE + '/verify/VD-DEMO-2025')).text();
-  check('the report page loads the new theme.css', /theme\.css\?v=2/.test(report));
+  check('the report page loads the new theme.css', /theme\.css\?v=50/.test(report));
   const adminLogin = await (await fetch(BASE + '/admin/login')).text();
-  check('the admin loads the new theme.css', /theme\.css\?v=2/.test(adminLogin));
+  check('the admin loads the new theme.css', /theme\.css\?v=50/.test(adminLogin));
   check('visual-02: the menu button carries a menu and a close icon', /data-menu>[^<]*<svg class="ico ico-menu"[\s\S]*?<svg class="ico ico-x"/.test(home));
   const testsPage = await (await fetch(BASE + '/tests')).text();
   const mnav = (html) => (html.match(/<nav class="mnav"[\s\S]*?<\/nav>/) || [''])[0];

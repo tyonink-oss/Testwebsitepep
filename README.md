@@ -55,7 +55,9 @@ All state is in the Docker volume `labdata`: the SQLite database, the certificat
 Update to a new version: `git pull && docker compose up -d --build`.
 
 Without Docker: install Node.js 22.13 or newer, `npm ci --omit=dev`, set the variables from `.env.example`
-in the environment and run `npm start` behind any reverse proxy that terminates TLS.
+in the environment and run `npm start` behind any reverse proxy that terminates TLS. Secure cookies and HSTS
+switch on when `DOMAIN` or `BASE_URL` is an https address; `NODE_ENV=production` is still recommended (it
+turns on static-file caching).
 
 ## 3. Domain and SSL
 
@@ -133,15 +135,20 @@ The catalog (tests, categories, add-ons, prices, texts) is edited under **Tests*
 Accounts are optional. A guest orders with nothing but the order ID; an email address is optional too.
 
 - Sign up at `/signup`, sign in at `/signin`. The account area (`/account`) lists orders, reports and
-  account details. Guest orders placed with the same address attach once the address is confirmed, and any
-  order can be attached with its order ID.
+  account details. An order placed with an email address joins the account whose confirmed address is the
+  same. An order placed without one can be attached with its order ID until its first report is published.
+  The example order belongs to no account.
+- Sessions are stored on the server, in the `sessions` table; the cookie holds only a random, signed ID.
+  Signing out ends the session for every copy of the cookie. Sessions end after 30 idle days, admin sessions
+  after 12 hours. Every session from before this version ended at the update, so people sign in once more.
 - Passwords are stored as salted hashes. Changing or resetting a password ends every other session.
 - Two-step sign-in (an authenticator app) can be switched on under Security. Eight one-time recovery codes
   are shown once; without them and without the phone there is no way back in, because the admin has no tool
   to reset a customer's two-step sign-in.
 - Deleting an account removes the customer record. The orders stay reachable with their order IDs and the
   reports stay verifiable.
-- Sign-in, sign-up and reset requests are rate-limited in memory; the counters reset when the server restarts.
+- Sign-in, sign-up and reset requests, order pages, `/track` and report look-ups are rate-limited in memory;
+  the counters reset when the server restarts. A report look-up is counted at most once per visitor per day.
 
 ## 9. Reports: how they work, and what they do not prove
 
@@ -152,24 +159,37 @@ Accounts are optional. A guest orders with nothing but the order ID; an email ad
   revisions. The page re-checks hash, signature and chain on every load and shows the result.
 - Anyone can repeat the check: `/verify/<ID>.json` returns the signed bytes and the signature,
   `/verify/public-key.pem` the public key.
+- A report never shows the order ID, because the order ID opens the order. The sample is identified on the
+  report by a random laboratory number (`S-XXXXXX`, kept with the sample). Reports issued before this rule
+  keep what they were signed with; revoke and reissue them if needed.
 - The chromatogram is drawn from the exported instrument trace when one is attached, and otherwise from the
   integrated peak table. The report states which of the two it is.
 
 A signature proves that a record has not changed since it was issued and that it was issued by the holder of
 the key. **It does not make a measurement true.** The values on a report are whatever was entered.
 
-**Sample reports.** The 12 seeded reports, and anything created with "Fill with example values", contain
-example data. They carry a "Sample report" flag and the line "example data, not a real measurement" on the
-page, in lists and in the PDF, and that marking cannot be switched off. Remove them before opening the
-service: Admin > Dashboard > *Purge sample reports*. Start without them by setting
+**Sample reports and the example order.** The 12 seeded reports, the report of the example order and
+stand-alone sample reports (Reports > New sample report) contain example data. They carry a "Sample report"
+flag and the line "example data, not a real measurement" on the page, in lists and in the PDF, and that
+marking cannot be switched off. The first start also creates the example order `ORD-EXAMP`, a guest order
+that went through every step (`/order/example` opens it); `npm run demo` adds it to an existing install.
+Public figures on the site leave all sample data out. Remove it before opening the service: Admin >
+Dashboard > *Remove* under Sample reports. That deletes the sample reports and the example order with its
+history and emails, and never changes a real order. Start without sample data by setting
 `SEED_SAMPLE_CERTIFICATES=false`.
 
 ## 10. Tests
 
 ```bash
-npm test                 # both suites
+npm test                 # all suites
 npm run test:site        # public site, orders, reports, admin sign-in
 npm run test:accounts    # customer accounts
+npm run test:security    # sessions, cross-site checks, rate limits, admin sign-in limits
+npm run test:report      # report page, PDF (one A4 page), no order ID on reports, print
+npm run test:orders      # attaching orders, turnaround, revoked reports, cart editing
+npm run test:admin       # purge, mail flashes, admin forms, statistics without sample data
+npm run test:visual      # header, menu, focus rings, contrast, palette
+npm run test:content     # copy, legal pages, emails, sitemap and meta tags
 ```
 
 Each suite starts a throw-away instance with its own data directory and checks over HTTP. The site suite
@@ -189,8 +209,9 @@ the three logo files in `public/img/site/`.
 The photographs are listed in `images.md`. Replace a file in `public/img/site/` under the same name and the
 site uses the new one. The link-preview image (`og.jpg`), the app icons and `public/site.webmanifest` are listed there too.
 
-`/preview` holds the clickable design mockups this build was made from. Delete `public/preview/` before
-opening the service.
+`/preview` holds the clickable design mockups this build was made from. It is marked as a mockup on every
+page, sent with `noindex` and disallowed in `robots.txt`, but it should still be deleted (`public/preview/`)
+before opening the service.
 
 ## 12. Backups
 
@@ -206,7 +227,7 @@ Keep `keys/certificate-signing-key.pem` somewhere safe and private. Whoever hold
 ## 13. Layout of the code
 
 ```
-server.js               Express app, security headers, sessions, first-boot seed
+server.js               Express app, security headers, sessions (stored in the sessions table), first-boot seed
 src/config.js           environment (.env)
 src/db.js               SQLite schema and helpers, settings, audit log
 src/catalog.js          seed catalog: tests, categories, add-ons
@@ -225,6 +246,7 @@ public/css/             site.css, account.css, doc.css (report), admin.css, them
 public/                 js, images, preview (design mockups)
 tests/run.mjs           end-to-end checks of the site
 tests/accounts.mjs      end-to-end checks of customer accounts
+tests/<area>.mjs        regression checks per area (security, report, orders, admin, visual, content)
 ```
 
 ## 14. Before opening the service

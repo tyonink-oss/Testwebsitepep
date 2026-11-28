@@ -5,7 +5,7 @@
    The sheet adapts to the width of its own container, so the same markup serves the public page,
    the admin live preview and a phone. Compact by design: everything that matters fits one screen. */
 :root {
-  --bg: #f5f6f3; --ink: #0d0f0e; --ink-2: #454842; --muted: #777a73; --line: #dfe1da; --soft: #eceee9;
+  --bg: #f5f6f3; --ink: #0d0f0e; --ink-2: #454842; --muted: #686b64; --line: #dfe1da; --soft: #eceee9;
   --red: #a3271b; --red-wash: #f6e4e1; /* the accent (--accent, --green, --green-wash, --lime) comes from theme.css */
   --sans: "Geist", "Helvetica Neue", Arial, sans-serif; --mono: "Geist Mono", ui-monospace, Menlo, monospace; --ease: cubic-bezier(.2, .7, .2, 1);
 }

@@ -12,9 +12,15 @@
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "seed": "node --disable-warning=ExperimentalWarning scripts/seed.js",
     "demo": "node --disable-warning=ExperimentalWarning scripts/demo.js",
-    "test": "node --disable-warning=ExperimentalWarning tests/run.mjs && node --disable-warning=ExperimentalWarning tests/accounts.mjs",
+    "test": "node --disable-warning=ExperimentalWarning tests/run.mjs && node --disable-warning=ExperimentalWarning tests/accounts.mjs && node --disable-warning=ExperimentalWarning tests/security.mjs && node --disable-warning=ExperimentalWarning tests/report.mjs && node --disable-warning=ExperimentalWarning tests/orders.mjs && node --disable-warning=ExperimentalWarning tests/admin.mjs && node --disable-warning=ExperimentalWarning tests/visual.mjs && node --disable-warning=ExperimentalWarning tests/content.mjs",
     "test:site": "node --disable-warning=ExperimentalWarning tests/run.mjs",
-    "test:accounts": "node --disable-warning=ExperimentalWarning tests/accounts.mjs"
+    "test:accounts": "node --disable-warning=ExperimentalWarning tests/accounts.mjs",
+    "test:security": "node --disable-warning=ExperimentalWarning tests/security.mjs",
+    "test:report": "node --disable-warning=ExperimentalWarning tests/report.mjs",
+    "test:orders": "node --disable-warning=ExperimentalWarning tests/orders.mjs",
+    "test:admin": "node --disable-warning=ExperimentalWarning tests/admin.mjs",
+    "test:visual": "node --disable-warning=ExperimentalWarning tests/visual.mjs",
+    "test:content": "node --disable-warning=ExperimentalWarning tests/content.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",
