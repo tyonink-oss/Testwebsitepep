@@ -1,0 +1,12 @@
+@font-face { font-family: "Geist"; src: url("../fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+body { margin: 0; font-family: "Geist", "Helvetica Neue", Arial, sans-serif; background: #f2f3ef; color: #0c0d0b; }
+main { max-width: 1100px; margin: 0 auto; padding: 56px 20px 80px; }
+h1 { font-size: clamp(2.2rem, 6vw, 4rem); font-weight: 600; letter-spacing: -.05em; margin: 0 0 8px; }
+p { color: #474a44; margin: 0 0 32px; font-size: 1.05rem; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid a { display: flex; flex-direction: column; gap: 6px; background: #fff; border: 1px solid #dfe1d9; border-radius: 24px; padding: 12px 12px 20px; color: inherit; text-decoration: none; transition: transform .25s, box-shadow .25s; }
+.grid a:hover { transform: translateY(-4px); box-shadow: 0 30px 50px -30px rgba(12, 13, 11, .4); }
+.grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; margin-bottom: 10px; }
+.grid b { font-size: 1.3rem; letter-spacing: -.03em; padding: 0 8px; }
+.grid span { color: #474a44; padding: 0 8px; font-size: .95rem; }
+@media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } }
