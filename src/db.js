@@ -200,6 +200,13 @@ function addColumn(table, column, ddl) {
 addColumn('orders', 'user_id', 'INTEGER');                              // set when the customer was signed in
 addColumn('orders', 'allow_public', 'INTEGER NOT NULL DEFAULT 0');      // customer agreed to list the result publicly
 db.exec('CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)');
+// Customer accounts: email verification, a pending change of address, and two-factor bookkeeping.
+addColumn('users', 'email_verified', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('users', 'verify_token_hash', "TEXT NOT NULL DEFAULT ''");    // sha256 of the emailed token, never the token itself
+addColumn('users', 'verify_expires', "TEXT NOT NULL DEFAULT ''");
+addColumn('users', 'pending_email', "TEXT NOT NULL DEFAULT ''");        // new address, in use only after it is confirmed
+addColumn('users', 'totp_last_step', 'INTEGER NOT NULL DEFAULT 0');     // last accepted time step, so a code works once
+addColumn('users', 'recovery_codes', "TEXT NOT NULL DEFAULT '[]'");     // JSON array of sha256 hashes, each usable once
 
 // ---- tiny query helpers -------------------------------------------------------------------
 const cache = new Map();
