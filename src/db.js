@@ -208,6 +208,17 @@ addColumn('users', 'verify_expires', "TEXT NOT NULL DEFAULT ''");
 addColumn('users', 'pending_email', "TEXT NOT NULL DEFAULT ''");        // new address, in use only after it is confirmed
 addColumn('users', 'totp_last_step', 'INTEGER NOT NULL DEFAULT 0');     // last accepted time step, so a code works once
 addColumn('users', 'recovery_codes', "TEXT NOT NULL DEFAULT '[]'");     // JSON array of sha256 hashes, each usable once
+addColumn('admin', 'totp_last_step', 'INTEGER NOT NULL DEFAULT 0');     // last accepted time step, so an admin code works once too
+// Sessions live here; the cookie carries only a random, signed ID, and the row is stored under its SHA-256.
+// Times are milliseconds. A row ends when it is idle past expires_at (server.js) or at sign-out.
+db.exec(`CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  data TEXT NOT NULL DEFAULT '{}',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at)');
 
 // ---- tiny query helpers -------------------------------------------------------------------
 const cache = new Map();

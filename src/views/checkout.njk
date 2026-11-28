@@ -11,6 +11,7 @@
   </div>
 
   <form class="co" method="post" action="/checkout" novalidate>
+    <input type="hidden" name="cot" value="{{ cot }}">
     <div class="stack">
       {% if errors | length %}<div class="note warn" role="alert">{{ icon('circle-alert') }}<span><b>Please check the marked fields.</b> Nothing has been ordered yet.</span></div>{% endif %}
 

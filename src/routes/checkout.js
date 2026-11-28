@@ -7,10 +7,17 @@ const payments = require('../payments');
 const orders = require('../orders');
 const mail = require('../mail');
 const qr = require('../qr');
-const { rateLimiter } = require('../util');
+const { rateLimiter, token } = require('../util');
+const { limiter } = require('../accounts');
 
 const orderLimit = rateLimiter(12, 60 * 60 * 1000);
 const trackLimit = rateLimiter(40, 10 * 60 * 1000);
+// An order ID is the only key to a guest order, so every route that looks one up is limited per connection:
+// strictly for IDs that match no order (40 per 10 minutes, counted together with /track), and generously for
+// everything else (an open order page asks for its status every 20 seconds, 30 times in 10 minutes).
+const orderMisses = limiter(40, 10 * 60 * 1000);
+const orderLookups = rateLimiter(600, 10 * 60 * 1000);
+const TOO_MANY_LOOKUPS = 'Too many lookups from this connection. Wait a few minutes and try again.';
 const clean = (v, n) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, n);
 
 function readForm(body) {
@@ -31,15 +38,25 @@ function validate(f, m) {
 const defaultMethod = (m) => (m.crypto[0] ? `crypto:${m.crypto[0].asset}` : m.card ? 'card' : m.bank ? 'bank' : '');
 const checkoutView = (lines) => ({ title: 'Checkout', lines, subtotal: store.subtotal(lines), addonCount: lines.reduce((n, l) => n + l.addons.length, 0), stats: store.liveStats(), noindex: true });
 
+// "Place order" works once per checkout: the form carries a one-time token kept in the session (cot). A second
+// submit of the same token (a double tap, a reload, a second tab) goes to the order the first one created.
+const placing = new Map();                                 // token -> promise of the order ID, while it is being made
+const checkoutToken = (req) => { if (!req.session.cot) req.session.cot = token(12); return req.session.cot; };
+
 router.get('/checkout', (req, res) => {
   const lines = store.cartLines(req.session.cart);
   if (!lines.length) return res.redirect('/cart');
   const m = payments.methods();
-  res.render('checkout', { ...checkoutView(lines), m, form: { email: req.user ? req.user.email : '', method: defaultMethod(m) }, errors: {} });
+  res.render('checkout', { ...checkoutView(lines), m, form: { email: req.user ? req.user.email : '', method: defaultMethod(m) }, errors: {}, cot: checkoutToken(req) });
 });
 
 router.post('/checkout', async (req, res, next) => {
+  const cot = typeof req.body.cot === 'string' ? req.body.cot.slice(0, 40) : '';
+  let made = null;
   try {
+    const placed = req.session.placed;
+    const already = (cot && placed && placed.t === cot && placed.no) || (cot && placing.has(cot) ? await placing.get(cot) : '');
+    if (already) return res.redirect(303, `/order/${already}?placed=1`);
     const lines = store.cartLines(req.session.cart);
     if (!lines.length) return res.redirect('/cart');
     const m = payments.methods(settings());
@@ -47,7 +64,9 @@ router.post('/checkout', async (req, res, next) => {
     const errors = validate(form, m);
     if (!Object.keys(errors).length && !orderLimit(req.ip)) errors.method = 'Too many orders from this connection. Try again later.';
     const subtotal = store.subtotal(lines);
-    if (Object.keys(errors).length) return res.status(422).render('checkout', { ...checkoutView(lines), m, form, errors });
+    if (Object.keys(errors).length) return res.status(422).render('checkout', { ...checkoutView(lines), m, form, errors, cot: checkoutToken(req) });
+    // from here on (no await before this line) a second submit of this token waits for this order
+    if (cot) placing.set(cot, new Promise((resolve) => { made = resolve; }));
 
     const [kind, asset] = form.method.split(':');
     const pay = { method: kind };
@@ -59,6 +78,7 @@ router.post('/checkout', async (req, res, next) => {
     const order = orders.createOrder({ email: form.email, notes: form.notes, lines, subtotal, pay, userId: req.user ? req.user.id : null });
     if (form.allow_public) run('UPDATE orders SET allow_public = 1 WHERE id = ?', order.id);
     req.session.cart = [];
+    if (cot) { req.session.placed = { t: cot, no: order.order_no }; delete req.session.cot; made(order.order_no); }
     await mail.sendOrderEmail(order.id, 'placed');
 
     if (kind === 'card') {
@@ -67,7 +87,9 @@ router.post('/checkout', async (req, res, next) => {
       return res.redirect(303, session.url);
     }
     res.redirect(303, `/order/${order.order_no}?placed=1`);
-  } catch (e) { next(e); }
+  } catch (e) { next(e); } finally {
+    if (made) { made(''); setTimeout(() => placing.delete(cot), 10 * 60 * 1000).unref(); }
+  }
 });
 
 // ---- tracking by order ID, no account -------------------------------------------------------
@@ -76,9 +98,10 @@ router.use('/track', (req, res, next) => { res.locals.exampleOrderNo = orders.ex
 router.get('/track', (req, res) => {
   const raw = String(req.query.id || '').trim().slice(0, 20);
   if (!raw) return res.render('track', { title: 'Track an order' });
-  if (!trackLimit(req.ip)) return res.status(429).render('track', { title: 'Track an order', query: raw, error: 'Too many lookups from this connection. Wait a few minutes and try again.' });
+  if (!trackLimit(req.ip) || orderMisses.blocked(req.ip)) return res.status(429).render('track', { title: 'Track an order', query: raw, error: TOO_MANY_LOOKUPS });
   const no = orders.normalizeOrderNo(raw);
   if (no && get('SELECT 1 AS x FROM orders WHERE order_no = ?', no)) return res.redirect(`/order/${no}`);
+  orderMisses.hit(req.ip);
   res.status(404).render('track', { title: 'Track an order', query: raw, notFound: true });
 });
 
@@ -185,14 +208,24 @@ function orderView(order, req) {
   };
 }
 
+// Every route under /order/<ID> passes here. A connection over either limit gets 429 whether or not the order
+// exists, so the answer reveals nothing; a miss is counted where the order is not found.
+router.use('/order/:no', (req, res, next) => {
+  if (!orderMisses.blocked(req.ip) && orderLookups(req.ip)) return next();
+  res.set('Retry-After', '600');
+  if (req.path === '/status.json') return res.status(429).json({ error: 'rate_limited' });
+  res.status(429).render('track', { title: 'Track an order', query: String(req.params.no || '').slice(0, 20), error: TOO_MANY_LOOKUPS });
+});
+
 router.get('/order/:no', async (req, res, next) => {
   try {
+    res.set('Cache-Control', 'no-store');                  // payment details and reports: never kept in a shared cache
     // /order/example: a link that keeps working whatever number the example order has
     if (/^example$/i.test(req.params.no)) { const ex = orders.exampleOrderNo(); return res.redirect(302, ex ? `/order/${ex}` : '/track'); }
     const no = orders.normalizeOrderNo(req.params.no);
     if (no && no !== req.params.no) return res.redirect(301, `/order/${no}`);
     let order = no ? get('SELECT * FROM orders WHERE order_no = ?', no) : null;
-    if (!order) return res.status(404).render('track', { title: 'Track an order', query: req.params.no, notFound: true, exampleOrderNo: orders.exampleOrderNo() });
+    if (!order) { orderMisses.hit(req.ip); return res.status(404).render('track', { title: 'Track an order', query: req.params.no, notFound: true, exampleOrderNo: orders.exampleOrderNo() }); }
     if (req.query.session_id && order.pay_method === 'card') {
       try { order = await confirmStripe(order, String(req.query.session_id)); } catch (e) { console.error('[stripe] confirm failed:', e.message); }
     }
@@ -202,7 +235,7 @@ router.get('/order/:no', async (req, res, next) => {
 
 router.get('/order/:no/status.json', (req, res) => {
   const order = get('SELECT status, updated_at FROM orders WHERE order_no = ?', orders.normalizeOrderNo(req.params.no));
-  if (!order) return res.status(404).json({ error: 'not_found' });
+  if (!order) { orderMisses.hit(req.ip); return res.status(404).json({ error: 'not_found' }); }
   res.set('Cache-Control', 'no-store').json(order);
 });
 
@@ -210,7 +243,7 @@ router.get('/order/:no/status.json', (req, res) => {
 router.post('/order/:no/shipped', async (req, res, next) => {
   try {
     const order = get('SELECT * FROM orders WHERE order_no = ?', orders.normalizeOrderNo(req.params.no));
-    if (!order) return res.redirect('/track');
+    if (!order) { orderMisses.hit(req.ip); return res.redirect('/track'); }
     if (order.status === 'paid') {
       await orders.setStatus(order.id, 'in_transit', { actor: 'customer', ip: req.ip, carrier: clean(req.body.carrier, 40), tracking: clean(req.body.tracking, 60), note: 'Marked as shipped by the customer' });
       req.flash('ok', 'Thank you. The order is marked as sent.');
@@ -222,7 +255,7 @@ router.post('/order/:no/shipped', async (req, res, next) => {
 // The customer decides whether the result may be listed in the public results. Open until the report is issued.
 router.post('/order/:no/public', (req, res) => {
   const order = get('SELECT * FROM orders WHERE order_no = ?', orders.normalizeOrderNo(req.params.no));
-  if (!order) return res.redirect('/track');
+  if (!order) { orderMisses.hit(req.ip); return res.redirect('/track'); }
   if (!['certificate_issued', 'cancelled', 'refunded'].includes(order.status)) {
     const on = req.body.allow_public === '1' ? 1 : 0;
     run('UPDATE orders SET allow_public = ? WHERE id = ?', on, order.id);
@@ -234,6 +267,7 @@ router.post('/order/:no/public', (req, res) => {
 router.post('/order/:no/pay', async (req, res, next) => {
   try {
     const order = get('SELECT * FROM orders WHERE order_no = ?', orders.normalizeOrderNo(req.params.no));
+    if (!order) orderMisses.hit(req.ip);
     if (!order || order.status !== 'awaiting_payment' || order.pay_method !== 'card') return res.redirect(`/order/${req.params.no}`);
     const session = await payments.createStripeSession(order, orders.samplesOf(order.id));
     run('UPDATE orders SET stripe_session = ? WHERE id = ?', session.id, order.id);

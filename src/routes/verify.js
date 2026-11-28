@@ -10,8 +10,34 @@ const store = require('../store');
 const qr = require('../qr');
 const { certificatePdf } = require('../pdf');
 const { normalizeCertId, rateLimiter } = require('../util');
+const { limiter } = require('../accounts');
 
 const lookupLimit = rateLimiter(40, 10 * 60 * 1000);
+// The report page, its JSON and its PDF are limited per connection: strictly for IDs that match no report (40 per
+// 10 minutes, counted together with the form above), generously for real reports. Only a miss under the limit is logged.
+const verifyMisses = limiter(40, 10 * 60 * 1000);
+const verifyLookups = rateLimiter(300, 10 * 60 * 1000);
+const TOO_MANY = 'Too many lookups from this connection. Wait a few minutes and try again.';
+function verifyGate(req, res, next) {
+  if (!verifyMisses.blocked(req.ip) && verifyLookups(req.ip)) return next();
+  res.set('Retry-After', '600');
+  if (req.path.endsWith('.json')) return res.status(429).json({ error: 'rate_limited' });
+  res.status(429).render('verify', { title: 'Verify a report', prefix: prefix(), recent: [], query: String(req.params.id || '').slice(0, 40), error: TOO_MANY });
+}
+// A look-up is counted at most once per connection, report and day, so reloading the page does not raise its
+// "Looked up N times". Kept in memory only: after a restart one more reload can count.
+const counted = new Set();
+let countedDay = '';
+function recordLookup(req, id) {
+  const day = now().slice(0, 10);
+  if (day !== countedDay || counted.size > 100000) { counted.clear(); countedDay = day; }
+  const key = `${req.ip}|${id}`;
+  if (counted.has(key)) return;
+  counted.add(key);
+  run('INSERT INTO verify_log (at, public_id, found) VALUES (?,?,1)', now(), id);
+}
+// The JSON, the QR image and the attachment are never search results; the PDF only where the page is indexable.
+const noindex = (res) => res.set('X-Robots-Tag', 'noindex, nofollow');
 const prefix = () => setting('cert_prefix') || config.CERT_PREFIX;
 const recent = () => store.certificateRows({ publicOnly: true, limit: 5 });
 
@@ -27,9 +53,10 @@ function resolveId(raw) {
 router.get('/verify', (req, res) => {
   const raw = String(req.query.id || '').trim().slice(0, 40);
   if (!raw) return res.render('verify', { title: 'Verify a report', prefix: prefix(), recent: recent() });
-  if (!lookupLimit(req.ip)) return res.status(429).render('verify', { title: 'Verify a report', prefix: prefix(), recent: [], query: raw, error: 'Too many lookups from this connection. Wait a few minutes and try again.' });
+  if (!lookupLimit(req.ip) || verifyMisses.blocked(req.ip)) return res.status(429).render('verify', { title: 'Verify a report', prefix: prefix(), recent: [], query: raw, error: TOO_MANY });
   const id = resolveId(raw);
   if (id) return res.redirect(`/verify/${id}`);
+  verifyMisses.hit(req.ip);
   run('INSERT INTO verify_log (at, public_id, found) VALUES (?,?,0)', now(), raw.toUpperCase().slice(0, 40));
   res.status(404).render('verify', { title: 'Verify a report', prefix: prefix(), recent: recent(), query: raw, notFound: true });
 });
@@ -39,9 +66,10 @@ const pickRevision = (c, revParam) => { const n = parseInt(revParam, 10); return
 router.get('/verify/public-key.pem', (req, res) => res.type('application/x-pem-file').send(certs.publicKeyPem));
 
 // Machine-readable record: the exact signed bytes, the signature and the public key.
-router.get('/verify/:id.json', (req, res) => {
+router.get('/verify/:id.json', verifyGate, (req, res) => {
+  noindex(res);
   const c = certs.loadCertificate(req.params.id.toUpperCase());
-  if (!c) return res.status(404).json({ error: 'not_found' });
+  if (!c) { verifyMisses.hit(req.ip); return res.status(404).json({ error: 'not_found' }); }
   const rev = pickRevision(c, req.query.rev);
   res.json({
     id: c.cert.public_id, status: c.cert.status, revoked_at: c.cert.revoked_at || null, revoke_reason: c.cert.revoke_reason || null,
@@ -54,6 +82,7 @@ router.get('/verify/:id.json', (req, res) => {
 router.get('/verify/:id/qr.png', async (req, res, next) => {
   try {
     const c = get('SELECT public_id FROM certificates WHERE public_id = ?', req.params.id.toUpperCase());
+    noindex(res);
     if (!c) return res.status(404).end();
     res.type('png').set('Cache-Control', 'public, max-age=3600').send(await qr.png(`${config.BASE_URL}/verify/${c.public_id}`));
   } catch (e) { next(e); }
@@ -69,10 +98,11 @@ function pdfFileName(publicId, rev) {
 
 // ?download=1 asks the browser to save the file instead of showing it. The PDF is made in memory first, so the
 // response carries a Content-Length and a HEAD request answers with the same headers and no body.
-router.get('/verify/:id/certificate.pdf', (req, res, next) => {
+router.get('/verify/:id/certificate.pdf', verifyGate, (req, res, next) => {
   const c = certs.loadCertificate(req.params.id.toUpperCase());
-  if (!c) return res.status(404).render('error', { title: 'Report not found', code: 404, message: 'No report exists with that ID.' });
+  if (!c) { verifyMisses.hit(req.ip); return res.status(404).render('error', { title: 'Report not found', code: 404, message: 'No report exists with that ID.' }); }
   const rev = pickRevision(c, req.query.rev);
+  if (!c.cert.is_public || c.cert.is_demo || c.cert.status !== 'active' || !rev.valid || rev.rev !== c.current.rev) noindex(res);
   if (!rev.data) return res.status(409).render('error', { title: 'Report not available', code: 409, message: 'The stored data of this report cannot be read, so no PDF can be made from it.' });
   const doc = certificatePdf({ rev, cert: c.cert, latest: c.current.rev });
   const chunks = [];
@@ -90,21 +120,23 @@ router.get('/verify/:id/certificate.pdf', (req, res, next) => {
 router.get('/verify/:id/attachment', (req, res) => {
   const c = get('SELECT * FROM certificates WHERE public_id = ?', req.params.id.toUpperCase());
   const file = c && c.lab_report_file ? path.join(config.DATA_DIR, 'uploads', 'lab-reports', path.basename(c.lab_report_file)) : '';
+  noindex(res);
   if (!file || !fs.existsSync(file)) return res.status(404).render('error', { title: 'Attachment not found', code: 404, message: 'No file is attached to this report.' });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${c.public_id}-instrument-report.pdf"`);
   fs.createReadStream(file).pipe(res);
 });
 
-router.get('/verify/:id', (req, res) => {
+router.get('/verify/:id', verifyGate, (req, res) => {
   const id = resolveId(req.params.id);
   if (!id) {
+    verifyMisses.hit(req.ip);
     run('INSERT INTO verify_log (at, public_id, found) VALUES (?,?,0)', now(), req.params.id.toUpperCase().slice(0, 40));
     return res.status(404).render('verify', { title: 'Verify a report', prefix: prefix(), recent: recent(), query: req.params.id, notFound: true });
   }
   if (id !== req.params.id) return res.redirect(301, `/verify/${id}${req.query.rev ? '?rev=' + encodeURIComponent(req.query.rev) : ''}`);
   const c = certs.loadCertificate(id);
-  run('INSERT INTO verify_log (at, public_id, found) VALUES (?,?,1)', now(), id);
+  recordLookup(req, id);
   const rev = pickRevision(c, req.query.rev);
   // A payload that no longer parses is shown as an unverified shell, never as an error page.
   const data = rev.data || { id, revision: rev.rev, issued_at: rev.issued_at, sample: {}, results: {} };
