@@ -10,6 +10,7 @@ const payments = require('../payments');
 const qr = require('../qr');
 const { buildTrace } = require('../chromatogram');
 const { rateLimiter } = require('../util');
+const { turnaroundOfLines } = require('./checkout');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clean = (v, n) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, n);
@@ -140,13 +141,15 @@ router.post('/cart/add', (req, res) => {
   const cart = Array.isArray(req.session.cart) ? req.session.cart : [];
   const item = { t: t.id, a: chosen, amt: clean(req.body.declared_amount, 40), lot: clean(req.body.lot, 40), mfr: clean(req.body.manufacturer, 60) };
   const replace = req.body.replace === undefined || req.body.replace === '' ? -1 : parseInt(req.body.replace, 10);
-  if (replace >= 0 && replace < cart.length) {
+  // An edit replaces its line only while that line still holds the same test: the order may have changed since
+  // the form was opened (a line removed in another tab), and then no other sample may be overwritten.
+  if (replace >= 0 && replace < cart.length && Number(cart[replace].t) === t.id) {
     cart[replace] = item;
     req.flash('ok', `${t.name} updated.`);
   } else {
     if (cart.length >= 20) { req.flash('error', 'An order can hold at most 20 samples.'); return res.redirect('/cart'); }
     cart.push(item);
-    req.flash('ok', `${t.name} added to your order.`);
+    req.flash('ok', replace >= 0 ? `Your order had changed in the meantime, so ${t.name} was added as a new sample. Remove the old line if you no longer need it.` : `${t.name} added to your order.`);
   }
   req.session.cart = cart;
   res.redirect('/cart');
@@ -160,7 +163,7 @@ router.post('/cart/remove', (req, res) => {
 });
 router.get('/cart', (req, res) => {
   const lines = store.cartLines(req.session.cart);
-  res.render('cart', { title: 'Your order', lines, subtotal: store.subtotal(lines), addonCount: lines.reduce((n, l) => n + l.addons.length, 0), stats: store.liveStats(), noindex: true });
+  res.render('cart', { title: 'Your order', lines, subtotal: store.subtotal(lines), addonCount: lines.reduce((n, l) => n + l.addons.length, 0), stats: store.liveStats(), turnaround: turnaroundOfLines(lines), noindex: true });
 });
 
 // ---- public results -----------------------------------------------------------------------

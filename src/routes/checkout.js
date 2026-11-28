@@ -1,7 +1,7 @@
 'use strict';
 const express = require('express');
 const router = express.Router();
-const { get, run, settings, setting } = require('../db');
+const { get, all, run, settings, setting } = require('../db');
 const store = require('../store');
 const payments = require('../payments');
 const orders = require('../orders');
@@ -36,7 +36,33 @@ function validate(f, m) {
   return e;
 }
 const defaultMethod = (m) => (m.crypto[0] ? `crypto:${m.crypto[0].asset}` : m.card ? 'card' : m.bank ? 'bank' : '');
-const checkoutView = (lines) => ({ title: 'Checkout', lines, subtotal: store.subtotal(lines), addonCount: lines.reduce((n, l) => n + l.addons.length, 0), stats: store.liveStats(), noindex: true });
+
+// ---- the turnaround that is promised: what was ordered decides it ---------------------------------
+// Each test has its own turnaround in working days (Admin > Tests). An add-on changes it the way its catalog text
+// says: "Adds 14 days to the turnaround" (sterility) or "results within 48 hours of receipt" (rush). The order takes
+// as long as its slowest sample. items: [{ days, addons: [slug] }]
+function turnaround(items) {
+  const texts = new Map(all('SELECT slug, description FROM addons').map((a) => [a.slug, a.description]));
+  const target = parseInt(setting('turnaround_target_days'), 10) || 5;
+  let days = 0, hours = 0, allRush = items.length > 0;
+  for (const it of items) {
+    const base = Number(it.days) > 0 ? Number(it.days) : target;
+    let add = 0, within = 0;
+    for (const slug of it.addons || []) {
+      const t = String(texts.get(slug) || '');
+      const a = /\badds\s+(\d{1,3})\s+(?:working\s+)?days?\b/i.exec(t), w = /\bwithin\s+(\d{1,3})\s+hours\b/i.exec(t);
+      if (a) add += Number(a[1]);
+      if (w) within = within ? Math.min(within, Number(w[1])) : Number(w[1]);
+    }
+    // rush, unless something that adds time was chosen with it (the cart never allows rush with sterility)
+    if (within && !add) { hours = Math.max(hours, within); days = Math.max(days, Math.ceil(within / 24)); } else { allRush = false; days = Math.max(days, base + add); }
+  }
+  if (!items.length) days = target;
+  if (allRush) return { rush: true, hours, days, results: `Results within ${hours} hours of receipt`, short: `within ${hours} h`, arrival: `within ${hours} hours of arrival`, receipt: `within ${hours} hours of receipt` };
+  return { rush: false, days, results: `Results in about ${days} working days`, short: `about ${days} days`, arrival: `about ${days} working days after arrival`, receipt: `about ${days} working days after we receive it` };
+}
+const turnaroundOfLines = (lines) => turnaround(lines.map((l) => ({ days: l.test.turnaround_days, addons: l.addons.map((a) => a.slug) })));
+const checkoutView = (lines) => ({ title: 'Checkout', lines, subtotal: store.subtotal(lines), addonCount: lines.reduce((n, l) => n + l.addons.length, 0), stats: store.liveStats(), turnaround: turnaroundOfLines(lines), noindex: true });
 
 // "Place order" works once per checkout: the form carries a one-time token kept in the session (cot). A second
 // submit of the same token (a double tap, a reload, a second tab) goes to the order the first one created.
@@ -144,34 +170,46 @@ const payLabel = (order) => (order.pay_method === 'crypto' ? `${order.pay_amount
 
 function orderView(order, req) {
   const S = settings();
-  const samples = orders.samplesOf(order.id).map((s) => ({
-    ...s, thumb: store.thumbOf({ id: s.test_id, slug: s.test_slug }), report: s.cert ? store.certificateSummary(s.cert.public_id) : null,
-  }));
+  const samples = orders.samplesOf(order.id).map((s) => {
+    const report = s.cert ? store.certificateSummary(s.cert.public_id) : null;
+    // a revoked report says when and why; it is never shown as a result
+    if (report && report.status === 'revoked') {
+      const c = get('SELECT revoked_at, revoke_reason FROM certificates WHERE public_id = ?', s.cert.public_id) || {};
+      Object.assign(report, { revoked_at: c.revoked_at || '', revoke_reason: String(c.revoke_reason || '').trim().replace(/\.+$/, '') });
+    }
+    return { ...s, thumb: store.thumbOf({ id: s.test_id, slug: s.test_slug }), report };
+  });
   const events = orders.eventsOf(order.id);
   const reached = {}; for (const e of events) reached[e.status] = e.at;
   const ended = order.status === 'cancelled' || order.status === 'refunded';
   const step = orders.FLOW.indexOf(order.status);
   const addonCount = samples.reduce((n, s) => n + s.addons.length, 0);
   const summary = plural(samples.length, 'sample') + (addonCount ? `, ${plural(addonCount, 'add-on')}` : '');
-  const target = parseInt(S.turnaround_target_days, 10) || 5;
+  const promised = turnaround(samples.map((s) => ({ days: (get('SELECT turnaround_days FROM tests WHERE id = ?', s.test_id) || {}).turnaround_days, addons: s.addons.map((a) => a.slug) })));
+  const revoked = samples.filter((s) => s.report && s.report.status === 'revoked').length;
+  // the carrier's tracking number is the customer's: anyone with the order ID sees only its last characters
+  const tracking = order.inbound_tracking ? `…${order.inbound_tracking.length > 4 ? order.inbound_tracking.slice(-4) : ''}` : '';
 
   const steps = STEPS.map((s, i) => {
     const state = ended ? (reached[s.key] ? 'done' : '') : i < step ? 'done' : i === step ? 'cur' : '';
     let small = '';
     if (state === 'done') small = reached[s.key] ? shortDay(reached[s.key]) : '';
     else if (state === 'cur') small = s.key === 'certificate_issued' && reached[s.key] ? shortDay(reached[s.key]) : s.now;
-    else if (s.key === 'certificate_issued' && !ended) small = `about ${target} days`;
+    else if (s.key === 'certificate_issued' && !ended) small = promised.short;
+    if (s.key === 'certificate_issued' && state === 'cur' && revoked) small = 'Revoked';
     return { ...s, state, small };
   });
   const cur = ended ? null : STEPS[step];
-  const caption = ended ? { text: HEADLINE[order.status], tail: '' } : { text: `Step ${step + 1} of 7`, strong: HEADLINE[order.status], tail: cur && cur.cap ? `, ${cur.cap}` : '' };
+  // an issued report that was revoked is not "ready"
+  const headline = order.status === 'certificate_issued' && revoked ? (samples.length === 1 ? 'Report revoked' : `${revoked} of ${samples.length} reports revoked`) : HEADLINE[order.status];
+  const caption = ended ? { text: HEADLINE[order.status], tail: '' } : { text: `Step ${step + 1} of 7`, strong: headline, tail: cur && cur.cap ? `, ${cur.cap}` : '' };
 
   // History: what happened (newest first), then what is still to come.
   const certIds = samples.filter((s) => s.cert).map((s) => s.cert.public_id);
   const detail = (e) => {
     if (e.status === 'awaiting_payment') return order.status === 'awaiting_payment' && payLabel(order) ? `Waiting for payment of ${payLabel(order)}` : summary;
     if (e.status === 'paid') return payLabel(order);
-    if (e.status === 'in_transit') return [order.inbound_carrier, order.inbound_tracking].filter(Boolean).join(' · ');
+    if (e.status === 'in_transit') return [order.inbound_carrier, tracking && `tracking ${tracking}`].filter(Boolean).join(' · ');
     if (e.status === 'received') return `Logged in as ${samples.map((s) => s.sample_code).join(', ')}`;
     if (e.status === 'certificate_issued') return certIds.join(', ');
     return '';
@@ -194,15 +232,20 @@ function orderView(order, req) {
     amount = cut > 0 ? { head: order.pay_amount.slice(0, cut), tail: order.pay_amount.slice(cut) } : { head: order.pay_amount, tail: '' };
   }
   const uri = order.pay_method === 'crypto' ? payments.paymentUri(order) : '';
+  // Who may keep this order in an account (src/accounts.js attachOrder): the address it was placed with, or anyone
+  // with the ID while no report of an order without an address has been published.
+  const keep = order.email ? 'email' : get('SELECT 1 AS x FROM certificates c JOIN order_samples s ON s.id = c.sample_id WHERE s.order_id = ? LIMIT 1', order.id) ? '' : 'id';
   return {
-    title: `Order ${order.order_no}`, order, samples, events, reached, noindex: true, ended, step, steps, caption, history, todo, summary, finished, amount, target,
-    flow: orders.FLOW, labels: orders.LABELS, headline: HEADLINE[order.status], pill: PILL[order.status], coin: COIN[order.pay_asset] || '',
+    title: `Order ${order.order_no}`, order, samples, events, reached, noindex: true, ended, step, steps, caption, history, todo, summary, finished, amount, turnaround: promised, tracking,
+    flow: orders.FLOW, labels: orders.LABELS, headline, pill: revoked && order.status === 'certificate_issued' ? 'fail' : PILL[order.status], coin: COIN[order.pay_asset] || '',
     payQr: uri ? qr.svg(uri, { fg: '#0c0d0b', bg: '#ffffff', quiet: 1 }) : '', placeholders: S.wallets_are_placeholders === '1',
     justPlaced: req.query.placed === '1', cancelledPay: req.query.cancelled === '1',
+    // only claim an email when the confirmation actually went out (without SMTP it is only stored in the outbox)
+    emailed: !!(order.email && get("SELECT 1 AS x FROM emails WHERE order_id = ? AND kind = 'placed' AND status = 'sent' LIMIT 1", order.id)),
     canChoosePublic: !ended && order.status !== 'certificate_issued', anyReport: samples.some((s) => s.report),
     rateText: order.pay_rate && Number(order.pay_rate) > 0 ? `$${Number(order.pay_rate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '',
     // the example order is nobody's to keep: it offers no account
-    guest: !order.user_id && !req.user && !order.is_demo, mine: !!(req.user && order.user_id === req.user.id),
+    guest: !order.user_id && !req.user && !order.is_demo && !!keep, keep, mine: !!(req.user && order.user_id === req.user.id),
     isExample: !!order.is_demo,
     example: store.certificateRows({ publicOnly: true, limit: 40 }).find((r) => r.is_demo && r.status === 'active') || null,
   };
@@ -292,4 +335,4 @@ async function stripeWebhook(req, res) {
   res.json({ received: true });
 }
 
-module.exports = { router, stripeWebhook };
+module.exports = { router, stripeWebhook, turnaroundOfLines };

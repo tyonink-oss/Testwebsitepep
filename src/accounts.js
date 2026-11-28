@@ -88,7 +88,7 @@ const setName = (user, name) => run('UPDATE users SET name = ? WHERE id = ?', cl
 function deleteUser(user) {
   tx(() => {
     run('UPDATE orders SET user_id = NULL WHERE user_id = ?', user.id);
-    run("DELETE FROM emails WHERE order_id IS NULL AND kind LIKE 'account!_%' ESCAPE '!' AND to_addr IN (?, ?)", user.email, user.pending_email || user.email);
+    run("DELETE FROM emails WHERE order_id IS NULL AND kind LIKE 'account!_%' ESCAPE '!' AND (user_id = ? OR to_addr IN (?, ?))", user.id, user.email, user.pending_email || user.email);
     run('DELETE FROM users WHERE id = ?', user.id);
   });
 }
@@ -190,18 +190,37 @@ const secondFactorOk = (user, input) => (normRecovery(input).length === 10 ? use
 // otherwise anyone could collect a stranger's orders by registering their address.
 function claimOrdersByEmail(user) {
   if (!user || !user.email_verified) return 0;
-  return Number(run("UPDATE orders SET user_id = ? WHERE user_id IS NULL AND email != '' AND lower(email) = ?", user.id, user.email).changes);
+  return Number(run("UPDATE orders SET user_id = ? WHERE user_id IS NULL AND is_demo = 0 AND email != '' AND lower(email) = ?", user.id, user.email).changes);
 }
-// Knowing the order ID is what proves the order is theirs.
+// The order ID alone is not proof enough: it travels in shared tracking links and on reports issued earlier.
+// An order placed with an email address joins only the account whose confirmed address is the same one.
+// An order without an address joins by its ID only while none of its reports has been published.
+// The example order belongs to nobody.
+const hasPublishedReport = (orderId) => !!get('SELECT 1 AS x FROM certificates c JOIN order_samples s ON s.id = c.sample_id WHERE s.order_id = ? LIMIT 1', orderId);
 function attachOrder(user, rawNo) {
   const no = orders.normalizeOrderNo(rawNo);
   if (!no) return { ok: false, code: 'invalid' };
-  const order = get('SELECT id, order_no, user_id FROM orders WHERE order_no = ?', no);
+  const order = get('SELECT id, order_no, user_id, email, is_demo FROM orders WHERE order_no = ?', no);
   if (!order) return { ok: false, code: 'notfound', orderNo: no };
+  if (order.is_demo) return { ok: false, code: 'example', orderNo: no };
   if (order.user_id === user.id) return { ok: true, code: 'already', orderNo: no };
   if (order.user_id) return { ok: false, code: 'taken', orderNo: no };
+  if (order.email) {
+    if (!user.email_verified || order.email.toLowerCase() !== user.email) return { ok: false, code: 'email', orderNo: no };
+  } else if (hasPublishedReport(order.id)) return { ok: false, code: 'published', orderNo: no };
   run('UPDATE orders SET user_id = ? WHERE id = ? AND user_id IS NULL', user.id, order.id);
   return { ok: true, code: 'attached', orderNo: no };
+}
+// What the customer is told about an order that was not added. The same words on the orders page and after sign-in.
+function attachMessage(r) {
+  switch (r.code) {
+    case 'example': return 'The example order cannot be added to an account.';
+    case 'taken': return `Order ${r.orderNo} is already linked to another account. You can still follow it with its ID.`;
+    case 'email': return `Order ${r.orderNo} joins only the account that uses the email address it was placed with, once that address is confirmed. You can still follow it with its order ID.`;
+    case 'published': return `Order ${r.orderNo} already has a published report, so it can no longer be added to an account. You can still follow it with its order ID.`;
+    case 'notfound': return `No order matches ${r.orderNo}. Check the ID in your confirmation.`;
+    default: return 'Order IDs have the form ORD-XXXXX.';
+  }
 }
 
 const STEP_LABELS = { ...orders.LABELS, certificate_issued: 'Report ready' };
@@ -227,13 +246,15 @@ function ordersOf(userId) {
     const first = samples[0];
     const step = orders.FLOW.indexOf(o.status) + 1;                      // 0 for cancelled and refunded orders
     const title = first ? `${first.test_name}${first.declared_amount ? ` ${first.declared_amount}` : ''}` : o.order_no;
+    // A revoked report is not a ready one: the order says so instead of "Report ready".
+    const revoked = o.status === 'certificate_issued' && samples.some((s) => s.cert && s.cert.status !== 'active');
     return {
-      order_no: o.order_no, status: o.status, label: STEP_LABELS[o.status] || o.status, cls: STATUS_CLASS[o.status] || 'run',
+      order_no: o.order_no, status: o.status, label: revoked ? 'Report revoked' : (STEP_LABELS[o.status] || o.status), cls: revoked ? 'fail' : (STATUS_CLASS[o.status] || 'run'), example: !!o.is_demo,
       active: !CLOSED.includes(o.status), step, steps: orders.FLOW.length, pct: step ? Math.round((step / orders.FLOW.length) * 100) : 0,
       title, more: Math.max(0, samples.length - 1), samples: samples.length, thumb: thumbFor(samples),
       created_at: o.created_at, day: shortDate(o.created_at), total_cents: o.total_cents,
       pay_method: o.pay_method, pay_asset: o.pay_asset, pay_amount: o.pay_amount,
-      reports: samples.filter((s) => s.cert).length,
+      reports: samples.filter((s) => s.cert && s.cert.status === 'active').length,
     };
   });
 }
@@ -248,7 +269,7 @@ function overallOf(d) {
 }
 // Reports (signed certificates) that belong to the samples of this account's orders, newest first.
 function reportsOf(userId) {
-  return all(`SELECT c.public_id, c.status, c.is_demo, c.created_at, o.order_no, s.sample_code, s.test_name, s.declared_amount,
+  return all(`SELECT c.public_id, c.status, c.is_demo, c.created_at, c.revoke_reason, o.order_no, s.sample_code, s.test_name, s.declared_amount,
       (SELECT payload FROM cert_revisions WHERE certificate_id = c.id ORDER BY rev DESC LIMIT 1) AS payload
     FROM certificates c JOIN order_samples s ON s.id = c.sample_id JOIN orders o ON o.id = s.order_id
     WHERE o.user_id = ? ORDER BY c.created_at DESC, c.id DESC`, userId).map((r) => {
@@ -265,11 +286,12 @@ function reportsOf(userId) {
     const detail = [purity !== null && content !== null ? `${content.toFixed(2)} mg found` : '', pctLabel !== null ? `${pctLabel.toFixed(1)} % of label` : ''].filter(Boolean).join(' · ');
     const revoked = r.status !== 'active';
     const overall = overallOf(d);
+    // A revoked report shows no result as its headline, and says why it was revoked.
     return {
       public_id: r.public_id, order_no: r.order_no, sample_code: r.sample_code, revoked, sample: !!r.is_demo,
       title: `${substance}${declared ? ` ${declared}` : ''}`, day: shortDate(d && d.issued_at ? d.issued_at : r.created_at),
-      headline, detail: detail || `Sample ${r.sample_code}`,
-      outcome: revoked ? { label: 'Withdrawn', cls: 'run' } : overall === 'PASS' ? { label: 'Pass', cls: 'done' } : overall === 'FAIL' ? { label: 'Fail', cls: 'pay' } : { label: 'Report', cls: 'run' },
+      headline: revoked ? null : headline, detail: revoked ? `Revoked: ${String(r.revoke_reason || '').trim().replace(/\.+$/, '') || 'no longer valid'}.` : detail || `Sample ${r.sample_code}`,
+      outcome: revoked ? { label: 'Revoked', cls: 'fail' } : overall === 'PASS' ? { label: 'Pass', cls: 'done' } : overall === 'FAIL' ? { label: 'Fail', cls: 'pay' } : { label: 'Report', cls: 'run' },
     };
   });
 }
@@ -304,16 +326,20 @@ function overview(userId) {
   const reports = reportsOf(userId);
   const turn = get(`SELECT AVG(julianday(i.at) - julianday(r.at)) AS d FROM orders o
     JOIN order_events r ON r.order_id = o.id AND r.status = 'received'
-    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued' WHERE o.user_id = ?`, userId).d;
+    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued' WHERE o.user_id = ? AND o.is_demo = 0`, userId).d;
   const active = list.filter((o) => o.active);
+  // Example orders and sample reports never count in the figures.
   return {
     orders: list, active, reports, latest: reports.slice(0, 3), notices: noticesFor(list), summary: summaryLine(list),
-    stats: { active: active.length, reports: reports.filter((r) => !r.revoked).length, turnaround: turn === null || turn === undefined ? null : (Math.round(turn * 10) / 10).toFixed(1) },
+    stats: {
+      active: active.filter((o) => !o.example).length, reports: reports.filter((r) => !r.revoked && !r.sample).length,
+      turnaround: turn === null || turn === undefined ? null : (Math.round(turn * 10) / 10).toFixed(1), underADay: turn !== null && turn !== undefined && turn < 1,
+    },
   };
 }
 const counts = (userId) => ({
   orders: get('SELECT COUNT(*) AS n FROM orders WHERE user_id = ?', userId).n,
-  reports: get("SELECT COUNT(*) AS n FROM certificates c JOIN order_samples s ON s.id = c.sample_id JOIN orders o ON o.id = s.order_id WHERE o.user_id = ? AND c.status = 'active'", userId).n,
+  reports: get('SELECT COUNT(*) AS n FROM certificates c JOIN order_samples s ON s.id = c.sample_id JOIN orders o ON o.id = s.order_id WHERE o.user_id = ?', userId).n,
 });
 function profile(user) {
   const name = user.name || '';
@@ -340,11 +366,13 @@ function emailHtml(S, heading, paragraphs, action) {
 <tr><td style="padding:18px 32px 22px;border-top:1px solid ${MAIL.line};color:${MAIL.muted};font-size:12px;line-height:1.5">${esc(S.brand_name)} is an independent testing service. We sell no substances.<br>${company}</td></tr>
 </table></td></tr></table></body></html>`;
 }
-function send(to, kind, subject, heading, paragraphs, action) {
+function send(to, kind, subject, heading, paragraphs, action, userId = null) {
   const S = settings();
   const text = `${heading}\n\n${paragraphs.join('\n\n')}${action ? `\n\n${action.label}:\n${action.url}` : ''}\n\n${S.brand_name}\n`;
   // Not awaited by the caller on purpose: how long the mail server takes must not show in the response time.
+  // The outbox row is tied to the account, so deleting the account removes it even after a change of address.
   return mail.deliver({ to, subject: `${S.brand_name}: ${subject}`, html: emailHtml(S, heading, paragraphs, action), text, kind })
+    .then((r) => { if (r && r.id && userId) run('UPDATE emails SET user_id = ? WHERE id = ?', userId, r.id); return r; })
     .catch((e) => { console.error('[accounts] mail failed:', e.message); return null; });
 }
 function sendVerification(user) {
@@ -354,20 +382,20 @@ function sendVerification(user) {
   const url = `${config.BASE_URL}/account/confirm/${token}`;
   if (user.pending_email) {
     return send(user.pending_email, 'account_verify', 'confirm your new email address', 'Confirm your new email address',
-      ['You asked to use this address for your account. Confirm it and it replaces the current one.', 'The link works for 24 hours. If you did not ask for this, ignore this message and nothing changes.'], { url, label: 'Confirm email address' });
+      ['You asked to use this address for your account. Confirm it and it replaces the current one.', 'The link works for 24 hours. If you did not ask for this, ignore this message and nothing changes.'], { url, label: 'Confirm email address' }, user.id);
   }
   return send(user.email, 'account_verify', 'confirm your email address', 'Confirm your email address',
-    ['Thank you for creating an account. Confirm this address so that orders placed with it are added to your account automatically.', 'The link works for 24 hours. If you did not create an account, ignore this message.'], { url, label: 'Confirm email address' });
+    ['Thank you for creating an account. Confirm this address so that orders placed with it are added to your account automatically.', 'The link works for 24 hours. If you did not create an account, ignore this message.'], { url, label: 'Confirm email address' }, user.id);
 }
 function sendReset(user) {
   const url = `${config.BASE_URL}/reset/${issueReset(user)}`;
   return send(user.email, 'account_reset', 'reset your password', 'Reset your password',
-    ['Use the link below to choose a new password. It works once and for one hour.', 'If you did not ask for this, ignore this message. Your password stays as it is.'], { url, label: 'Choose a new password' });
+    ['Use the link below to choose a new password. It works once and for one hour.', 'If you did not ask for this, ignore this message. Your password stays as it is.'], { url, label: 'Choose a new password' }, user.id);
 }
 const sendPasswordChanged = (user) => send(user.email, 'account_password_changed', 'your password was changed', 'Your password was changed',
-  ['The password of your account was changed just now. Sessions on other devices have been signed out.', 'If this was not you, reset your password right away.'], { url: `${config.BASE_URL}/forgot`, label: 'Reset password' });
+  ['The password of your account was changed just now. Sessions on other devices have been signed out.', 'If this was not you, reset your password right away.'], { url: `${config.BASE_URL}/forgot`, label: 'Reset password' }, user.id);
 const sendEmailChangeNotice = (user) => send(user.email, 'account_email_change', 'email address change requested', 'A change of email address was requested',
-  ['Someone signed in to your account asked to move it to a different email address. The change takes effect only after the new address is confirmed.', 'If this was not you, reset your password right away.'], { url: `${config.BASE_URL}/forgot`, label: 'Reset password' });
+  ['Someone signed in to your account asked to move it to a different email address. The change takes effect only after the new address is confirmed.', 'If this was not you, reset your password right away.'], { url: `${config.BASE_URL}/forgot`, label: 'Reset password' }, user.id);
 
 // Starts a change of address. The account keeps its current address until the new one is confirmed.
 function requestEmailChange(user, email) {
@@ -381,6 +409,6 @@ module.exports = {
   byId, byEmail, stamp, createUser, authenticate, passwordOk, touchLogin, setPassword, setName, deleteUser,
   byResetToken, resetPassword, byVerifyToken, confirmEmail, cancelPendingEmail, requestEmailChange,
   totpUri, startTotp, cancelTotp, disableTotp, checkTotp, enableTotp, recoveryHashes, secondFactorOk,
-  claimOrdersByEmail, attachOrder, ordersOf, reportsOf, overview, counts, profile,
+  claimOrdersByEmail, attachOrder, attachMessage, ordersOf, reportsOf, overview, counts, profile,
   sendVerification, sendReset, sendPasswordChanged,
 };

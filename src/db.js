@@ -204,6 +204,8 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)');
 // The laboratory's own sample number (S-XXXXXX), printed on reports in place of the order-derived sample code.
 addColumn('order_samples', 'lab_no', "TEXT NOT NULL DEFAULT ''");
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_samples_lab_no ON order_samples(lab_no) WHERE lab_no != ''");
+db.exec('UPDATE orders SET user_id = NULL WHERE is_demo = 1 AND user_id IS NOT NULL');   // the example order belongs to no account
+addColumn('emails', 'user_id', 'INTEGER');                              // the account an account mail belongs to
 // Customer accounts: email verification, a pending change of address, and two-factor bookkeeping.
 addColumn('users', 'email_verified', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'verify_token_hash', "TEXT NOT NULL DEFAULT ''");    // sha256 of the emailed token, never the token itself

@@ -36,7 +36,7 @@
       <div class="srow t"><span>Total</span><span class="num">{{ subtotal | money }}</span></div>
       <div class="approx">Payment details follow on the next step</div>
       <a class="btn lime block" href="/checkout">Continue {{ icon('arrow-right') }}</a>
-      <div class="assure"><div>{{ icon('check') }}Results in about {{ stats.target }} working days</div><div>{{ icon('check') }}Signed report with QR verification</div><div>{{ icon('check') }}No name or card needed</div></div>
+      <div class="assure"><div>{{ icon('check') }}{{ turnaround.results }}</div><div>{{ icon('check') }}Signed report with QR verification</div><div>{{ icon('check') }}No name or card needed</div></div>
     </aside>
   </div>
   {% else %}
