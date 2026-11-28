@@ -4,14 +4,15 @@
 {% call m.head('Orders', [['Admin', '/admin'], ['Orders', '']]) %}<a class="btn ghost" href="/admin/orders.csv{% if exportQs %}?{{ exportQs }}{% endif %}" download>{{ icon('download') }}Export CSV</a>{% endcall %}
 <main class="apage">
   <div class="kps">
-    <a class="kp" href="/admin/orders?status=awaiting_payment"><div><b>{{ kp.awaiting }}</b><span>Awaiting payment</span></div></a>
-    <a class="kp" href="/admin/orders?status=onway"><div><b>{{ kp.onway }}</b><span>Paid, sample on its way</span></div></a>
-    <a class="kp" href="/admin/orders?status=lab"><div><b>{{ kp.lab }}</b><span>In the lab</span></div></a>
+    <a class="kp{% if f.status == 'awaiting_payment' %} on{% endif %}"{% if f.status == 'awaiting_payment' %} aria-current="page"{% endif %} href="/admin/orders?status=awaiting_payment"><div><b>{{ kp.awaiting }}</b><span>Awaiting payment</span></div></a>
+    <a class="kp{% if f.status == 'onway' %} on{% endif %}"{% if f.status == 'onway' %} aria-current="page"{% endif %} href="/admin/orders?status=onway"><div><b>{{ kp.onway }}</b><span>Paid, sample on its way</span></div></a>
+    <a class="kp{% if f.status == 'lab' %} on{% endif %}"{% if f.status == 'lab' %} aria-current="page"{% endif %} href="/admin/orders?status=lab"><div><b>{{ kp.lab }}</b><span>In the lab</span></div></a>
     <div class="kp{% if kp.reports %} hot{% endif %}"><div><b>{{ kp.reports }}</b><span>Reports to write</span></div>{% if kp.reports %}<a class="go" href="/admin/orders?status=analysis_complete">Write now</a>{% endif %}</div>
   </div>
 
   <div class="atabs">
-    {% for t in tabs %}<a href="{{ t.href }}"{% if t.on %} class="on" aria-current="page"{% endif %}>{{ t.label }}<small>{{ t.n }}</small></a>{% endfor %}
+    {% for t in tabs %}<a href="{{ t.href }}"{% if t.on %} class="on" aria-current="page"{% endif %}>{{ t.label }}<small>{{ t.n }}</small></a>
+    {%- if loop.first and group %}<span class="fchip" title="{{ group.stages }}"><span class="sr">Filter: </span>{{ group.label }}<small>{{ group.n }}</small><a href="{{ group.clear }}" aria-label="Clear the filter “{{ group.label }}”" title="Clear the filter">{{ icon('x') }}</a></span>{% endif %}{% endfor %}
     <form class="sp2" method="get" action="/admin/orders" role="search">
       {% if f.status %}<input type="hidden" name="status" value="{{ f.status }}">{% endif %}
       {{ icon('search') }}<input name="q" type="search" value="{{ f.q }}" placeholder="Order, email or sample code" aria-label="Search by order, email or sample code" data-search>
@@ -28,7 +29,7 @@
       <span class="what"><b>{{ o.what }}</b><small>{{ o.sub }}</small></span>
       <span class="who"><span>{{ o.who.main }}</span><small>{{ o.who.sub }}</small></span>
       <span class="pay"><b>{{ o.pay.line }}</b><small class="{% if o.pay.ok %}ok{% else %}no{% endif %}">{{ icon('check' if o.pay.ok else 'clock') }}{{ o.pay.text }}</small></span>
-      <span class="st">{{ m.status(o.status, labels, stt) }}</span>
+      <span class="st">{{ m.status(o.status, labels, stt, o.revoked) }}</span>
       <span class="act">
         {% if o.next.kind == 'post' %}
         <form method="post" action="/admin/orders/{{ o.order_no }}/status"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="status" value="{{ o.next.status }}"><input type="hidden" name="notify" value="1"><input type="hidden" name="back" value="{{ back }}"><button class="btn sm ghost" type="submit" data-once>{{ o.next.label }}</button></form>

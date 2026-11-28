@@ -1,4 +1,5 @@
-{% macro status(s, labels, stt) %}<span class="stt {{ stt[s] or 'off' }}">{{ labels[s] or s }}</span>{% endmacro %}
+{# revoked: the order was issued, but a sample's report was revoked and has no replacement yet #}
+{% macro status(s, labels, stt, revoked) %}{% if revoked %}<span class="stt bad">Report revoked</span>{% else %}<span class="stt {{ stt[s] or 'off' }}">{{ labels[s] or s }}</span>{% endif %}{% endmacro %}
 
 {% macro mailstate(s) %}<span class="tag {% if s == 'sent' %}ok{% elif s == 'failed' %}bad{% else %}wait{% endif %}">{{ s }}</span>{% endmacro %}
 

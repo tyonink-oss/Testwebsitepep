@@ -135,7 +135,7 @@ try {
   stats = JSON.parse(await lab(`console.log(JSON.stringify(require('./src/store').liveStats()));`));
   check('the average turnaround leaves out the example order and orders with a sample report', stats.turnaround === 3, JSON.stringify(stats));
   check('the home page shows that figure', (await home()).includes('<div class="v">3<small>days</small></div><div class="k">Average turnaround</div>'));
-  check('the dashboard shows the same figure', (await adm.text('/admin')).includes('3.0<small>days</small>'));
+  check('the dashboard shows the same figure', (await adm.text('/admin')).includes('3.0<small>working days</small>'));
   const realCert = await one("SELECT c.public_id FROM certificates c JOIN order_samples s ON s.id = c.sample_id JOIN orders o ON o.id = s.order_id WHERE o.order_no = ?", turnReal);
   await fetch(`${BASE}/verify/${realCert.public_id}`);
   stats = JSON.parse(await lab(`console.log(JSON.stringify(require('./src/store').liveStats()));`));
@@ -292,6 +292,97 @@ try {
   check('the report number gets the room it needs', css.includes('.g3.ids {') && started.html.includes('<div class="g g3 ids">'));
   const ver = Number(((await adm.text('/admin')).match(/admin\.css\?v=(\d+)/) || [])[1]);
   check('the admin stylesheet is loaded with a new version', ver >= 43, String(ver));
+  // 10. second QA round: revoked orders, the reports card, Report ID wording, turnaround, filters, purge wording, phone menu
+  // (rv-design-11, rv-design-14, admin-n3, admin-n2, rv-j-03, admin-17)
+  // rv-design-11: an issued order whose report was revoked says so, everywhere the admin lists it
+  let dash = await adm.text('/admin');
+  const rowOf = (html, no) => (html.match(new RegExp(`${no}<\\/a>[\\s\\S]*?<\\/tr>`)) || [''])[0];
+  check('rv-design-11: the dashboard lists the order with the revoked report as "Report revoked"', rowOf(dash, mailed).includes('<span class="stt bad">Report revoked</span>') && !rowOf(dash, mailed).includes('Report published'), rowOf(dash, mailed).slice(0, 300));
+  check('rv-design-11: an order with an active report still reads "Report published"', rowOf(dash, turnReal).includes('Report published') && !rowOf(dash, turnReal).includes('Report revoked'));
+  const listRow = async (no) => ((await adm.text(`/admin/orders?q=${no}`)).match(/<div class="at-r">[\s\S]*?<span class="act">/) || [''])[0];
+  check('rv-design-11: the orders list says "Report revoked" for it too', (await listRow(mailed)).includes('<span class="stt bad">Report revoked</span>') && (await listRow(turnReal)).includes('Report published'));
+  check('rv-design-11: and so do its order page and the samples waiting for a report', (await adm.text(`/admin/orders/${mailed}`)).includes('<span class="stt bad" style="font-size:.8rem">Report revoked</span>')
+    && /<td class="mono"><a href="\/admin\/orders\/ORD-[A-Z0-9]{5}">ORD-[A-Z0-9]{5}<\/a><\/td><td><span class="stt bad">Report revoked<\/span><\/td>/.test(await adm.text('/admin/certificates')));
+  check('rv-design-11: the revoked report names its order as "Report revoked"', (await adm.text(`/admin/certificates/${pub.id}`)).includes(`${mailed}</a><small>Report revoked</small>`));
+  const counts = await one("SELECT COUNT(*) AS issued, SUM(status = 'revoked') AS revoked, SUM(status = 'active' AND is_public = 1) AS listed FROM certificates WHERE is_demo = 0");
+  check('rv-design-11: the reports card is "Reports issued" and counts what its lines say', dash.includes('<h2>Reports issued</h2>') && !dash.includes('Published results')
+    && dash.includes(`<dt>Real reports</dt><dd>${counts.issued} <small>${counts.revoked} revoked</small></dd>`) && dash.includes(`<dt>Listed publicly</dt><dd>${counts.listed}</dd>`) && counts.revoked >= 1, JSON.stringify(counts));
+  // rv-design-14: "Report ID" in the admin, and the turnaround formatted as on the account page
+  const again = await startReport(sMailed);
+  check('rv-design-14: the editor calls the number "Report ID", never "Verification key" or "Report no."', again.html.includes('<span>Report ID</span>') && again.html.includes('<span>Report ID <small>(made automatically)</small></span>')
+    && !/Verification key|Report no\.|report number/i.test(again.html));
+  const turnCert = (await one("SELECT c.public_id FROM certificates c JOIN order_samples s ON s.id = c.sample_id JOIN orders o ON o.id = s.order_id WHERE o.order_no = ?", turnReal)).public_id;
+  check('rv-design-14: an unlisted report says anyone with the Report ID can verify it', (await adm.text(`/admin/certificates/${turnCert}`)).includes('Anyone who has the Report ID can still verify it.')
+    && !/has the key/.test(readFileSync(path.join(ROOT, 'src/views/admin/cert_confirm.njk'), 'utf8')));
+  await lab(`const { all, run } = require('./src/db');
+    for (const i of all("SELECT order_id, at FROM order_events WHERE status = 'certificate_issued'")) {
+      const t = Date.parse(i.at);
+      run("UPDATE order_events SET at = ? WHERE order_id = ? AND status = 'received'", new Date(Math.max(t - 30000, Math.floor(t / 86400000) * 86400000)).toISOString(), i.order_id);
+    }`);
+  dash = await adm.text('/admin');
+  check('rv-design-14: a turnaround under one day reads "< 1 working day", not "0.0 days"', dash.includes('<b>&lt; 1<small>working day</small></b><span>Average turnaround</span>') && !dash.includes('0.0<small>'));
+  // admin-n3: a filter from a tile is shown, with a way to clear it
+  let html2 = await adm.text('/admin/orders?status=onway');
+  check('admin-n3: the tile that set the filter is marked', html2.includes('<a class="kp on" aria-current="page" href="/admin/orders?status=onway">') && (html2.match(/class="kp on"/g) || []).length === 1);
+  check('admin-n3: the filter is named in the tab row, with a link that clears it', /<span class="fchip" title="Paid and In transit"><span class="sr">Filter: <\/span>Paid, sample on its way<small>\d+<\/small><a href="\/admin\/orders" aria-label="Clear the filter “Paid, sample on its way”"/.test(html2));
+  html2 = await adm.text(`/admin/orders?status=lab&q=${encodeURIComponent(lab2)}`);
+  check('admin-n3: clearing the filter keeps the search', html2.includes(`<span class="sr">Filter: </span>In the lab<small>`) && html2.includes(`<a href="/admin/orders?q=${lab2}" aria-label="Clear the filter “In the lab”"`) && html2.includes('class="kp on" aria-current="page" href="/admin/orders?status=lab"'));
+  check('admin-n3: "Open orders" from the dashboard is named as well', (await adm.text('/admin/orders?status=open')).includes('<span class="sr">Filter: </span>Open orders<small>'));
+  html2 = await adm.text('/admin/orders?status=paid');
+  const plain = await adm.text('/admin/orders');
+  check('admin-n3: a stage with its own tab, or no filter, shows no extra chip', !html2.includes('class="fchip"') && html2.includes('class="on" aria-current="page">Paid<small>') && !plain.includes('class="fchip"') && !plain.includes('class="kp on"'));
+  // admin-n2: one sample report is named in the singular
+  r = await adm.post('/admin/certificates/new', { _csrf: csrf, test: '1', amount: '5 mg', lot: 'L-1' });
+  const onePub = await publish(loc(r).split('key=')[1], { title: 'Sample report 5 mg' });
+  const confirmOf = (html) => [...html.matchAll(/action="\/admin\/samples\/purge" data-confirm="([^"]*)"/g)].map((m) => decode(m[1]));
+  const certsOne = await adm.text('/admin/certificates');
+  const one1 = 'Remove the 1 sample report? Its public page stops working. This cannot be undone.';
+  check('admin-n2: with one sample report both purge dialogs speak of one report', onePub.ok && (await one('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1')).n === 1
+    && confirmOf(await adm.text('/admin')).join() === one1 && confirmOf(certsOne).join() === one1, JSON.stringify([confirmOf(await adm.text('/admin')), confirmOf(certsOne)]));
+  check('admin-n2: and so do the texts beside them', certsOne.includes('1 sample report is stored. It is marked “Sample report” wherever it appears. Remove it before') && certsOne.includes('>Remove the sample report</button>')
+    && (await adm.text('/admin')).includes('1 sample report is still present. Remove it before real results are published.'));
+  // rv-j-03 and admin-17: the account menu on phones, and the search field of the orders list
+  check('rv-j-03: on narrow screens the admin bar keeps a stacking context above the page', css.includes('@media (max-width: 960px) { .abar { position: relative; z-index: 50; }') && !css.includes('.abar { position: static; }'));
+  const cancelled = await newOrder('', 1);
+  await move(cancelled, 'cancelled');
+  const { createRequire } = await import('node:module');
+  let chromium = null;
+  try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { /* optional */ }
+  if (!chromium) results.push('  skip  browser checks: Playwright is not installed');
+  else {
+    const browser = await chromium.launch();
+    try {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      await ctx.addCookies([...adm.cookies].map(([name, value]) => ({ name, value, url: BASE })));
+      const p = await ctx.newPage();
+      for (const w of [390, 760]) {
+        await p.setViewportSize({ width: w, height: 844 });
+        for (const url of ['/admin', '/admin/orders', `/admin/orders/${onway}`, '/admin/certificates', `/admin/certificates/${turnCert}`, '/admin/settings']) {
+          await p.goto(BASE + url);
+          await p.click('details.me summary');
+          const covered = await p.evaluate(() => [...document.querySelectorAll('.memenu a, .memenu button')].filter((el) => { const b = el.getBoundingClientRect(); return !el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }).map((el) => el.textContent.trim()));
+          check(`rv-j-03: every item of the open account menu can be tapped (${w}px, ${url})`, covered.length === 0, covered.join(', '));
+        }
+      }
+      await p.goto(BASE + `/admin/orders/${onway}`);
+      await p.click('details.me summary');
+      await Promise.all([p.waitForURL((u) => u.pathname === '/admin/audit', { timeout: 5000 }).catch(() => {}), p.click('.memenu a[href="/admin/audit"]', { timeout: 5000 }).catch(() => {})]);
+      check('rv-j-03: tapping "Audit log" on the order page opens the audit log, not "Refund"', new URL(p.url()).pathname === '/admin/audit', p.url());
+      for (const w of [1024, 1180, 1280, 1366, 1440]) {
+        await p.setViewportSize({ width: w, height: 900 });
+        await p.goto(BASE + '/admin/orders');
+        const m = await p.evaluate(() => {
+          const bar = document.querySelector('.atabs'), f = bar.querySelector('form.sp2'), i = f.querySelector('input');
+          const c = document.createElement('canvas').getContext('2d'); const cs = getComputedStyle(i); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          const b = bar.getBoundingClientRect(), fr = f.getBoundingClientRect();
+          return { tabs: bar.querySelectorAll('a').length, need: Math.ceil(c.measureText(i.placeholder).width), input: Math.floor(i.getBoundingClientRect().width), formRight: Math.round(fr.right), barRight: Math.round(b.right), overflow: bar.scrollWidth - bar.clientWidth, sameRow: Math.abs(fr.top - bar.querySelector('a').getBoundingClientRect().top) < 8 };
+        });
+        check(`admin-17: with every tab shown the search fits and nothing scrolls out of sight (${w}px)`, m.tabs === 10 && m.input >= m.need && m.formRight <= m.barRight && m.overflow <= 0, JSON.stringify(m));
+        if (w === 1440) check('admin-17: at 1440 px the search keeps its place at the end of the tab row', m.sameRow, JSON.stringify(m));
+      }
+    } finally { await browser.close(); }
+  }
+  check('the admin stylesheet carries the version of this round', ver >= 51, String(ver));
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
 } finally {

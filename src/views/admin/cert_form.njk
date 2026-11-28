@@ -37,7 +37,7 @@
       <div class="g g2 wide idrow" style="margin-top:14px">
         <label class="f"><span>Report title</span><input name="title" data-f="title" value="{{ f.title }}" maxlength="120" required></label>
         <div class="g g3 ids">
-          <label class="f"><span>Report no.</span><input class="mono" value="{{ d.public_id }}" readonly aria-describedby="no-help"></label>
+          <label class="f"><span>Report ID</span><input class="mono" value="{{ d.public_id }}" readonly aria-describedby="no-help"></label>
           <label class="f"><span>Order</span><input class="mono" name="order_no" data-f="order_no" value="{{ f.order_no }}" maxlength="40"></label>
           <label class="f"><span>Task</span><input class="mono" name="task_no" data-f="task_no" value="{{ f.task_no }}" maxlength="40"></label>
         </div>
@@ -48,7 +48,7 @@
         <label class="f"><span>Analysed</span><input type="date" name="d_analysed" data-f="d_analysed" data-date value="{{ f.d_analysed }}" required></label>
         <label class="f"><span>Issued</span><input type="date" name="d_issued" data-f="d_issued" data-date value="{{ f.d_issued }}" required></label>
       </div>
-      <p class="help" id="no-help" style="margin-top:10px">The report number is also the verification key. It was reserved when this draft was started and cannot be changed.</p>
+      <p class="help" id="no-help" style="margin-top:10px">Anyone can verify the report with its Report ID. It was reserved when this draft was started and cannot be changed.</p>
     </section>
 
     <section class="sec">
@@ -132,7 +132,7 @@
       <div class="g g3" style="margin-top:12px">
         <label class="f"><span>Reviewed and released by</span><input name="analyst" data-f="analyst" data-empty="—" value="{{ f.analyst }}" maxlength="80" placeholder="Name of the analyst" required></label>
         <label class="f"><span>Role or laboratory</span><input name="analyst_role" data-f="analyst_role" data-prefix=", " value="{{ f.analyst_role }}" maxlength="80"></label>
-        <label class="f"><span>Verification key <small>(made automatically)</small></span><input class="mono" value="{{ d.public_id }}" readonly></label>
+        <label class="f"><span>Report ID <small>(made automatically)</small></span><input class="mono" value="{{ d.public_id }}" readonly></label>
       </div>
     </section>
 
