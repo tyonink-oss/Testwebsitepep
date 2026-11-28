@@ -56,3 +56,13 @@ img, svg { display: block; max-width: 100%; } a { color: inherit; text-decoratio
 }
 @media print { body { background: #fff; } .rtop, .rbar, .under { display: none; } .sheet { box-shadow: none; max-width: none; } }
 @media (max-width: 760px) { .trace figcaption span:last-child { display: none; } }
+
+/* ================= v2: the document in ink and one green for a pass ================= */
+:root { --green: #17794f; --green-wash: #e6f2ec; }
+.logo .lg, .lablogo .lg { height: 28px; width: auto; display: block; } .lg-sq { fill: var(--ink); } .lg-ck { fill: var(--lime); } .lg-wd { fill: var(--ink); } .lablogo .lg { height: 26px; margin-left: auto; }
+.sheet h2, .sheet .two .lbl { color: var(--muted) !important; }
+.sigok { background: var(--soft); color: var(--ink); } .sigok .ico { color: var(--green); }
+.trace .ar { fill: #d9dbd4; opacity: .7; } .trace .cur { stroke: var(--ink); }
+.flag { background: var(--ink); color: #fff; }
+.mk { position: fixed; left: 14px; bottom: 14px; z-index: 80; font-family: var(--mono); font-size: .7rem; background: var(--ink); color: #fff; padding: 8px 12px; border-radius: 10px; opacity: .82; } .mk:hover { opacity: 1; color: var(--lime); }
+@media (max-width: 760px) { .lablogo .lg { margin-left: 0; } }

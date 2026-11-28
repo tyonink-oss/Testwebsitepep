@@ -55,3 +55,13 @@ body { background: #f2f3ef; }
 .nextbox { background: var(--ink); color: #fff; border-radius: 18px; padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; } .nextbox b { display: block; font-size: 1.1rem; letter-spacing: -.02em; } .nextbox span { font-size: .88rem; color: rgba(255, 255, 255, .68); }
 @media (max-width: 1180px) { .odet { grid-template-columns: minmax(0, 1fr); } .at-h { display: none; } .at-r { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px 16px; } .at-r .dt, .at-r .who { display: none; } .at-r .id { grid-column: 1; } .at-r .st { grid-column: 2; grid-row: 1; justify-self: end; } .at-r .what { grid-column: 1 / -1; } .at-r .pay { grid-column: 1; } .at-r .act { grid-column: 2; } .kps { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { .apage { padding: 0 10px 80px; } .astep { padding: 14px 4px 10px; } .astep div { font-size: 0; } .astep small { display: none; } .astep i { margin-bottom: 0; } .kv { grid-template-columns: 104px minmax(0, 1fr); } .kp b { font-size: 1.6rem; } .atabs .sp2 { display: none; } }
+
+/* ================= v2: admin in neutral tones ================= */
+.abar .logo .lg { height: 26px; } .abar .lg-sq { fill: var(--lime); } .abar .lg-ck { fill: var(--ink); } .abar .lg-wd { fill: #fff; }
+.chip { background: var(--soft); color: var(--ink); } .chip.live { background: var(--ink); color: var(--lime); }
+.stt { background: var(--soft) !important; color: var(--ink) !important; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; } .stt::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #9a9d96; flex: none; } .stt.pay::before { background: #d2452f; } .stt.way::before, .stt.paid::before { background: #d59a1e; } .stt.done::before { background: var(--green); } .stt.rep { background: var(--ink) !important; color: #fff !important; } .stt.rep::before { background: var(--lime); }
+.rrow select.pass { background: var(--soft); color: var(--green); } .rrow select.fail { background: var(--soft); color: var(--red); }
+.drop.has { border-color: var(--ink); background: #fff; } .drop.has .ic { background: var(--soft); color: var(--ink); }
+.flowbar span.done::before { background: var(--ink); border-color: var(--ink); } .saved .ico, .checks .ico, .hint .ico { color: var(--ink); }
+.at-r .pay small.ok { color: var(--ink-2); } .at-r .pay small.ok .ico { color: var(--green); }
+.abar .logo svg.lg { width: auto; height: 24px; }

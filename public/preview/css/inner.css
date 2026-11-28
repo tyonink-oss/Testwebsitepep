@@ -151,3 +151,14 @@ main.inner { padding-bottom: 80px; }
 
 .rt-h, .rt-r { grid-template-columns: 92px minmax(0, 1.4fr) 92px 86px 150px 100px 136px; }
 @media (max-width: 1100px) { .rt-r { grid-template-columns: minmax(0, 1fr) auto; } }
+
+/* ================= v2: calmer palette for the inner pages ================= */
+.sts { background: var(--soft) !important; color: var(--ink) !important; font-weight: 600; padding-left: 10px; gap: 7px; } .sts::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--d-run); flex: none; } .sts.done::before { background: var(--d-ok); } .sts.wait::before { background: var(--d-wait); } .sts.pay::before { background: var(--d-bad); } .sts .ico { display: none; }
+.note .ico { color: var(--ink); } .note.warn { background: #fff; border: 1px solid var(--ink); color: var(--ink-2); } .note.warn .ico { color: var(--ink); } .note.warn b { color: var(--ink); }
+.assure .ico { color: var(--ink); } .sum .assure .ico { color: var(--lime); } .okline { color: var(--ink); } .okline .ico { color: var(--d-ok); }
+.pcoin i, .radio .ci { background: var(--ink) !important; color: #fff !important; } .paycard .pcoin i { background: #fff !important; color: var(--ink) !important; } .paycard .pcoin.on i { background: var(--ink) !important; color: #fff !important; }
+.vb .trio .ic, .three .card2 .ic, .vb .three .card2 .ic { background: var(--soft); } .anav .me i { background: var(--ink); color: #fff; } .anav a span { background: var(--soft); } .anav a.on span { background: rgba(255, 255, 255, .16); color: #fff; }
+.sum .srow.t .num { color: #fff; } .tl i { border-color: #dfe1db; } .tl.todo i { border-color: var(--line); }
+.sampletag2 { background: var(--ink); color: #fff; } .rt-r .lo { color: inherit; } .rchip .ico { color: var(--lime); }
+.thumb { background: #e6e3e1; } .rth { background: #e6e3e1; }
+.swi.on::after { background: var(--lime); }
