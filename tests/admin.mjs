@@ -516,7 +516,7 @@ try {
     && at(`Report revoked ${f4First.id} · Reason: Sample mix-up at intake.`) === 2 && at(`Report corrected ${f4First.id} · revision 2 · Purity re-integrated.`) === 3
     && at(`Report issued ${f4First.id}`) > at('Report published All reports published') && hist4[hist4.length - 1] === 'Order placed', JSON.stringify(hist4));
   check('f4-12: the sample lists both reports with their state, each linked', page4.includes(`· reports <a class="lnk nowrap" href="/admin/certificates/${f4First.id}">${f4First.id}</a> revoked, <a class="lnk nowrap" href="/admin/certificates/${f4Second.id}">${f4Second.id}</a> revoked</span>`)
-    && page4.includes(`<a class="lnk mono" href="/admin/certificates/${f4First.id}">`));
+    && page4.includes(`<a class="lnk mono nowrap" href="/admin/certificates/${f4First.id}">`));
 
   // f4-18: a settings field that is not accepted is marked where it is
   const setPage = await adm.text('/admin/settings');
