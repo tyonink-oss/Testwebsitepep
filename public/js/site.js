@@ -27,8 +27,16 @@
   // ---- mobile menu --------------------------------------------------------------------------
   var menu = $('[data-menu]'), mnav = $('#mnav');
   if (menu && mnav) {
-    var setMenu = function (open) { mnav.hidden = !open; menu.setAttribute('aria-expanded', String(open)); };
+    var openY = null;                                      // where the page stood once the open menu had settled
+    var setMenu = function (open) {
+      mnav.hidden = !open; menu.setAttribute('aria-expanded', String(open)); openY = null;
+      // the taller header can make the browser shift the page to keep its place: start watching after that
+      if (open) requestAnimationFrame(function () { requestAnimationFrame(function () { if (!mnav.hidden) openY = window.pageYOffset; }); });
+    };
     menu.addEventListener('click', function () { setMenu(mnav.hidden); });
+    // scrolling the page closes it (wheel, keys, touch, scroll bar); a menu taller than the screen scrolls inside itself
+    window.addEventListener('scroll', function () { if (!mnav.hidden && openY !== null && Math.abs(window.pageYOffset - openY) > 24) setMenu(false); }, { passive: true });
+    doc.addEventListener('wheel', function (e) { if (!mnav.hidden && !e.ctrlKey && !mnav.contains(e.target)) setMenu(false); }, { passive: true });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mnav.hidden) { setMenu(false); menu.focus(); } });
     // a tapped link (also one to a section of the same page) or a tap outside the menu closes it
     // (pointerdown as well as click: mobile Safari sends no click for taps on plain page content)

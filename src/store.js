@@ -61,18 +61,38 @@ function cartLines(cart) {
 }
 const subtotal = (lines) => lines.reduce((s, l) => s + l.line_cents, 0);
 
+// The turnaround is promised in working days, so it is measured in them: the working days (Monday to Friday) after
+// the day the sample was received, up to and including the day the report was issued. A report on the next working
+// day took 1, one on the same day (or over a weekend) took 0. Days are UTC dates; public holidays are not known to
+// the site and count as working days.
+const DAY_MS = 86400000;
+function workingDays(fromIso, toIso) {
+  const from = Math.floor(Date.parse(fromIso) / DAY_MS), to = Math.floor(Date.parse(toIso) / DAY_MS);
+  let n = 0;
+  for (let d = from + 1; d <= to; d++) if ((d + 4) % 7 !== 0 && (d + 4) % 7 !== 6) n++;   // day 0 (1 Jan 1970) was a Thursday
+  return n;
+}
+// Average working days from "sample received" to "report issued" over the finished orders that match `where`
+// (a condition on orders o), rounded to one decimal; null while there is none.
+function turnaroundOf(where, ...params) {
+  const done = all(`SELECT r.at AS r, i.at AS i FROM orders o
+    JOIN (SELECT order_id, MAX(at) AS at FROM order_events WHERE status = 'received' GROUP BY order_id) r ON r.order_id = o.id
+    JOIN (SELECT order_id, MIN(at) AS at FROM order_events WHERE status = 'certificate_issued' GROUP BY order_id) i ON i.order_id = o.id
+    WHERE ${where}`, ...params);
+  return done.length ? Math.round(done.reduce((n, x) => n + workingDays(x.r, x.i), 0) / done.length * 10) / 10 : null;
+}
+
 // Headline figures, computed live from real orders and certificates. Sample records are counted separately:
 // the example order, sample reports and look-ups of sample reports never count towards a public figure.
 function liveStats() {
-  const real = get("SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 0").n;
-  const turn = get(`SELECT AVG(julianday(i.at) - julianday(r.at)) AS d FROM orders o
-    JOIN order_events r ON r.order_id = o.id AND r.status = 'received'
-    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued'
-    WHERE o.is_demo = 0 AND NOT EXISTS (SELECT 1 FROM order_samples s JOIN certificates c ON c.sample_id = s.id WHERE s.order_id = o.id AND c.is_demo = 1)`).d;
+  // samples, not reports: a corrected, revoked or reissued report is still the one sample
+  const real = get('SELECT COUNT(DISTINCT COALESCE(sample_id, -id)) AS n FROM certificates WHERE is_demo = 0').n;
+  const turn = turnaroundOf('o.is_demo = 0 AND NOT EXISTS (SELECT 1 FROM order_samples s JOIN certificates c ON c.sample_id = s.id WHERE s.order_id = o.id AND c.is_demo = 1)');
   return {
     analysed: real,
+    reports: get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 0').n,
     samples: get("SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1").n,
-    turnaround: turn ? Math.round(turn * 10) / 10 : null,
+    turnaround: turn,                                       // working days, see turnaroundOf
     target: parseInt(setting('turnaround_target_days'), 10) || 5,
     tests: get('SELECT COUNT(*) AS n FROM tests WHERE active = 1').n,
     addons: get('SELECT COUNT(*) AS n FROM addons WHERE active = 1').n,
@@ -155,4 +175,4 @@ function certificateSummary(publicId) {
   };
 }
 
-module.exports = { listTests, getTest, listAddons, listCategories, thumbOf, cartLines, subtotal, liveStats, certificateRows, certificateSummary };
+module.exports = { listTests, getTest, listAddons, listCategories, thumbOf, cartLines, subtotal, liveStats, workingDays, turnaroundOf, certificateRows, certificateSummary };

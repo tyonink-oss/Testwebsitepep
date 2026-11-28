@@ -59,7 +59,7 @@ h1 { font-size: clamp(3.1rem, 8.6vw, 8.2rem); letter-spacing: -.06em; line-heigh
 .stagetag { position: absolute; left: 22px; top: 20px; z-index: 4; font-family: var(--mono); font-size: .74rem; background: var(--ink); color: var(--lime); padding: 6px 11px; border-radius: 9px; } .stageid { position: absolute; right: 22px; top: 20px; z-index: 4; font-family: var(--mono); font-size: .74rem; color: var(--muted); display: flex; gap: 10px; align-items: center; }
 .readout { position: relative; z-index: 3; background: var(--dark); color: #fff; display: grid; grid-template-columns: 1.2fr repeat(4, 1fr); } .readout > div { padding: 22px 26px; border-right: 1px solid rgba(255, 255, 255, .12); } .readout > div:last-child { border-right: 0; }
 .readout .ttl { display: flex; flex-direction: column; gap: 6px; justify-content: center; font-weight: 600; font-size: 1.1rem; letter-spacing: -.03em; } .readout .ttl span { display: inline-flex; gap: 9px; align-items: center; font-family: var(--mono); font-size: .72rem; color: rgba(255, 255, 255, .55); letter-spacing: 0; font-weight: 500; }
-.readout .v { font-size: 2.1rem; font-weight: 600; letter-spacing: -.05em; line-height: 1; color: var(--lime); } .readout .v small { font-size: .46em; color: #fff; letter-spacing: -.02em; margin-left: 5px; font-weight: 500; } .readout .k { font-size: .86rem; color: rgba(255, 255, 255, .6); margin-top: 7px; }
+.readout .v { font-size: 2.1rem; font-weight: 600; letter-spacing: -.05em; line-height: 1; color: var(--lime); } .readout .v small { font-size: .46em; color: #fff; letter-spacing: -.02em; font-weight: 500; display: inline-block; white-space: nowrap; } .readout .k { font-size: .86rem; color: rgba(255, 255, 255, .6); margin-top: 7px; }
 
 section { padding: clamp(56px, 7.4vw, 112px) 0; }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 28px; margin-bottom: clamp(26px, 3.4vw, 46px); } .head h2 { margin-top: 16px; } .head p { color: var(--ink-2); max-width: 46ch; font-size: 1.06rem; }
@@ -96,6 +96,10 @@ section { padding: clamp(56px, 7.4vw, 112px) 0; }
 .pillok { display: inline-flex; gap: 6px; align-items: center; background: var(--ok-wash); color: var(--ok); font-weight: 600; font-size: .8rem; padding: 6px 11px; border-radius: 9px; white-space: nowrap; } .pillok .ico { width: 15px; height: 15px; stroke-width: 2.4; }
 .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 0; border-bottom: 1px solid var(--line); } .kpi { padding: 16px 16px 16px 0; border-right: 1px solid var(--line); } .kpi + .kpi { padding-left: 16px; } .kpi:last-child { border-right: 0; } .kpi small { font-family: var(--mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); } .kpi b { display: block; font-size: 2rem; font-weight: 600; letter-spacing: -.05em; line-height: 1.1; margin-top: 4px; } .kpi b span { font-size: .46em; color: var(--muted); margin-left: 4px; letter-spacing: -.02em; font-weight: 500; } .kpi i { font-style: normal; font-size: .8rem; font-weight: 600; color: var(--ok); }
 .chart { background: var(--dark); border-radius: 18px; padding: 16px 16px 10px; color: rgba(255, 255, 255, .7); margin-top: 16px; } .chart-top { display: flex; justify-content: space-between; font-family: var(--mono); font-size: .72rem; margin-bottom: 6px; } .chart svg { width: 100%; height: auto; } .chart .ax { stroke: rgba(255, 255, 255, .13); } .chart .tr { fill: none; stroke: var(--lime); stroke-width: 2.2; stroke-linejoin: round; } .chart .ar { fill: var(--lime); opacity: .13; } .chart .cur { stroke: #fff; stroke-dasharray: 3 4; opacity: .5; } .chart text { fill: rgba(255, 255, 255, .5); font-family: var(--mono); font-size: 10px; } .chart text.pkl { fill: #fff; }
+/* the chart is scaled to its card: from 621px up its labels are set so that they come out at about 10.5 to 13px on screen */
+@media (min-width: 621px) and (max-width: 760px) { .chart svg text { font-size: 13px; } }
+@media (min-width: 901px) and (max-width: 1180px) { .chart svg { overflow: visible; } .chart svg text { font-size: clamp(12.5px, calc(17px - (100vw - 901px) * .0156), 17px); } }
+@media (min-width: 1181px) { .chart svg text { font-size: 12.5px; } }
 .doc-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 16px; font-size: .86rem; color: var(--ink-2); } .qr { width: 66px; height: 66px; flex: none; }
 .sampletag { position: absolute; top: -13px; right: 26px; font-family: var(--mono); font-size: .72rem; background: var(--ink); color: var(--lime); padding: 6px 11px; border-radius: 9px; }
 
@@ -347,6 +351,7 @@ main.inner { padding-bottom: 80px; }
 button.menu { cursor: pointer; font: inherit; color: inherit; }
 .mnav { display: grid; gap: 2px; padding: 8px var(--gut) 16px; background: var(--bg); } .mnav[hidden] { display: none; } .mnav a { padding: 13px 12px; border-radius: 12px; font-weight: 600; letter-spacing: -.015em; } .mnav a:hover { background: #fff; }
 @media (min-width: 1141px) { .mnav { display: none !important; } }
+.mnav { max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); overflow-y: auto; }
 .flash { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90; background: var(--ink); color: #fff; border-radius: 14px; padding: 13px 18px; font-weight: 500; box-shadow: var(--shadow-lg); max-width: calc(100vw - 32px); } .flash.error { background: var(--red); }
 :focus-visible { outline: 2px solid var(--ring, var(--ink)); outline-offset: 3px; } .btn.lime:focus-visible { outline-color: var(--ring, var(--ink)); }
 input, select, textarea, button { font: inherit; }
@@ -373,9 +378,12 @@ input.inp:focus, textarea.inp:focus, select.inp:focus { border-color: var(--ink)
 form.bigsearch, form.finder, form.vform, form.verify { transition: box-shadow .2s; }
 .bigsearch > .ico { color: var(--muted); }
 .bigsearch input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 1.04rem; letter-spacing: -.01em; color: var(--ink); text-overflow: ellipsis; } .bigsearch input::placeholder { color: var(--muted); opacity: 1; text-overflow: ellipsis; }
-.vform input { flex: 1; min-width: 0; height: 54px; border: 0; outline: 0; background: transparent; font-family: var(--mono); font-size: 1.15rem; letter-spacing: .02em; color: var(--ink); text-transform: uppercase; } .vform input::placeholder { color: var(--muted); opacity: 1; }
+.vform input { flex: 1; min-width: 0; height: 54px; border: 0; outline: 0; background: transparent; font-family: var(--mono); font-size: 1.15rem; letter-spacing: .02em; color: var(--ink); text-transform: uppercase; text-overflow: ellipsis; } .vform input::placeholder { color: var(--muted); opacity: 1; text-overflow: ellipsis; }
 .verify input { text-transform: uppercase; } .verify input::placeholder { color: var(--muted); opacity: 1; }
-.bigsearch:focus-within, .finder:focus-within, .vform:focus-within, .verify:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, var(--ink)) 22%, transparent), var(--shadow); }
+@media (max-width: 400px) { .vform input { font-size: 1rem; letter-spacing: 0; } .vform .btn { padding: 0 14px; } }
+@media (max-width: 340px) { .vform .btn .ico { display: none; } }
+/* a clear ring around the whole field while its input has focus (the input itself draws none) */
+:is(.bigsearch, .finder, .vform, .verify):has(input:focus-visible) { outline: 2px solid var(--ring, var(--ink)); outline-offset: 3px; }
 .vmsg { max-width: 620px; margin: 16px auto 0; text-align: left; }
 .vhero.slim { padding-bottom: clamp(20px, 3vw, 36px); }
 
@@ -459,6 +467,7 @@ html:not(.js) button[data-copy] { display: none; }
 button.pcoin { border: 0; cursor: pointer; font-family: var(--sans); padding-left: 12px; color: inherit; } button.pcoin .ico { width: 15px; height: 15px; }
 .codechip small { display: block; font-family: var(--sans); font-size: .74rem; color: var(--muted); margin-top: 2px; }
 .swib { background: none; border: 0; padding: 8px 0; cursor: pointer; display: flex; align-items: center; min-height: 44px; } .swib .swi { display: block; }
+.swib:focus-visible { outline: 0; } .swib:focus-visible .swi { outline: 2px solid var(--ring, var(--ink)); outline-offset: 3px; }
 .tog a { color: var(--ink); } .addrbox b { display: block; }
 /* test page as three areas, so that on a phone the order panel follows the picture and the summary, not the full method text */
 .pd3 { grid-template-areas: "a buy" "c buy"; grid-template-rows: auto 1fr; row-gap: 0; } .pd3 > .pd-a { grid-area: a; } .pd3 > .buy { grid-area: buy; } .pd3 > .pd-c { grid-area: c; margin-top: 34px; padding-top: 30px; border-top: 1px solid var(--line); }
@@ -488,9 +497,9 @@ button.pcoin { border: 0; cursor: pointer; font-family: var(--sans); padding-lef
 .foot, .sum, .paycard, .howb, .b.dark, .blindbar, .readout, .auth-l, .bigcard { --ring: var(--lime); }
 :where(a:not([class]), summary):focus-visible { border-radius: 4px; }
 /* in-page anchors, and whatever keyboard focus scrolls to, land below the sticky header */
-main > section[id], :where(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: 96px; }
-@media (max-width: 1140px) { main > section[id], :where(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: 86px; } }
-@media (max-width: 900px) { main > section[id], :where(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: 76px; } }
+#main, main > section[id], :where(main [id], a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: 96px; }
+@media (max-width: 1140px) { #main, main > section[id], :where(main [id], a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: 86px; } }
+@media (max-width: 900px) { #main, main > section[id], :where(main [id], a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: 76px; } }
 /* the buy panel is sticky only on screens tall enough to show all of it */
 @media (min-height: 1600px) { .buy { position: sticky; top: 100px; } }
 /* mobile menu: close icon while open, current page marked */

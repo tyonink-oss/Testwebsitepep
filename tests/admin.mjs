@@ -123,9 +123,9 @@ try {
   await move(three, 'refunded');
   await moves(single, 'paid', 'received');
   check('one sample in the lab reads in the singular', (await home()).includes('<div class="v">1</div><div class="k">Sample in the lab now</div>'));
-  // turnaround: a real order took 3 days; an order holding a sample report (as an earlier version allowed) took 10 and does not count
+  // turnaround: a real order took 3 working days (Monday to Thursday); an order holding a sample report (as an earlier version allowed) took 10 days and does not count
   const turnReal = await newOrder('', 1), turnSample = await newOrder('', 1);
-  await lab(`const o = require('./src/orders'); const c = require('./src/certs'); const { get } = require('./src/db'); const day = 86400000; const at = (d) => new Date(Date.now() - d * day).toISOString();
+  await lab(`const o = require('./src/orders'); const c = require('./src/certs'); const { get } = require('./src/db'); const day = 86400000; const fri = Date.now() - ((new Date().getUTCDay() + 2) % 7) * day; const at = (d) => new Date(fri - d * day).toISOString();
     for (const [no, rec, demo] of [[${q(turnReal)}, 4, false], [${q(turnSample)}, 11, true]]) {
       const id = get('SELECT id FROM orders WHERE order_no = ?', no).id;
       for (const [s, d] of [['paid', rec + 1], ['received', rec], ['in_analysis', rec], ['analysis_complete', 1]]) o.applyStatus(id, s, { actor: 'test', at: at(d) });
@@ -134,7 +134,7 @@ try {
     }`);
   stats = JSON.parse(await lab(`console.log(JSON.stringify(require('./src/store').liveStats()));`));
   check('the average turnaround leaves out the example order and orders with a sample report', stats.turnaround === 3, JSON.stringify(stats));
-  check('the home page shows that figure', (await home()).includes('<div class="v">3<small>days</small></div><div class="k">Average turnaround</div>'));
+  check('the home page shows that figure', (await home()).includes('<div class="v">3 <small>working days</small></div><div class="k">Average turnaround</div>'));
   check('the dashboard shows the same figure', (await adm.text('/admin')).includes('3.0<small>days</small>'));
   const realCert = await one("SELECT c.public_id FROM certificates c JOIN order_samples s ON s.id = c.sample_id JOIN orders o ON o.id = s.order_id WHERE o.order_no = ?", turnReal);
   await fetch(`${BASE}/verify/${realCert.public_id}`);

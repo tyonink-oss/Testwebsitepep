@@ -64,12 +64,12 @@
         {% if edit %}<input type="hidden" name="replace" value="{{ edit.index }}">{% endif %}
         <a class="ipill" href="/tests/{{ t.category_slug }}">{{ t.category_name }}</a>
         <h1>{{ named }}</h1>
-        <p class="muted">{% if t.kind == 'blind' %}We identify what is in the sample{% if 'Quantity' in t.gets %} and how much of it{% endif %}.{% elif t.kind == 'blend' %}Every component identified and quantified.{% elif t.photo == 'oil' %}Identity and concentration.{% else %}Identity, purity and content.{% endif %} Results in about {{ t.turnaround_days }} working days.</p>
+        <p class="muted">{% if t.kind == 'blind' %}We identify what is in the sample{% if 'Quantity' in t.gets %} and how much of it{% endif %}.{% elif t.kind == 'blend' %}Every component identified and quantified.{% elif t.photo == 'oil' %}Identity and concentration.{% else %}Identity, purity and content.{% endif %} Results in about {{ t.turnaround_days }} working day{{ '' if t.turnaround_days == 1 else 's' }}.</p>
         <div class="specs">
           {% if t.cas or t.formula or t.mol_weight %}
           <div><small>CAS</small><b>{{ t.cas or 'n/a' }}</b></div><div><small>Formula</small><b class="f"{% if t.formula %} title="{{ t.formula }}"{% endif %}>{{ (formulaHtml | safe) if formulaHtml else 'n/a' }}</b></div><div><small>Mol. weight</small><b>{% if t.mol_weight %}{{ t.mol_weight | fixed(2) }} Da{% else %}n/a{% endif %}</b></div>
           {% else %}
-          <div><small>Type</small><b>{{ 'Blind screening' if t.kind == 'blind' else ('Blend' if t.kind == 'blend' else 'Single compound') }}</b></div><div><small>Turnaround</small><b>{{ t.turnaround_days }} working days</b></div><div><small>Report</small><b>Signed, with QR</b></div>
+          <div><small>Type</small><b>{{ 'Blind screening' if t.kind == 'blind' else ('Blend' if t.kind == 'blend' else 'Single compound') }}</b></div><div><small>Turnaround</small><b>{{ t.turnaround_days }} working day{{ '' if t.turnaround_days == 1 else 's' }}</b></div><div><small>Report</small><b>Signed, with QR</b></div>
           {% endif %}
         </div>
 
@@ -114,7 +114,7 @@
           {% if t.method %}<div><dt>Instruments</dt><dd>{{ t.method }}</dd></div>{% endif %}
           {% if formulaHtml %}<div><dt>Formula</dt><dd style="overflow-wrap:anywhere">{{ formulaHtml | safe }}{% if t.mol_weight %} · {{ t.mol_weight | fixed(2) }} Da{% endif %}</dd></div>{% endif %}
           {% if t.detection_limit %}<div><dt>Detection</dt><dd>{{ t.detection_limit }}</dd></div>{% endif %}
-          <div><dt>Turnaround</dt><dd>About {{ t.turnaround_days }} working days from the day your sample arrives.</dd></div>
+          <div><dt>Turnaround</dt><dd>About {{ t.turnaround_days }} working day{{ '' if t.turnaround_days == 1 else 's' }} from the day your sample arrives.</dd></div>
           <div><dt>You receive</dt><dd>A signed report with the results, the chromatogram and the peak table, as a link and as a PDF with a QR code.</dd></div>
         </dl>
         <p style="margin-top:16px"><a class="link" href="/method">How each measurement works {{ icon('arrow-up-right') }}</a></p>
@@ -138,6 +138,7 @@
   <section style="padding-bottom:0">
     <div class="head"><div><span class="kick">Same family</span><h2 style="font-size:clamp(1.9rem,3.4vw,2.9rem)">Related tests</h2></div><a class="link" href="/tests/{{ t.category_slug }}">All {{ t.category_name }} tests {{ icon('arrow-up-right') }}</a></div>
     <div class="list">
+      <div class="lhead"><span></span><span>Test</span><span>CAS</span><span>You get</span><span>Working days</span><span style="text-align:right">Price</span><span></span></div>
       {% for t in related %}{% include "partials/row.njk" %}{% endfor %}
     </div>
   </section>

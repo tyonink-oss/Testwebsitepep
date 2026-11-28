@@ -128,7 +128,7 @@ try {
   await advance(sterNo, ['paid', 'in_transit', 'received']);
   page = words(await new Jar().text(`/order/${sterNo}`));
   const oil = (await days('blind-steroid-screening-oil')) + sterility;
-  check('a received order with sterility testing promises the longer turnaround', page.includes(`The report follows about ${oil} working days after arrival.`) && page.includes(`One signed report per sample, about ${oil} working days after we receive it.`) && page.includes(`Report about ${oil} days`));
+  check('a received order with sterility testing promises the longer turnaround', page.includes(`The report follows about ${oil} working days after arrival.`) && page.includes(`One signed report per sample, about ${oil} working days after we receive it.`) && page.includes(`Report about ${oil} working days`));
 
   // 2. a stale edit form never overwrites another sample (guest-07)
   j = new Jar();
@@ -245,7 +245,7 @@ try {
   await advance(annNo, ['paid', 'in_transit', 'received', 'in_analysis']);
   const annRep = await issue(annNo, 0, true);
   page = words(await ann.text('/account'));
-  check('a same-day turnaround reads "< 1 day", not "0.0 days"', /< 1 day Your average turnaround/.test(page) && !/0\.0 ?days/.test(page), (page.match(/\S+ \S+ Your average turnaround/) || [''])[0]);
+  check('a same-day turnaround reads "< 1 working day", not "0.0 days"', /< 1 working day Your average turnaround/.test(page) && !/0\.0 ?days/.test(page), (page.match(/\S+ \S+ Your average turnaround/) || [''])[0]);
   check('the active report counts as a signed report', /1 Signed reports/.test(page));
   await lab(`require('./src/certs').revokeCertificate(${q(annRep)}, 'Wrong sample weight entered.');`);
   html = await ann.text(`/order/${annNo}`);
