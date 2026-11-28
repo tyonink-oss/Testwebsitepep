@@ -11,16 +11,16 @@
   </form>
   {% if rows.length %}
   <section class="sec flush">
-    <div class="scrollx"><table class="tbl wide">
+    <div class="scrollx"><table class="tbl wide cards">
       <thead><tr><th>Account</th><th>Created</th><th>Last sign-in</th><th>Two-factor</th><th class="num">Orders</th><th class="num">Open</th><th>Last order</th><th></th></tr></thead>
       <tbody>{% for u in rows %}<tr>
         <td><b>{{ u.email }}</b>{% if u.name %}<div class="sub">{{ u.name }}</div>{% endif %}</td>
-        <td class="nowrap">{{ u.created_at | date }}</td>
-        <td class="nowrap">{{ (u.last_login_at | date) or '—' }}</td>
-        <td>{% if u.totp_enabled %}<span class="tag ok">On</span>{% else %}<span class="tag wait">Off</span>{% endif %}</td>
-        <td class="num mono">{{ u.n_orders }}</td>
-        <td class="num mono">{{ u.n_open }}</td>
-        <td class="nowrap">{{ (u.last_order | date) or '—' }}</td>
+        <td class="nowrap" data-l="Created">{{ u.created_at | date }}</td>
+        <td class="nowrap" data-l="Last sign-in">{{ (u.last_login_at | date) or '—' }}</td>
+        <td class="st" data-l="Two-factor">{% if u.totp_enabled %}<span class="tag ok">On</span>{% else %}<span class="tag wait">Off</span>{% endif %}</td>
+        <td class="num mono" data-l="Orders">{{ u.n_orders }}</td>
+        <td class="num mono" data-l="Open">{{ u.n_open }}</td>
+        <td class="nowrap" data-l="Last order">{{ (u.last_order | date) or '—' }}</td>
         <td class="ract">{% if u.n_orders %}<a class="btn sm ghost" href="/admin/orders?q={{ u.email | urlencode }}">Orders</a>{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>

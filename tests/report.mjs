@@ -530,6 +530,42 @@ try {
       }
     } else skip('report-11 checks with DejaVu Sans (the system has no /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf)');
   }
+
+  // ==== fourth round: a draft has no verdict before its first result (f4-13), units in the PDF title and the example form (f4-15) ====
+  const f4 = JSON.parse(await lab(`
+    const certs = require('./src/certs'); const pdf = require('./src/pdf'); const fs = require('fs');
+    const R = (test, method, result, specification, outcome = 'PASS') => ({ test, method, result, specification, outcome });
+    const facts = { substance: 'Tirzepatide', test: 'Tirzepatide', mol_weight: 4813.45, declared_amount: '100 mg/mL', lot: '', manufacturer: '', sample_code: 'S-TEST04', received_on: '2026-11-10', analysed_on: '2026-11-12' };
+    const report = (rows, over = {}) => ({ title: 'Tirzepatide (100 mg/mL)', order_no: '', task_no: '', d_ordered: '', d_received: '2026-11-10', d_analysed: '2026-11-12', d_issued: '2026-11-13', client: 'Private customer',
+      substance: 'Tirzepatide', declared_amount: '100 mg/mL', sample: 'Tirzepatide (100 mg/mL)', manufacturer: '', batch: '', description: '', requested: 'Tirzepatide test.', comments: '', analyst: 'A', analyst_role: 'Lab', hplc: null, rows, ...over });
+    const view = (rows, opts) => certs.sheetView(certs.buildPayload({ publicId: 'VD-F4TEST-0001', revision: 1, prevHash: null, issuedAt: new Date().toISOString(), isDemo: false, changeNote: '', facts, report: report(rows) }), opts);
+    const pick = (v) => ({ overall: v.overall, title: v.verdict_title, text: v.verdict_text, fails: v.fails, entered: v.entered, outcomes: v.rows.map((r) => r.outcome) });
+    const empty = [R('Identity', 'LC-MS', '', '4813.45 ± 1 Da'), R('Purity', 'RP-HPLC', '', '≥ 98.0 %'), R('Content', 'RP-HPLC', '', '90.0 – 110.0 mg/mL', 'FAIL')];
+    const one = [R('Identity', 'LC-MS', '', '4813.45 ± 1 Da', 'FAIL'), R('Purity', 'RP-HPLC', '99.20 %', '≥ 98.0 %'), R('Content', 'RP-HPLC', '', '90.0 – 110.0 mg/mL')];
+    const full = [R('Identity', 'LC-MS', 'Tirzepatide, 4813.5 Da', '4813.45 ± 1 Da'), R('Purity', 'RP-HPLC', '99.20 %', '≥ 98.0 %'), R('Content', 'RP-HPLC', '102.96 mg/mL', '90.0 – 110.0 mg/mL', 'FAIL')];
+    const out = { empty: pick(view(empty, { draft: true })), one: pick(view(one, { draft: true })), full: pick(view(full, { draft: true })), published: pick(view(full, {})) };
+    const write = (v, file) => new Promise((resolve) => { const doc = pdf.reportPdf(v); const chunks = []; doc.on('data', (d) => chunks.push(d)); doc.on('end', () => { fs.writeFileSync(file, Buffer.concat(chunks)); resolve(); }); });
+    out.emptyPdf = ${JSON.stringify(path.join(DATA, 'f4-empty.pdf'))}; out.fullPdf = ${JSON.stringify(path.join(DATA, 'f4-full.pdf'))};
+    await write(view(empty, { draft: true }), out.emptyPdf);
+    await write(view(full, { draft: true }), out.fullPdf);
+    out.forms = ['100 mg/mL', '100 mg per mL', '20 mg per tablet', '10 mg'].map((d) => certs.sampleReport({ substance: 'Tirzepatide', test: 'Tirzepatide', mol_weight: 4813.45, declared_amount: d }, 'f4:' + d).description);
+    console.log(JSON.stringify(out));`));
+  check('f4-13: a draft without any result has no verdict: "Pending", no outcome marks, no fail counted', f4.empty.overall === 'PENDING' && f4.empty.title === 'Pending' && f4.empty.text === 'No results entered yet.' && f4.empty.fails === 0 && f4.empty.outcomes.every((o) => o === ''), JSON.stringify(f4.empty));
+  check('f4-13: a draft judges only the rows with a result', f4.one.overall === 'PASS' && f4.one.fails === 0 && f4.one.entered === 1 && JSON.stringify(f4.one.outcomes) === '["","PASS",""]', JSON.stringify(f4.one));
+  check('f4-13: a complete draft and a published report keep their verdict', f4.full.overall === 'FAIL' && f4.full.fails === 1 && f4.published.overall === 'FAIL' && f4.published.title === 'FAIL' && JSON.stringify(f4.published.outcomes) === '["PASS","PASS","FAIL"]', JSON.stringify([f4.full, f4.published]));
+  check('f4-15: the example description follows the declared form (solution per mL, tablets per tablet, powder otherwise)', /solution/.test(f4.forms[0]) && /solution/.test(f4.forms[1]) && /tablets/i.test(f4.forms[2]) && /lyophilised powder/.test(f4.forms[3])
+    && !/powder/.test(f4.forms[0]) && !/powder/.test(f4.forms[2]), JSON.stringify(f4.forms));
+  if (!HAS_POPPLER) skip('fourth-round PDF checks (pdftotext / pdfinfo are not installed)');
+  else {
+    const emptyText = pdfText(f4.emptyPdf);
+    check('f4-13: the PDF of a draft without results says "Pending" and shows no PASS or FAIL', /RESULT[\s\S]*Pending/.test(emptyText) && !/\bPASS\b|\bFAIL\b/.test(emptyText) && pdfPages(f4.emptyPdf) === 1, emptyText.slice(0, 600));
+    // the title, set large next to a wide strip, wraps before "(100 mg/mL)" and never inside it
+    const big = pdfWords(f4.fullPdf).filter((w) => w.y1 - w.y0 > 12);
+    const open = big.find((w) => w.w === '(100'), unit = big.find((w) => w.w === 'mg/mL)');
+    check('f4-15: the PDF title keeps "(100 mg/mL)" on one line', !!open && !!unit && Math.abs(open.y0 - unit.y0) < 1 && !big.some((w) => w.w === 'mg/' || w.w === 'mL)'), JSON.stringify(big.map((w) => [w.w, Math.round(w.y0)])));
+    const title = big.find((w) => w.w === 'Tirzepatide');
+    check('f4-15: here the title needs two lines, so the bracket moves down as a whole', !!title && !!open && open.y0 > title.y0 + 5, JSON.stringify(big.map((w) => [w.w, Math.round(w.y0)])));
+  }
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
 } finally {

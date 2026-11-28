@@ -89,12 +89,17 @@ try {
   const report = await (await fetch(BASE + '/verify/VD-DEMO-2025')).text();
   check('the report page loads the new theme.css', /theme\.css\?v=52/.test(report) && /doc\.css\?v=52/.test(report) && /report\.js\?v=52/.test(report));
   const adminLogin = await (await fetch(BASE + '/admin/login')).text();
-  check('the admin loads the new theme.css', /theme\.css\?v=52/.test(adminLogin) && /admin\.css\?v=52/.test(adminLogin) && /admin\.js\?v=52/.test(adminLogin));
+  check('the admin loads the new theme.css, admin.css and admin.js', /theme\.css\?v=52/.test(adminLogin) && /admin\.css\?v=53/.test(adminLogin) && /admin\.js\?v=53/.test(adminLogin));
   const signinPage = await (await fetch(BASE + '/signin')).text();
   check('the account pages load the new account.css and account.js', /account\.css\?v=52/.test(signinPage) && /account\.js\?v=52/.test(signinPage));
   const versions = readdirSync(path.join(ROOT, 'src/views'), { recursive: true }).filter((f) => f.endsWith('.njk'))
-    .flatMap((f) => [...readFileSync(path.join(ROOT, 'src/views', f), 'utf8').matchAll(/\.(?:css|js)\?v=(\d+)/g)].map((m) => `${f}:${m[1]}`));
-  check('every stylesheet and script in the templates carries one version, 52', versions.length >= 14 && versions.every((v) => v.endsWith(':52')), versions.filter((v) => !v.endsWith(':52')).join(', '));
+    .flatMap((f) => [...readFileSync(path.join(ROOT, 'src/views', f), 'utf8').matchAll(/([\w-]+\.(?:css|js))\?v=(\d+)/g)].map((m) => ({ f, asset: m[1], v: m[2] })));
+  // a file that changed carries 53, the others still 52; whatever it is, one file has one version in every template
+  const perAsset = {};
+  for (const x of versions) (perAsset[x.asset] = perAsset[x.asset] || new Set()).add(x.v);
+  check('every stylesheet and script in the templates carries one version, 52 or 53', versions.length >= 14 && versions.every((x) => x.v === '52' || x.v === '53') && Object.values(perAsset).every((set) => set.size === 1),
+    versions.filter((x) => !['52', '53'].includes(x.v) || perAsset[x.asset].size > 1).map((x) => `${x.f}:${x.asset}:${x.v}`).join(', '));
+  check('f4: the admin stylesheet and script that changed carry version 53', [...perAsset['admin.css'] || []].join() === '53' && [...perAsset['admin.js'] || []].join() === '53');
   // reg-9: a scroll that reaches the end of the menu stays in it; content-n8: the report page keeps targets below its header
   check('reg-9: the height-capped menu contains its own scrolling', /\.mnav \{ max-height: calc\(100vh - 76px\); max-height: calc\(100dvh - 76px\); overflow-y: auto; overscroll-behavior: contain; \}/.test(site));
   const doc = readFileSync(path.join(ROOT, 'public/css/doc.css'), 'utf8');
@@ -488,6 +493,71 @@ try {
         check(`reg-7: "2.5 working days" stays inside the account card at ${w}px`, !!sid && !!m && m.text === '2.5 working days' && m.overflow <= 0 && m.gap >= 0 && m.page <= w, JSON.stringify(m));
         await c2.close();
       }
+    }
+
+    // ==== fourth round: the admin on a phone (f4-8, f4-9), the KPI tiles (f4-19), the editor's live verdict (f4-13) ====
+    {
+      const { devices } = require('playwright');
+      // an order whose only report was revoked, and a received sample without a report
+      const setup = JSON.parse(await lab(`const { get } = require('./src/db'); const o = require('./src/orders'); const c = require('./src/certs');
+        const test = get("SELECT * FROM tests WHERE slug = 'bpc-157'");
+        const place = () => o.createOrder({ email: '', notes: '', subtotal: test.price_cents, pay: { method: 'crypto', asset: 'USDT', amount: (test.price_cents / 100 - Math.random()).toFixed(2), address: 'T-test', network: 'TRC-20' },
+          lines: [{ test, addons: [], declared_amount: '10 mg', lot: '', manufacturer: '', line_cents: test.price_cents }] });
+        const a = place(); for (const s of ['paid', 'received', 'analysis_complete']) o.applyStatus(a.id, s, { actor: 'test' });
+        const id = c.issueCertificate({ sampleId: o.samplesOf(a.id)[0].id, input: { hplc_purity_pct: 99.3, peaks: [{ rt: 8.2, area_pct: 99.3, name: 'BPC-157' }] } });
+        o.applyStatus(a.id, 'certificate_issued', { actor: 'test' }); c.revokeCertificate(id, 'Sample mix-up at intake');
+        const b = place(); for (const s of ['paid', 'received']) o.applyStatus(b.id, s, { actor: 'test' });
+        console.log(JSON.stringify({ revoked: a.order_no, fresh: o.samplesOf(b.id)[0].id }));`));
+      const adminCtx = async (opts) => {
+        const ctx = await browser.newContext(opts); const p = await ctx.newPage();
+        await p.goto(BASE + '/admin/login'); await p.fill('input[name=email]', ENV.ADMIN_EMAIL); await p.fill('input[name=password]', ENV.ADMIN_PASSWORD);
+        await Promise.all([p.waitForNavigation(), p.click('button[type=submit]')]);
+        return { ctx, p };
+      };
+      const tiles = (p) => p.evaluate(() => {
+        const rows = {};
+        for (const k of document.querySelectorAll('.kps .kp')) { const b = k.querySelector('b').getBoundingClientRect(), s = k.querySelector('span').getBoundingClientRect(); (rows[Math.round(k.getBoundingClientRect().top)] = rows[Math.round(k.getBoundingClientRect().top)] || []).push([b.top, s.top]); }
+        return Object.values(rows).map((row) => [Math.max(...row.map((x) => x[0])) - Math.min(...row.map((x) => x[0])), Math.max(...row.map((x) => x[1])) - Math.min(...row.map((x) => x[1]))]);
+      });
+      for (const [name, opts] of [['iPhone 13', devices['iPhone 13']], ['320 px', { viewport: { width: 320, height: 800 } }]]) {
+        const { ctx, p } = await adminCtx(opts);
+        for (const [url, needState] of [['/admin', true], ['/admin/emails', true], ['/admin/audit', true], ['/admin/certificates', true], ['/admin/tests', true], [`/admin/orders/${setup.revoked}`, false]]) {
+          await p.goto(BASE + url);
+          const m = await p.evaluate(() => ({ page: document.documentElement.scrollWidth - innerWidth, tables: [...document.querySelectorAll('.scrollx')].map((s) => s.scrollWidth - s.clientWidth),
+            off: [...document.querySelectorAll('td.st')].filter((c) => { const r = c.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth); }).length, states: document.querySelectorAll('td.st').length }));
+          check(`f4-8: ${url.replace(/ORD-\w+/, 'an order')} on a ${name} screen: no table scrolls sideways and every state tag is in view`, m.page <= 0 && m.tables.every((x) => x <= 0) && m.off === 0 && (!needState || m.states > 0), JSON.stringify(m));
+        }
+        for (const sec of ['settings', 'emails']) {
+          await p.goto(BASE + `/admin/${sec}`);
+          const n = await p.evaluate(() => { const nav = document.querySelector('.abar nav'), a = nav.querySelector('a.on').getBoundingClientRect(); return { left: Math.round(a.left), right: Math.round(a.right), vw: innerWidth, cls: nav.className, mask: getComputedStyle(nav).maskImage || getComputedStyle(nav).webkitMaskImage || 'none' }; });
+          check(`f4-9: on a ${name} screen the current section (${sec}) is in view in the nav, and its faded edge shows more items`, n.left >= 0 && n.right <= n.vw && /more-l/.test(n.cls) && n.mask !== 'none', JSON.stringify(n));
+        }
+        await p.goto(BASE + '/admin/orders');
+        check(`f4-19: the order tiles line up their figures and labels on a ${name} screen`, (await tiles(p)).every(([b, s]) => b <= 1 && s <= 1), JSON.stringify(await tiles(p)));
+        await ctx.close();
+      }
+      const { ctx, p } = await adminCtx({ viewport: { width: 1440, height: 900 } });
+      for (const url of ['/admin', '/admin/orders']) {
+        await p.goto(BASE + url);
+        check(`f4-19: ${url} at 1440px: figures and labels of the tiles line up, whatever the captions`, (await tiles(p)).every(([b, s]) => b <= 1 && s <= 1), JSON.stringify(await tiles(p)));
+      }
+      // (Chromium reports flex-start as "flow-start")
+      check('f4-19: the tile content is top-aligned', /^(flex-|flow-)?start$/.test(await p.evaluate(() => getComputedStyle(document.querySelector('.kp')).alignItems)));
+      // f4-13: the live preview of a fresh draft has no verdict until the first result is typed
+      await p.goto(BASE + `/admin/certificates/new?sample=${setup.fresh}`);
+      await Promise.all([p.waitForNavigation(), p.click('form[action="/admin/certificates/new"] button')]);
+      const live = () => p.evaluate(() => ({ verdict: document.querySelector('.pv [data-b=verdict_title]').textContent, pending: document.querySelector('.pv').classList.contains('pending'), fail: document.querySelector('.pv [data-verdict]').classList.contains('fail'),
+        box: getComputedStyle(document.querySelector('.pv .vbox')).backgroundColor, marks: [...document.querySelectorAll('.pv [data-rows] .out')].map((o) => o.textContent).join(','), count: document.getElementById('count').textContent }));
+      const l0 = await live();
+      check('f4-13: a fresh draft previews "Pending" in a grey box, with no outcome marks', l0.verdict === 'Pending' && l0.pending && !l0.fail && l0.box === 'rgb(236, 238, 233)' && l0.marks === '' && l0.count === 'No results entered yet', JSON.stringify(l0));
+      await p.locator('select[name="row_outcome[]"]').nth(0).selectOption('FAIL');
+      await p.locator('input[name="row_result[]"]').nth(1).fill('99.20 %');
+      const l1 = await live();
+      check('f4-13: the first result gives a verdict from the rows that have a result only', l1.verdict === 'PASS' && !l1.pending && !l1.fail && l1.marks === 'PASS' && /^1 of \d+ results entered, 0 fails$/.test(l1.count), JSON.stringify(l1));
+      await p.locator('input[name="row_result[]"]').nth(0).fill('Not confirmed');
+      const l2 = await live();
+      check('f4-13: a FAIL counts once its row has a result', l2.verdict === 'FAIL' && l2.fail && l2.marks === 'FAIL,PASS', JSON.stringify(l2));
+      await ctx.close();
     }
   }
 } catch (e) {

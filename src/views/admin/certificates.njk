@@ -6,12 +6,12 @@
   {% if waiting.length %}
   <section class="sec flush gap">
     <header><h2>Samples waiting for a report</h2><span class="tag wait">{{ waiting.length }}</span></header>
-    <div class="scrollx"><table class="tbl">
+    <div class="scrollx"><table class="tbl cards">
       <thead><tr><th>Sample</th><th>Test</th><th>Declared</th><th>Order</th><th>Stage</th><th></th></tr></thead>
       <tbody>{% for s in waiting %}<tr>
-        <td class="mono">{{ s.sample_code }}{% if s.lab_no %}<div class="sub" title="Laboratory number, printed on the report as Sample no.">lab no. {{ s.lab_no }}</div>{% endif %}</td><td><b>{{ s.test_name }}</b></td><td>{{ s.declared_amount or '—' }}</td>
-        <td class="mono"><a href="/admin/orders/{{ s.order_no }}">{{ s.order_no }}</a></td><td>{{ m.status(s.status, labels, stt, s.status == 'certificate_issued') }}</td>
-        <td class="ract">{{ m.writeReport(s.id, s.hasDraft, csrf, 'btn sm ' ~ ('lime' if (s.status == 'analysis_complete' or s.hasDraft) else 'ghost'), 'Continue report' if s.hasDraft else 'Write report') }}</td>
+        <td class="mono">{{ s.sample_code }}{% if s.lab_no %}<div class="sub nowrap" title="Laboratory number, printed on the report as Sample no.">lab no. {{ s.lab_no }}</div>{% endif %}</td><td class="full"><b>{{ s.test_name }}</b></td><td data-l="Declared">{{ s.declared_amount or '—' }}</td>
+        <td class="mono" data-l="Order"><a href="/admin/orders/{{ s.order_no }}">{{ s.order_no }}</a></td><td class="st">{{ m.status(s.status, labels, stt, s.status == 'certificate_issued') }}</td>
+        <td class="ract">{{ m.writeReport(s.id, s.hasDraft, csrf, 'btn sm ' ~ ('lime' if (s.status == 'analysis_complete' or s.status == 'certificate_issued' or s.hasDraft) else 'ghost'), 'Continue report' if s.hasDraft else ('Write replacement' if s.status == 'certificate_issued' else 'Write report')) }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
   </section>
@@ -22,12 +22,12 @@
   {% if drafts.length %}
   <section class="sec flush gap">
     <header><h2>Other drafts</h2><small>Corrections and sample reports in progress</small></header>
-    <div class="scrollx"><table class="tbl">
+    <div class="scrollx"><table class="tbl cards">
       <thead><tr><th>Draft</th><th>Kind</th><th>Saved</th><th></th></tr></thead>
       <tbody>{% for d in drafts %}<tr>
         <td><b>{{ d.title or 'Untitled' }}</b><div class="sub mono">{{ d.public_id }}</div></td>
-        <td>{{ 'Correction' if d.mode == 'revise' else 'Sample report' }}</td>
-        <td class="nowrap">{{ d.updated_at | datetime }}</td>
+        <td class="st">{% if d.mode == 'revise' %}Correction{% else %}<span class="tag line">Sample report</span>{% endif %}</td>
+        <td class="nowrap" data-l="Saved">{{ d.updated_at | datetime }}</td>
         <td class="ract"><a class="btn sm ghost" href="{{ d.href }}">Continue</a>
           <form method="post" action="/admin/certificates/discard" data-confirm="Discard this draft? Everything typed into it is lost."><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ d.key }}"><input type="hidden" name="back" value="/admin/certificates"><button class="btn sm danger" type="submit">Discard</button></form></td>
       </tr>{% endfor %}</tbody>
@@ -45,17 +45,17 @@
 
   {% if rows.length %}
   <section class="sec flush">
-    <div class="scrollx"><table class="tbl wide">
+    <div class="scrollx"><table class="tbl wide cards">
       <thead><tr><th>Report</th><th>Title</th><th>Result</th><th>Order</th><th>Status</th><th>Public results</th><th class="num">Rev.</th><th>Published</th><th></th></tr></thead>
       <tbody>{% for c in rows %}<tr>
         <td class="mono"><a href="/admin/certificates/{{ c.public_id }}">{{ c.public_id }}</a></td>
-        <td><b>{{ c.title }}</b>{% if c.is_demo %} <span class="tag line">Sample report</span>{% endif %}{% if c.sample_code %}<div class="sub mono">{{ c.sample_code }}</div>{% endif %}</td>
-        <td class="nowrap">{{ m.outcome(c.overall) }}{% if c.purity %} <span class="mono">{{ c.purity }}</span>{% endif %}</td>
-        <td class="mono">{% if c.order_link %}<a href="/admin/orders/{{ c.order_link }}">{{ c.order_link }}</a>{% elif c.order_no %}{{ c.order_no }}{% else %}—{% endif %}</td>
-        <td>{% if c.status == 'revoked' %}<span class="tag bad">Revoked</span>{% else %}<span class="tag ok">Published</span>{% endif %}</td>
+        <td class="full"><b>{{ c.title }}</b>{% if c.is_demo %} <span class="tag line">Sample report</span>{% endif %}{% if c.sample_code %}<div class="sub mono">{{ c.sample_code }}</div>{% endif %}</td>
+        <td class="nowrap" data-l="Result">{{ m.outcome(c.overall) }}{% if c.purity %} <span class="mono">{{ c.purity }}</span>{% endif %}</td>
+        <td class="mono" data-l="Order">{% if c.order_link %}<a href="/admin/orders/{{ c.order_link }}">{{ c.order_link }}</a>{% elif c.order_no %}{{ c.order_no }}{% else %}—{% endif %}</td>
+        <td class="st">{% if c.status == 'revoked' %}<span class="tag bad">Revoked</span>{% else %}<span class="tag ok">Published</span>{% endif %}</td>
         <td>{% if c.is_public %}<span class="tag">Listed</span>{% else %}<span class="tag wait">Not listed</span>{% endif %}</td>
-        <td class="num mono">{{ c.revs }}</td>
-        <td class="nowrap">{{ c.created_at | date }}</td>
+        <td class="num mono" data-l="Rev.">{{ c.revs }}</td>
+        <td class="nowrap" data-l="Published">{{ c.created_at | date }}</td>
         <td class="ract"><a class="more" href="/verify/{{ c.public_id }}" target="_blank" rel="noopener">Public page</a></td>
       </tr>{% endfor %}</tbody>
     </table></div>

@@ -7,7 +7,7 @@
     <a class="kp{% if f.status == 'awaiting_payment' %} on{% endif %}"{% if f.status == 'awaiting_payment' %} aria-current="page"{% endif %} href="/admin/orders?status=awaiting_payment"><div><b>{{ kp.awaiting }}</b><span>Awaiting payment</span></div></a>
     <a class="kp{% if f.status == 'onway' %} on{% endif %}"{% if f.status == 'onway' %} aria-current="page"{% endif %} href="/admin/orders?status=onway"><div><b>{{ kp.onway }}</b><span>Paid, sample on its way</span></div></a>
     <a class="kp{% if f.status == 'lab' %} on{% endif %}"{% if f.status == 'lab' %} aria-current="page"{% endif %} href="/admin/orders?status=lab"><div><b>{{ kp.lab }}</b><span>In the lab</span></div></a>
-    <div class="kp{% if kp.reports %} hot{% endif %}"><div><b>{{ kp.reports }}</b><span>Reports to write</span></div>{% if kp.reports %}<a class="go" href="/admin/orders?status=analysis_complete">Write now</a>{% endif %}</div>
+    <div class="kp{% if kp.reports %} hot{% endif %}"><div><b>{{ kp.reports }}</b><span>Reports to write</span></div>{% if kp.reports %}<a class="go" href="/admin/orders?status=reports">Write now</a>{% endif %}</div>
   </div>
 
   <div class="atabs">

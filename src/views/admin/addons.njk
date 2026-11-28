@@ -6,14 +6,14 @@
   {% include "admin/_tabs.njk" %}
   <div class="odet">
     <section class="sec flush">
-      <div class="scrollx"><table class="tbl">
+      <div class="scrollx"><table class="tbl cards">
         <thead><tr><th>Name</th><th>Slug</th><th class="num">Price</th><th>State</th><th class="num">Sort</th><th></th></tr></thead>
         <tbody>{% for a in rows %}<tr {% if edit and edit.id == a.id %}class="current"{% endif %}>
           <td><a href="/admin/tests/addons/{{ a.id }}"><b>{{ a.name }}</b></a>{% if a.description %}<div class="sub">{{ a.description }}</div>{% endif %}</td>
-          <td class="mono">{{ a.slug }}</td>
-          <td class="num mono">{{ a.price_cents | money }}</td>
-          <td>{% if a.active %}<span class="tag ok">Active</span>{% else %}<span class="tag wait">Inactive</span>{% endif %}</td>
-          <td class="num mono">{{ a.sort }}</td>
+          <td class="mono" data-l="Slug">{{ a.slug }}</td>
+          <td class="num mono" data-l="Price">{{ a.price_cents | money }}</td>
+          <td class="st">{% if a.active %}<span class="tag ok">Active</span>{% else %}<span class="tag wait">Inactive</span>{% endif %}</td>
+          <td class="num mono" data-l="Sort">{{ a.sort }}</td>
           <td class="ract"><form method="post" action="/admin/tests/addons/{{ a.id }}/delete" data-confirm="Delete the add-on &quot;{{ a.name }}&quot;? Existing orders keep their own copy."><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm danger" type="submit">Delete</button></form></td>
         </tr>{% else %}<tr><td colspan="6" class="muted">No add-ons yet.</td></tr>{% endfor %}</tbody>
       </table></div>

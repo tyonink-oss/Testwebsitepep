@@ -48,7 +48,7 @@
           <img src="/static/img/site/n-vial.jpg" alt="" width="52" height="52" loading="lazy">
           <div><b>{{ s.test_name }}{% if s.declared_amount %} · declared {{ s.declared_amount }}{% endif %}</b>
             <small>{% if s.addons.length %}Add-ons: {% for a in s.addons %}{{ a.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}No add-ons{% endif %}{% if s.lot %} · lot {{ s.lot }}{% endif %}{% if s.manufacturer %} · {{ s.manufacturer }}{% endif %} · {{ s.line_cents | money }}</small><br>
-            <span class="mono">{{ s.sample_code }}{% if s.lab_no %} · <span title="Laboratory number, printed on the report as Sample no.">lab no. {{ s.lab_no }}</span>{% endif %}{% if s.activeCert %} · report <a class="lnk" href="/admin/certificates/{{ s.activeCert }}">{{ s.activeCert }}</a>{% elif s.cert and s.cert.status == 'revoked' %} · report {{ s.cert.public_id }} revoked{% elif s.hasDraft %} · draft saved{% endif %}</span></div>
+            <span class="mono">{{ s.sample_code }}{% if s.lab_no %} · <span class="nowrap" title="Laboratory number, printed on the report as Sample no.">lab no. {{ s.lab_no }}</span>{% endif %}{% if s.reports.length %} · report{{ 's' if s.reports.length > 1 }} {% for c in s.reports %}<a class="lnk nowrap" href="/admin/certificates/{{ c.public_id }}">{{ c.public_id }}</a>{% if c.status == 'revoked' %} revoked{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}{% if s.hasDraft and not s.activeCert %} · draft saved{% endif %}</span></div>
           <div class="acts2">
             {% if s.activeCert %}<a class="btn sm ghost" href="/admin/certificates/{{ s.activeCert }}">View report</a>
             {% elif s.canCertify %}{{ m.writeReport(s.id, s.hasDraft, csrf, 'btn sm lime', 'Continue report' if s.hasDraft else ('Write replacement' if s.cert else 'Write report')) }}
@@ -91,19 +91,19 @@
       <section class="sec">
         <header><h2>History</h2></header>
         <div class="log">
-          {% for e in events %}<div><i></i><span style="color:var(--ink);font-size:.9rem"><b>{{ 'Order placed' if e.status == 'awaiting_payment' else (stepLabels[e.status] or labels[e.status] or e.status) }}</b>{% if e.note and e.note != 'Order placed' %}<span>{{ e.note }}</span>{% endif %}</span><time datetime="{{ e.at }}">{{ e.at | datetime | replace(' UTC', '') }}</time></div>{% endfor %}
+          {% for e in history %}<div><i></i><span style="color:var(--ink);font-size:.9rem"><b>{{ e.title }}</b>{% if e.cert or e.note %}<span>{% if e.cert %}<a class="lnk mono" href="/admin/certificates/{{ e.cert }}">{{ e.cert }}</a>{% if e.note %} · {% endif %}{% endif %}{{ e.note }}</span>{% endif %}</span><time datetime="{{ e.at }}">{{ e.at | datetime | replace(' UTC', '') }}</time></div>{% endfor %}
         </div>
       </section>
 
       <section class="sec flush" id="emails">
         <header><h2>Emails</h2><small>{{ order.email or 'no address on this order' }}</small></header>
         {% if emails.length %}
-        <div class="scrollx"><table class="tbl">
+        <div class="scrollx"><table class="tbl cards">
           <thead><tr><th>Sent</th><th>Subject</th><th>State</th><th></th></tr></thead>
           <tbody>{% for e in emails %}<tr>
             <td class="nowrap">{{ e.created_at | datetime | replace(' UTC', '') }}</td>
-            <td><a href="/admin/emails/{{ e.id }}">{{ e.subject }}</a>{% if e.error %}<div class="sub">{{ e.error }}</div>{% endif %}</td>
-            <td>{{ m.mailstate(e.status) }}</td>
+            <td class="full"><a href="/admin/emails/{{ e.id }}">{{ e.subject }}</a>{% if e.error %}<div class="sub">{{ e.error }}</div>{% endif %}</td>
+            <td class="st">{{ m.mailstate(e.status) }}</td>
             <td class="ract"><form method="post" action="/admin/emails/{{ e.id }}/resend"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/orders/{{ order.order_no }}"><button class="btn sm ghost" type="submit">Resend</button></form></td>
           </tr>{% endfor %}</tbody>
         </table></div>

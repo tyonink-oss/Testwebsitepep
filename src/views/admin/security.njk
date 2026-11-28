@@ -60,9 +60,9 @@
 
       <section class="sec flush">
         <header><h2>Recent sign-ins</h2><a class="more" href="/admin/audit?q=admin.login">Audit log</a></header>
-        <div class="scrollx"><table class="tbl">
+        <div class="scrollx"><table class="tbl cards">
           <thead><tr><th>When</th><th>Result</th><th>Address</th></tr></thead>
-          <tbody>{% for l in lastLogins %}<tr><td class="nowrap">{{ l.at | datetime }}</td><td>{% if l.action == 'admin.login' %}<span class="tag ok">Signed in</span>{% else %}<span class="tag bad">Rejected</span>{% endif %}</td><td class="mono">{{ l.ip }}</td></tr>{% else %}<tr><td colspan="3" class="muted">No sign-ins recorded.</td></tr>{% endfor %}</tbody>
+          <tbody>{% for l in lastLogins %}<tr><td class="nowrap">{{ l.at | datetime }}</td><td class="st">{% if l.action == 'admin.login' %}<span class="tag ok">Signed in</span>{% else %}<span class="tag bad">Rejected</span>{% endif %}</td><td class="mono" data-l="Address">{{ l.ip }}</td></tr>{% else %}<tr><td colspan="3" class="muted">No sign-ins recorded.</td></tr>{% endfor %}</tbody>
         </table></div>
       </section>
     </div>

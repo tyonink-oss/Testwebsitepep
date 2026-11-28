@@ -20,18 +20,18 @@
 
   {% if rows.length %}
   <section class="sec flush">
-    <div class="scrollx"><table class="tbl wide">
+    <div class="scrollx"><table class="tbl wide cards">
       <thead><tr><th>Name</th><th>Category</th><th>Kind</th><th>CAS</th><th class="num">Mol. weight</th><th class="num">Days</th><th class="num">Price</th><th>State</th><th class="num">Sort</th></tr></thead>
       <tbody>{% for t in rows %}<tr>
         <td><a href="/admin/tests/{{ t.id }}"><b>{{ t.name }}</b></a><div class="sub mono">{{ t.slug }}</div></td>
-        <td>{{ t.category_name or '—' }}</td>
-        <td>{{ t.kind }}</td>
-        <td class="mono">{{ t.cas or '—' }}</td>
-        <td class="num mono">{{ t.mol_weight if t.mol_weight != null else '—' }}</td>
-        <td class="num mono">{{ t.turnaround_days }}</td>
-        <td class="num mono">{{ t.price_cents | money }}</td>
-        <td>{% if t.active %}<span class="tag ok">Active</span>{% else %}<span class="tag wait">Inactive</span>{% endif %}</td>
-        <td class="num mono">{{ t.sort }}</td>
+        <td data-l="Category">{{ t.category_name or '—' }}</td>
+        <td data-l="Kind">{{ t.kind }}</td>
+        <td class="mono" data-l="CAS">{{ t.cas or '—' }}</td>
+        <td class="num mono" data-l="Mol. weight">{{ t.mol_weight if t.mol_weight != null else '—' }}</td>
+        <td class="num mono" data-l="Days">{{ t.turnaround_days }}</td>
+        <td class="num mono" data-l="Price">{{ t.price_cents | money }}</td>
+        <td class="st">{% if t.active %}<span class="tag ok">Active</span>{% else %}<span class="tag wait">Inactive</span>{% endif %}</td>
+        <td class="num mono" data-l="Sort">{{ t.sort }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
   </section>
