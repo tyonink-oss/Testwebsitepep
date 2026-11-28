@@ -96,3 +96,33 @@ img, svg { display: block; max-width: 100%; } a { color: inherit; text-decoratio
 
 .sh-no { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; } .sh-no .sflag { margin-left: 0; }
 @container sheet (max-width: 760px) { .kv .w { grid-column: 1 / -1; } .kv dd { -webkit-line-clamp: 2; } .sh-side { gap: 7px; } }
+
+/* ================= additions for the live pages (report agent) =================
+   States the mockup does not show: revoked, superseded, failed check, draft; the cards under the sheet;
+   the chromatogram read-out; print. Keep this block at the end of the file. */
+[hidden] { display: none !important; }
+.skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: .9rem; font-weight: 600; } .skip:focus { top: 8px; }
+a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(198, 249, 44, .7); }
+.sflag.bad { background: var(--red); border-color: var(--red); color: #fff; } .sflag.old, .sflag.draft { background: #fff; }
+.sigok.wait { color: var(--ink-2); }
+.vkey .qr svg { width: 100%; height: 100%; } .qr-none { display: block; width: 100%; height: 100%; border: 1.5px dashed var(--line); border-radius: 6px; background: var(--soft); }
+.res tr.none td { font-weight: 400 !important; color: var(--muted); white-space: normal !important; }
+.more-grid p { overflow-wrap: anywhere; } .more-grid p b { font-weight: 600; }
+.kv dd, .res td.r { overflow-wrap: anywhere; }
+.trace svg { touch-action: pan-y; } .trace .cross { stroke: var(--ink); stroke-width: 1; opacity: .55; } .trace .cdot { fill: var(--lime); stroke: var(--ink); stroke-width: 1.5; }
+.status.old .okb { background: var(--ink); } .status > div { min-width: 0; }
+.slink { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.btn.done { border-color: var(--ink); }
+.ucard a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ulinks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; } .unote { display: block; margin-top: 8px; font-size: .8rem; color: var(--muted); }
+.revs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; } .revs li { font-size: .86rem; } .revs li.cur { color: var(--ink); } .revs li span { display: block; color: var(--ink-2); }
+.ucard.wide { grid-column: 1 / -1; padding: 0; } .ucard.wide summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 14px 16px; } .ucard.wide summary::-webkit-details-marker { display: none; } .ucard.wide summary b { margin: 0; } .ucard.wide summary > .ico { margin-left: auto; transition: transform .25s var(--ease); } .ucard.wide[open] summary > .ico { transform: rotate(180deg); }
+.ucard.wide .scrollx { overflow-x: auto; padding: 0 16px; } .ucard.wide .unote { padding: 0 16px 14px; margin-top: 10px; }
+.ptable { width: 100%; border-collapse: collapse; font-size: .86rem; color: var(--ink); } .ptable th { text-align: left; font-family: var(--mono); font-size: .62rem; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding: 0 12px 6px 0; border-bottom: 1.5px solid var(--ink); white-space: nowrap; } .ptable td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: .8rem; white-space: nowrap; } .ptable td:last-child { font-family: var(--sans); font-size: .86rem; white-space: normal; }
+@media (max-width: 760px) { .ucard.wide summary span { display: none; } .status .slink { display: block; white-space: normal; } }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  .skip { display: none; } .rwrap { padding: 0; max-width: none; } .sheet { border-top-width: 3px; } .sheet, .res tr, .sh-side, .more-grid, .trace { break-inside: avoid; }
+  .sh-more > summary { display: none; } .trace .cross, .trace .cdot { display: none; }
+  .out, .vbox, .sflag, .legal { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

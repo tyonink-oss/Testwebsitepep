@@ -1,0 +1,29 @@
+{% extends "layout.njk" %}
+{% block head %}<link rel="stylesheet" href="/static/css/account.css?v=1">
+<script src="/static/js/account.js?v=1" defer></script>{% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="phead">
+    <div class="prow">
+      <div>{% block heading %}{% endblock %}</div>
+      <a class="btn lime" href="/tests">{{ icon('plus') }}New test</a>
+    </div>
+  </div>
+
+  <div class="acc">
+    <nav class="anav" aria-label="Account">
+      <div class="me"><i aria-hidden="true">{{ me.initials }}</i><div><b>{{ me.name or 'Your account' }}</b><small>{{ me.email }}</small></div></div>
+      <a{% if section == 'overview' %} class="on" aria-current="page"{% endif %} href="/account">{{ icon('layout-dashboard') }}Overview</a>
+      <a{% if section == 'orders' %} class="on" aria-current="page"{% endif %} href="/account/orders">{{ icon('package') }}Orders{% if counts.orders %}<span>{{ counts.orders }}</span>{% endif %}</a>
+      <a{% if section == 'reports' %} class="on" aria-current="page"{% endif %} href="/account/reports">{{ icon('file-check') }}Reports{% if counts.reports %}<span>{{ counts.reports }}</span>{% endif %}</a>
+      <a{% if section == 'details' %} class="on" aria-current="page"{% endif %} href="/account/details">{{ icon('user-round') }}Details</a>
+      <a{% if section == 'security' %} class="on" aria-current="page"{% endif %} href="/account/security">{{ icon('shield') }}Security &amp; 2FA</a>
+      <form method="post" action="/signout"><button type="submit">{{ icon('log-out') }}Sign out</button></form>
+    </nav>
+
+    <div>
+{% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

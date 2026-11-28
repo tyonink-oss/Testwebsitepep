@@ -1,0 +1,34 @@
+{% extends "account/_area.njk" %}
+{% block heading %}<h1><span data-greeting>Welcome back</span>{% if me.first %}, {{ me.first }}{% endif %}</h1><p class="lede">{{ summary }}</p>{% endblock %}
+{% block content %}
+      <div class="stat3{% if not stats.turnaround %} two{% endif %}">
+        <div class="statc"><div class="num">{{ stats.active }}</div><div class="k">Active orders</div></div>
+        <div class="statc"><div class="num">{{ stats.reports }}</div><div class="k">Signed reports</div></div>
+        {% if stats.turnaround %}<div class="statc"><div class="num">{{ stats.turnaround }}<small>days</small></div><div class="k">Your average turnaround</div></div>{% endif %}
+      </div>
+
+      {% if notices.length %}<div class="notes">
+        {% for n in notices %}<div class="note warn">{{ icon(n.icon) }}<span><b>{{ n.lead }}</b> {{ n.text }} <a href="/order/{{ n.order_no }}">{{ n.link }}</a></span></div>
+        {% endfor %}
+      </div>{% endif %}
+
+      <div class="shead"><h3>Active orders</h3><a class="link" href="/account/orders">All orders {{ icon('arrow-up-right') }}</a></div>
+      {% if active.length %}
+      <div class="olist">
+        {% for o in active %}{% include "account/_order.njk" %}
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card2 empty"><p>{% if orders.length %}Nothing is open right now. Finished orders are under Orders.{% else %}No orders yet. Choose a test and the order appears here.{% endif %}</p><a class="btn" href="/tests">Browse tests {{ icon('arrow-right') }}</a></div>
+      {% endif %}
+
+      <div class="shead"><h3>Latest reports</h3><a class="link" href="/account/reports">All reports {{ icon('arrow-up-right') }}</a></div>
+      {% if latest.length %}
+      <div class="rgrid">
+        {% for r in latest %}{% include "account/_report.njk" %}
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card2 empty"><p>No reports yet. A signed report appears here as soon as an analysis is finished.</p></div>
+      {% endif %}
+{% endblock %}

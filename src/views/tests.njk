@@ -1,35 +1,60 @@
 {% extends "layout.njk" %}
+{% set mainClass = "inner" %}
 {% block main %}
-<div class="page-head"><div class="wrap">
-  <p class="crumbs"><a href="/">Home</a><span>/</span><a href="/tests">Tests</a>{% if cat %}<span>/</span>{{ cat.name }}{% endif %}</p>
-  <h1>{% if cat %}{{ cat.name }}{% elif q %}Results for “{{ q }}”{% else %}Test catalog{% endif %}</h1>
-  <p class="lede">{% if cat %}{{ cat.blurb }}{% else %}One analysis per sample. Every test reports identity and purity; add endotoxin, sterility, heavy metals or contamination screening on the next step.{% endif %}</p>
-</div></div>
-<div class="wrap shop">
-  <aside class="filters" aria-label="Substance classes">
-    <h4>Substance class</h4>
-    <ul>
-      <li><a href="/tests" {% if not cat %}aria-current="true"{% endif %}>All tests</a></li>
-      {% for c in categories %}<li><a href="/tests/{{ c.slug }}" {% if cat and cat.slug == c.slug %}aria-current="true"{% endif %}>{{ c.name }}</a></li>{% endfor %}
-    </ul>
-    <h4>Not sure what you have?</h4>
-    <p class="muted" style="font-size:.86rem">A <a class="ilink" href="/tests/blind-screening">blind screening</a> identifies the compound first and quantifies it after.</p>
-  </aside>
-  <div>
-    <div class="toolbar">
-      <span class="eyebrow">{{ total }} test{% if total != 1 %}s{% endif %}</span>
-      <form method="get" action="{{ path }}">
-        <label class="sr" for="fq">Search</label><input id="fq" type="search" name="q" value="{{ q }}" placeholder="Substance, CAS or alias">
-        <label class="sr" for="sort">Sort</label>
-        <select id="sort" name="sort" data-autosubmit>
-          <option value="" {% if not sort %}selected{% endif %}>Catalog order</option><option value="name" {% if sort == 'name' %}selected{% endif %}>Name A–Z</option>
-          <option value="price-asc" {% if sort == 'price-asc' %}selected{% endif %}>Price, low to high</option><option value="price-desc" {% if sort == 'price-desc' %}selected{% endif %}>Price, high to low</option>
-        </select>
-        <noscript><button class="btn small" type="submit">Apply</button></noscript>
+<div class="wrap">
+  <div class="phead">
+    <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}{% if cat or q %}<a href="/tests">Tests</a>{{ icon('chevron-right') }}<span>{{ cat.name if cat else 'Search' }}</span>{% else %}<span>Tests</span>{% endif %}</div>
+    <div class="prow">
+      <div>
+        <h1>{% if q %}Results for “{{ q }}”{% elif cat %}{{ cat.name }}{% else %}All {{ stats.tests }} tests.{% endif %}</h1>
+        <p class="lede">{% if cat and q %}Searching in {{ cat.name }}. <a href="/tests?q={{ q | urlencode }}" style="text-decoration:underline">Search all tests</a>{% elif cat %}{{ cat.blurb }}{% else %}{{ stats.tests }} analyses and {{ stats.addons }} add-ons. Search by name, alias or CAS number.{% endif %}</p>
+      </div>
+      <form class="bigsearch" method="get" action="{{ path }}" role="search">
+        {{ icon('search') }}<input type="search" name="q" value="{{ q }}" placeholder="Try “reta”, “TB4” or a CAS number" aria-label="Search tests" autocomplete="off" data-search{% if not q %} data-filter="#catalog"{% endif %}>
+        {% if type %}<input type="hidden" name="type" value="{{ type }}">{% endif %}{% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+        <button class="btn lime" type="submit">Search</button>
       </form>
     </div>
-    {% if items.length %}<div class="grid three">{% for t in items %}{% include "partials/tcard.njk" %}{% endfor %}</div>
-    {% else %}<div class="empty"><h3>No test matches</h3><p class="muted" style="margin-top:12px">Try another name or CAS number, <a class="ilink" href="/tests">view the full catalog</a>, or order a <a class="ilink" href="/tests/blind-screening">blind screening</a>.</p></div>{% endif %}
+  </div>
+
+  <nav class="fchips" aria-label="Categories"><a{% if not cat %} class="on" aria-current="page"{% endif %} href="/tests">All <small>{{ stats.tests }}</small></a>{% for c in categories %}<a{% if cat and cat.slug == c.slug %} class="on" aria-current="page"{% endif %} href="/tests/{{ c.slug }}">{{ c.name }} <small>{{ c.n }}</small></a>{% endfor %}</nav>
+
+  <div class="cat">
+    <aside class="fside" aria-label="Filters">
+      <div class="fg">
+        <h4>Category</h4>
+        <a class="frow{% if not cat %} on{% endif %}" href="/tests"{% if not cat %} aria-current="page"{% endif %}>All tests<small>{{ stats.tests }}</small></a>
+        {% for c in categories %}<a class="frow{% if cat and cat.slug == c.slug %} on{% endif %}" href="/tests/{{ c.slug }}"{% if cat and cat.slug == c.slug %} aria-current="page"{% endif %}>{{ c.name }}<small>{{ c.n }}</small></a>{% endfor %}
+      </div>
+      <div class="fg">
+        <h4>Type</h4>
+        {% for ty in types %}{% if ty.n or type == ty.key %}<a class="frow" href="{{ href({ type: '' if type == ty.key else ty.key }) }}"{% if type == ty.key %} aria-current="true"{% endif %}><span class="cb{% if type == ty.key %} on{% endif %}">{% if type == ty.key %}{{ icon('check') }}{% endif %}</span>{{ ty.label }}<small>{{ ty.n }}</small></a>{% endif %}{% endfor %}
+      </div>
+    </aside>
+
+    <div>
+      <div class="tools2">
+        <div class="cnt"><span data-filter-count data-one="test" data-many="tests">{{ total }} test{{ '' if total == 1 else 's' }}</span>{% if type %}<a class="act" href="{{ href({ type: '' }) }}" aria-label="Remove filter: {{ typeLabel }}">{{ typeLabel }} {{ icon('x') }}</a>{% endif %}{% if q %}<a class="act" href="{{ href({ q: '' }) }}" aria-label="Clear the search">“{{ q }}” {{ icon('x') }}</a>{% endif %}</div>
+        <div class="seg" role="group" aria-label="Sort"><a{% if not sort %} class="on" aria-current="true"{% endif %} href="{{ href({ sort: '' }) }}">Most ordered</a><a{% if sort == 'name' %} class="on" aria-current="true"{% endif %} href="{{ href({ sort: 'name' }) }}">A–Z</a><a{% if sort == 'price-asc' or sort == 'price-desc' %} class="on" aria-current="true"{% endif %} href="{{ href({ sort: 'price-desc' if sort == 'price-asc' else 'price-asc' }) }}" aria-label="Sort by price, {{ 'high to low' if sort == 'price-asc' else 'low to high' }}">Price{% if sort == 'price-asc' %}{{ icon('arrow-up') }}{% elif sort == 'price-desc' %}{{ icon('arrow-down') }}{% endif %}</a></div>
+      </div>
+
+      {% if items.length %}
+      <div class="list" id="catalog">
+        <div class="lhead"><span></span><span>Test</span><span>CAS</span><span>You get</span><span>Time</span><span style="text-align:right">Price</span><span></span></div>
+        {% for t in items %}{% include "partials/row.njk" %}{% endfor %}
+      </div>
+      <div class="empty" data-filter-empty hidden><h3>No test matches</h3><p>Try another name or CAS number, or press Search to look through the whole catalog. If you do not know what you have, a blind screening identifies it first.</p><a class="btn" href="/tests/blind-screening">See blind screenings {{ icon('arrow-right') }}</a></div>
+      {% else %}
+      <div class="empty"><h3>No test matches{% if q %} “{{ q }}”{% endif %}</h3><p>Try another name, an alias or a CAS number, or <a href="/tests">open the full catalog</a>. If you do not know what you have, a blind screening identifies the compound first and quantifies it after.</p><a class="btn" href="/tests/blind-screening">See blind screenings {{ icon('arrow-right') }}</a></div>
+      {% endif %}
+
+      {% if not (cat and cat.slug == 'blind-screening') %}
+      <div class="blindbar">
+        <div><h3>No label, or not sure what it is?</h3><p>A blind screening identifies the compound and tells you how much is in it.</p></div>
+        <a class="btn lime" href="/tests/blind-screening">See blind screenings {{ icon('arrow-right') }}</a>
+      </div>
+      {% endif %}
+    </div>
   </div>
 </div>
 {% endblock %}

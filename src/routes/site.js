@@ -35,9 +35,9 @@ function miniChart(hplc) {
   for (let t = 0; t <= trace.run + 1e-9; t += step) xt.push({ x: x(t).toFixed(1), label: `${t} min`, anchor: t === 0 ? 'start' : t + step > trace.run + 1e-9 ? 'end' : 'middle' });
   return {
     tr: d, ar: `${d} L${X1.toFixed(1)},${Y0.toFixed(1)} L${X0.toFixed(1)},${Y0.toFixed(1)} Z`, x0: X0, x1: X1, y0: Y0,
-    xt, yt: [0, 25, 50, 75, 100].map((p) => ({ y: (Y0 - (p / 100) * (Y0 - Y1)).toFixed(1), label: p })),
+    xt, yt: [0, 25, 50, 75, 100].map((p) => { const py = Y0 - (p / 100) * (Y0 - Y1); return { y: py.toFixed(1), ly: (py + 3).toFixed(1), label: p }; }),
     wavelength: hplc.wavelength_nm || 220,
-    main: main ? { x: x(main.rt).toFixed(1), rt: main.rt, pct: main.area_pct, left: x(main.rt) > 470 } : null,
+    main: main ? { x: x(main.rt).toFixed(1), lx: (x(main.rt) + (x(main.rt) > 470 ? -8 : 8)).toFixed(1), rt: main.rt, pct: main.area_pct, left: x(main.rt) > 470 } : null,
   };
 }
 
@@ -45,6 +45,16 @@ function miniChart(hplc) {
 function exampleReport(testName) {
   const rows = store.certificateRows({ publicOnly: true, limit: 60 }).filter((r) => r.status === 'active');
   return rows.find((r) => testName && r.substance === testName) || rows.find((r) => r.is_demo) || rows[0] || null;
+}
+
+// The dark read-out under the hero: only figures that exist in the database, never more than four.
+function readout(stats) {
+  const cells = [{ v: stats.tests, k: 'Tests in the catalog' }, { v: stats.addons, k: 'Add-on tests per sample' }];
+  cells.push(stats.turnaround ? { v: stats.turnaround, unit: 'days', k: 'Average turnaround' } : { v: stats.target, unit: 'days', k: 'Turnaround target' });
+  if (stats.analysed > 0) cells.push({ v: stats.analysed.toLocaleString('en-US'), k: 'Samples analysed' });
+  if (stats.in_lab > 0) cells.push({ v: stats.in_lab.toLocaleString('en-US'), k: 'Samples in the lab now' });
+  if (stats.lookups > 0) cells.push({ v: stats.lookups.toLocaleString('en-US'), k: 'Report look-ups served' });
+  return cells.filter((c) => c.v).slice(0, 4);
 }
 
 router.get('/', (req, res) => {
@@ -55,8 +65,11 @@ router.get('/', (req, res) => {
   const latest = store.certificateRows({ publicOnly: true, limit: 6 });
   const first = latest.find((c) => c.status === 'active') || null;
   const hero = first ? store.certificateSummary(first.public_id) : null;
+  const loaded = hero ? certs.loadCertificate(hero.public_id) : null;
+  const stats = store.liveStats();
   res.render('home', {
-    title: null, featured, categories, latest, hero, stats: store.liveStats(), addons: store.listAddons(), spec: certs.SPEC,
+    title: null, featured, categories, latest, hero, stats, readout: readout(stats), addons: store.listAddons(), spec: certs.SPEC,
+    sigValid: !!(loaded && loaded.current && loaded.current.valid),
     chart: hero ? miniChart(hero.hplc) : null,
     heroQr: hero ? qr.svg(`${config.BASE_URL}/verify/${hero.public_id}`, { fg: '#0c0d0b', bg: '#ffffff', quiet: 1 }) : '',
     blind: categories.find((c) => c.slug === 'blind-screening') || null,
@@ -106,8 +119,10 @@ router.get('/test/:slug', (req, res) => {
   const i = req.query.edit === undefined ? -1 : parseInt(req.query.edit, 10);
   const line = i >= 0 && i < cart.length && Number(cart[i].t) === t.id ? cart[i] : null;
   const edit = line ? { index: i, declared_amount: line.amt || '', lot: line.lot || '', manufacturer: line.mfr || '', addons: line.a || [] } : null;
+  const addons = store.listAddons();
   res.render('test', {
-    title: `${t.name} analysis`, t, addons: store.listAddons(), related, edit, metaDescription: t.summary,
+    title: `${t.name} analysis`, t, addons, related, edit, metaDescription: t.summary,
+    openMore: !!edit && addons.slice(5).some((a) => edit.addons.includes(a.slug)),   // a chosen add-on must not sit in the folded part
     formulaHtml: t.formula ? esc(t.formula).replace(/(\d+)/g, '<sub>$1</sub>') : '',
     example: exampleReport(t.name), coins: payments.methods().crypto, stats: store.liveStats(),
   });

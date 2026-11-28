@@ -1,0 +1,20 @@
+{% extends "account/_auth.njk" %}
+{% import "account/_m.njk" as m %}
+{% block box %}
+      <h2>Reset your password</h2>
+{% if sent %}
+      <div class="note" role="status">{{ icon('mail-check') }}<span>If an account exists for <b>{{ sent }}</b>, we sent a link to choose a new password. It works once and for one hour.</span></div>
+      <p class="muted small">Nothing in your inbox after a few minutes? Check the spam folder, or <a href="/forgot">try again</a>.</p>
+      <a class="btn block" href="/signin">Back to sign in</a>
+{% else %}
+      <p class="muted">Enter the email address of your account and we send a link to choose a new password.</p>
+      {{ m.alert(error) }}
+      <form method="post" action="/forgot">
+        <label class="fld"><span>Email address</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="username" maxlength="160" required autofocus></label>
+        <button class="btn lime block" type="submit">Send reset link {{ icon('arrow-right') }}</button>
+      </form>
+      <p class="muted small"><a href="/signin">Back to sign in</a></p>
+{% endif %}
+      <div class="or">or without an account</div>
+      <p class="muted small">Every order can be followed with its order ID alone. <a href="/track">Track an order</a></p>
+{% endblock %}

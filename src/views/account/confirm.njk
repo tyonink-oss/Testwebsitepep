@@ -1,0 +1,15 @@
+{% extends "account/_auth.njk" %}
+{% block box %}
+{% if invalid %}
+      <h2>This link no longer works</h2>
+      <p class="muted">Confirmation links work once and for 24 hours. Sign in and send a new one from your account details.</p>
+      <a class="btn lime block" href="/signin?next=/account/details">{% if user %}Open details{% else %}Sign in{% endif %} {{ icon('arrow-right') }}</a>
+{% else %}
+      <h2>Confirm your email address</h2>
+      <p class="muted">Confirm that <b>{{ email }}</b> belongs to you. Orders placed with this address are then added to your account automatically.</p>
+      <form method="post" action="/account/confirm/{{ token }}">
+        <button class="btn lime block" type="submit">Confirm email address {{ icon('arrow-right') }}</button>
+      </form>
+      <p class="muted small">Did not create an account? Close this page and nothing happens.</p>
+{% endif %}
+{% endblock %}

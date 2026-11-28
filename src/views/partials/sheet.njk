@@ -1,0 +1,82 @@
+{# The test report as a document. One object feeds it: `report` (certs.sheetView). Used by the public
+   report page, the admin report page, the editor's live preview and the publish check.
+   data-b marks every value the editor preview rewrites while typing. #}
+{% macro out(o) %}<span class="out{% if o == 'FAIL' %} fail{% elif o == 'INFO' %} info{% endif %}">{{ o }}</span>{% endmacro %}
+<div class="sheetwrap">
+<article class="sheet" id="sheet">
+  <header class="sh-head">
+    <a class="sh-logo" href="/" aria-label="{{ report.brand }} home">{% include "partials/logo.njk" %}</a>
+    <div class="sh-doc"><span class="lbl">Certificate of analysis</span><span class="sh-no">{% for t in report.tags %}<span class="sflag{% if t.kind %} {{ t.kind }}{% endif %}">{{ t.text }}</span>{% endfor %}<b data-b="report_no">{{ report.report_no or 'Assigned on publish' }}</b></span></div>
+  </header>
+
+  <section class="sh-title">
+    <div class="sh-name">
+      <h1 data-b="title">{{ report.title }}</h1>
+      <p class="ids"><span{% if not report.order_no %} hidden{% endif %} data-if="order_no">Order <b data-b="order_no">{{ report.order_no }}</b></span><span{% if not report.task_no %} hidden{% endif %} data-if="task_no">Task <b data-b="task_no">{{ report.task_no }}</b></span><span>Issued <b data-b="d_issued">{{ report.d_issued or '—' }}</b></span></p>
+    </div>
+    <div class="verdict{% if report.overall == 'FAIL' %} fail{% endif %}" data-verdict>
+      <div class="vbox"><span class="lbl">Result</span><b data-b="verdict_title">{{ report.verdict_title }}</b></div>
+      <div class="vfig"{% if not report.show_identity %} hidden{% endif %} data-if="t_identity"><span class="lbl">Identified</span><b data-b="t_identity">{{ report.t_identity }}</b></div>
+      <div class="vfig"{% if not report.t_purity %} hidden{% endif %} data-if="t_purity"><span class="lbl">Purity</span><b data-b="t_purity">{{ report.t_purity }}</b></div>
+      <div class="vfig"{% if not report.t_content %} hidden{% endif %} data-if="t_content"><span class="lbl">Content</span><b data-b="t_content">{{ report.t_content }}</b></div>
+    </div>
+  </section>
+
+  <div class="sh-grid">
+    <section class="sh-res">
+      <h2>Results</h2>
+      <table class="res">
+        <thead><tr><th>Test</th><th class="c-m">Method</th><th>Result</th><th class="c-s">Specification</th><th>Outcome</th></tr></thead>
+        <tbody data-rows>
+          {% for r in report.rows %}<tr><td>{{ r.test }}</td><td class="m">{{ r.method }}</td><td class="r">{{ r.result }}</td><td class="s">{{ r.specification }}</td><td>{{ out(r.outcome) }}</td></tr>
+          {% else %}<tr class="none"><td colspan="5">No results entered yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="resnote"><span data-b="verdict_text">{{ report.verdict_text }}</span> <span class="c-s"{% if not report.t_methods %} hidden{% endif %} data-if="t_methods">Methods: <span data-b="t_methods">{{ report.t_methods }}</span>.</span></p>
+    </section>
+
+    <aside class="sh-side">
+      <h2>Sample</h2>
+      <dl class="kv">
+        <div><dt>Client</dt><dd data-b="client">{{ report.client }}</dd></div>
+        <div><dt>Batch / lot</dt><dd data-b="batch">{{ report.batch }}</dd></div>
+        <div class="w"><dt>Sample</dt><dd data-b="sample">{{ report.sample }}</dd></div>
+        <div class="w"><dt>Manufacturer</dt><dd data-b="manufacturer">{{ report.manufacturer }}</dd></div>
+      </dl>
+      <dl class="dates">
+        <div><dt>Ordered</dt><dd data-b="d_ordered">{{ report.d_ordered or '—' }}</dd></div>
+        <div><dt>Received</dt><dd data-b="d_received">{{ report.d_received or '—' }}</dd></div>
+        <div><dt>Analysed</dt><dd data-b="d_analysed">{{ report.d_analysed or '—' }}</dd></div>
+      </dl>
+      <div class="vkey">
+        <span class="qr">{% if report.qrSvg %}{{ report.qrSvg | safe }}{% else %}<span class="qr-none" aria-hidden="true"></span>{% endif %}</span>
+        <div><span class="lbl">Verification key</span><b data-b="vkey">{{ report.vkey or 'Assigned on publish' }}</b><span class="sigok{% if not report.signature.ok %} {{ report.signature.kind }}{% endif %}">{{ icon(report.signature.icon) }}{{ report.signature.text }}</span><small>Check it at {{ report.verifyHost }}</small></div>
+      </div>
+    </aside>
+  </div>
+
+  <details class="sh-more"{% if report.open %} open{% endif %}>
+    <summary>{{ icon('chevron-down') }}{{ report.moreLabel }}</summary>
+    <div class="more-grid">
+      <div{% if not report.description %} hidden{% endif %} data-if="description"><span class="lbl">Sample description</span><p data-b="description">{{ report.description }}</p></div>
+      <div{% if not report.requested %} hidden{% endif %} data-if="requested"><span class="lbl">Tests requested</span><p data-b="requested">{{ report.requested }}</p></div>
+      <div{% if not report.comments %} hidden{% endif %} data-if="comments"><span class="lbl">Comments</span><p data-b="comments">{{ report.comments | nl2br }}</p></div>
+      <div><span class="lbl">Reviewed and released by</span><p><b data-b="analyst">{{ report.analyst or '—' }}</b><span data-b="analyst_role">{% if report.analyst_role %}, {{ report.analyst_role }}{% endif %}</span></p></div>
+      {% if report.change_note and report.revision > 1 %}<div><span class="lbl">Revision {{ report.revision }}</span><p>{{ report.change_note }}</p></div>{% endif %}
+    </div>
+    {% if report.trace %}{% set t = report.trace %}
+    <figure class="trace" data-trace><figcaption><span class="lbl">Chromatogram · HPLC-UV {{ t.wavelength }} nm{% if t.source != 'instrument' %} · drawn from the peak table{% endif %}</span><span class="lbl">Signal, % of main peak</span></figcaption>
+      <svg viewBox="0 0 {{ t.w }} {{ t.h }}" role="img" aria-label="HPLC chromatogram at {{ t.wavelength }} nm{% if t.main %}, main peak at {{ t.main.rt | fixed(2) }} minutes{% endif %}">
+        {% for k in t.yTicks %}<line class="ax" x1="{{ t.pad.l }}" x2="{{ t.w - t.pad.r }}" y1="{{ k.y }}" y2="{{ k.y }}"/><text x="{{ t.pad.l - 6 }}" y="{{ k.y + 3 }}" text-anchor="end">{{ k.v }}</text>{% endfor %}
+        {% for k in t.xTicks %}<text x="{{ k.x }}" y="{{ t.h - 6 }}" text-anchor="{{ k.anchor }}">{{ k.t }} min</text>{% endfor %}
+        <path class="ar" d="{{ t.area }}"/><path class="tr" d="{{ t.line }}"/>
+        {% if t.main %}<line class="cur" x1="{{ t.main.x }}" x2="{{ t.main.x }}" y1="{{ t.pad.t }}" y2="{{ t.base }}"/><text class="pkl" x="{{ t.main.labelX }}" y="20" text-anchor="{{ t.main.anchor }}">{{ t.main.label }}</text>{% endif %}
+      </svg>
+    </figure>
+    {% endif %}
+  </details>
+
+  <footer class="legal"><span><b>{{ report.brand }}</b> · {{ report.company }}. {{ report.legal }}{% if report.isSample %} <b>Sample report: example data that shows what a report looks like, not a measurement of a real sample.</b>{% endif %}</span><span>Page 1 of 1</span></footer>
+</article>
+</div>

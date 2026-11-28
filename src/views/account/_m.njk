@@ -1,0 +1,13 @@
+{# Small form helpers shared by the account pages. #}
+{% macro err(msg) %}{% if msg %}<small class="err" role="alert">{{ msg }}</small>{% endif %}{% endmacro %}
+
+{% macro alert(msg) %}{% if msg %}<div class="note warn" role="alert">{{ icon('circle-alert') }}<span>{{ msg }}</span></div>{% endif %}{% endmacro %}
+
+{# A password field. kind: "current" or "new". The Show button is switched on by account.js. #}
+{% macro password(id, name, label, kind, error, hint, link) %}
+<div class="fld">
+  <span><label for="{{ id }}">{{ label }}</label>{% if link %}<a href="{{ link.href }}">{{ link.text }}</a>{% endif %}</span>
+  <div class="pwf"><input class="inp" id="{{ id }}" type="password" name="{{ name }}" autocomplete="{{ 'new-password' if kind == 'new' else 'current-password' }}" maxlength="200"{% if kind == 'new' %} minlength="10"{% endif %} required{% if error %} aria-invalid="true"{% endif %}{% if hint %} aria-describedby="{{ id }}-hint"{% endif %}><button class="pwt" type="button" data-pw-toggle aria-controls="{{ id }}" hidden>Show</button></div>
+  {% if hint %}<small id="{{ id }}-hint">{{ hint }}</small>{% endif %}{{ err(error) }}
+</div>
+{% endmacro %}

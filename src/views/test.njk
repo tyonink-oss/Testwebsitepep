@@ -1,57 +1,142 @@
 {% extends "layout.njk" %}
+{% set mainClass = "inner" %}
 {% block main %}
-<div class="wrap pdp">
-  <div>
-    <p class="crumbs"><a href="/tests">Tests</a><span>/</span><a href="/tests/{{ t.category_slug }}">{{ t.category_name }}</a></p>
-    <p class="eyebrow">{% if t.kind == 'blind' %}Blind screening{% elif t.kind == 'blend' %}Blend analysis{% else %}Substance analysis{% endif %}</p>
-    <h1 style="margin-top:14px">{{ t.name }}</h1>
-    {% if t.aka %}<p class="mono muted" style="font-size:.74rem;letter-spacing:.1em;text-transform:uppercase">Also known as {{ t.aka }}</p>{% endif %}
-    <div class="massline">
-      <div><span>{% if t.mol_weight %}Expected mass{% else %}Mass{% endif %}</span><b>{% if t.mol_weight %}{{ t.mol_weight | fixed(2) }}<small>Da</small>{% elif t.kind == 'blind' %}????<small>to be identified</small>{% else %}n × M<small>per component</small>{% endif %}</b></div>
-      <div><span>CAS</span><b class="sm">{{ t.cas or 'n/a' }}</b></div>
-      <div><span>Turnaround</span><b class="sm">{{ t.turnaround_days }} business days</b></div>
+{% set vial = t.photo == 'vial' %}
+{% set named = t.name if (t.kind == 'blind' or t.name.endsWith(' Test') or t.name.endsWith(' Blend')) else t.name ~ ' test' %}
+<div class="wrap">
+  <div class="phead" style="padding-bottom:14px">
+    <div class="crumbs" style="margin-bottom:0"><a href="/">Home</a>{{ icon('chevron-right') }}<a href="/tests">Tests</a>{{ icon('chevron-right') }}<a href="/tests/{{ t.category_slug }}">{{ t.category_name }}</a>{{ icon('chevron-right') }}<span>{{ t.name }}</span></div>
+  </div>
+
+  <div class="pd">
+    <div>
+      {% if vial %}
+      <div class="media stage2"><span class="ring2"></span><img class="v" src="/static/img/site/vial-cutout.webp" alt="A sample vial with white powder" width="674" height="1500">
+      {% else %}
+      <div class="media photo"><img src="{{ t.thumb }}" alt="{% if t.photo == 'oil' %}A vial of oil{% elif t.photo == 'capsules' %}Capsules{% elif t.photo == 'tablets' %}Tablets in a blister{% elif t.photo == 'vials' %}Two sample vials{% else %}An unlabelled sample vial{% endif %}" width="900" height="900">
+      {% endif %}
+        {% if t.kind == 'blind' %}
+        <div class="mini m1"><small>Identity</small><b>What is it?</b>Matched against reference standards</div>
+        <div class="mini m2"><small>Quantity</small><b>How much is in it?</b>Quantified once identified</div>
+        <div class="mini m3"><small>Unexpected</small><b>Anything else?</b>Reported as well</div>
+        {% elif t.kind == 'blend' %}
+        <div class="mini m1"><small>Identity</small><b>Is every component there?</b>Each one confirmed by mass</div>
+        <div class="mini m2"><small>Content</small><b>How much of each?</b>Against its own standard</div>
+        <div class="mini m3"><small>Ratio</small><b>The actual mix</b>Not only a combined total</div>
+        {% elif t.photo == 'oil' %}
+        <div class="mini m1"><small>Identity</small><b>Is it {{ t.name }}?</b>Against reference standards</div>
+        <div class="mini m2"><small>Concentration</small><b>How strong is it?</b>mg/mL, mg per unit or %</div>
+        <div class="mini m3"><small>Others</small><b>Anything else in it?</b>Other steroids are reported</div>
+        {% else %}
+        <div class="mini m1"><small>Identity</small><b>Is it {{ t.name }}?</b>Confirmed by LC-MS</div>
+        <div class="mini m2"><small>Purity</small><b>How pure is it?</b>Main peak by HPLC-UV</div>
+        <div class="mini m3"><small>Content</small><b>How much is in it?</b>Against a reference standard</div>
+        {% endif %}
+      </div>
+
+      <nav class="tabs" aria-label="On this page"><a class="on" href="#what">What you get</a><a href="#method">Method</a><a href="#sample">Sample &amp; shipping</a>{% if example %}<a href="/verify/{{ example.public_id }}">Example report</a>{% endif %}</nav>
+      <div class="prose">
+        <div class="psec" id="what">
+          <p>{{ t.description }}</p>
+          <div class="trio">
+            {% if t.kind == 'blind' %}
+            <div><span class="ic">{{ icon('scan-search') }}</span><h4>Identification</h4><p>The sample is screened first. Nothing needs to be declared.</p></div>
+            <div><span class="ic">{{ icon('scale') }}</span><h4>Quantity</h4><p>What was found is quantified against reference standards.</p></div>
+            <div><span class="ic">{{ icon('file-check') }}</span><h4>Signed report</h4><p>One report per sample, with a QR code anyone can check.</p></div>
+            {% elif t.kind == 'blend' %}
+            <div><span class="ic">{{ icon('fingerprint-pattern') }}</span><h4>Identity</h4><p>Each declared component is separated and confirmed by its mass.</p></div>
+            <div><span class="ic">{{ icon('scale') }}</span><h4>Content</h4><p>Every component is quantified against its own reference standard.</p></div>
+            <div><span class="ic">{{ icon('file-check') }}</span><h4>Signed report</h4><p>One report per sample, with a QR code anyone can check.</p></div>
+            {% else %}
+            <div><span class="ic">{{ icon('fingerprint-pattern') }}</span><h4>Identity</h4><p>{% if t.mol_weight %}The measured mass is compared with the expected {{ t.mol_weight | fixed(2) }} Da.{% else %}The compound is confirmed against a reference standard.{% endif %}</p></div>
+            <div><span class="ic">{{ icon('bar-chart-3') }}</span><h4>{{ 'Concentration' if t.photo == 'oil' else 'Purity' }}</h4><p>{% if t.photo == 'oil' %}mg/mL for oils, mg per unit for orals, % purity for raw powders.{% else %}The main peak as a share of the total UV signal.{% endif %}</p></div>
+            <div><span class="ic">{{ icon('file-check') if t.photo == 'oil' else icon('scale') }}</span><h4>{{ 'Signed report' if t.photo == 'oil' else 'Content' }}</h4><p>{% if t.photo == 'oil' %}One report per sample, with a QR code anyone can check.{% else %}The amount actually in the sample, and as a percentage of the label.{% endif %}</p></div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="psec" id="method">
+          <h2>Method</h2>
+          <dl class="kv">
+            {% if t.method %}<div><dt>Instruments</dt><dd>{{ t.method }}</dd></div>{% endif %}
+            {% if t.detection_limit %}<div><dt>Detection</dt><dd>{{ t.detection_limit }}</dd></div>{% endif %}
+            <div><dt>Turnaround</dt><dd>About {{ t.turnaround_days }} working days from the day your sample arrives.</dd></div>
+            <div><dt>You receive</dt><dd>A signed report with the results, the chromatogram and the peak table, as a link and as a PDF with a QR code.</dd></div>
+          </dl>
+          <p style="margin-top:16px"><a class="link" href="/method">How each measurement works {{ icon('arrow-up-right') }}</a></p>
+        </div>
+
+        <div class="psec" id="sample">
+          <h2>Sample &amp; shipping</h2>
+          <ul>
+            {% if t.sample_requirement %}<li><b>What to send:</b> {{ t.sample_requirement }}</li>{% endif %}
+            <li>After payment your order page shows the lab address and a code for each sample.</li>
+            <li>Write the sample code on the vial or on the bag. No name is needed.</li>
+            <li>Pack it padded in a rigid box and use a tracked service.</li>
+          </ul>
+          <p style="margin-top:16px"><a class="link" href="/send-sample">How to send a sample {{ icon('arrow-up-right') }}</a></p>
+          {% if example %}<div class="note" style="margin-top:18px">{{ icon('file-search') }}<span><b>Want to see the result first?</b> <a href="/verify/{{ example.public_id }}">Open {{ 'a sample report' if example.is_demo else 'a published report' }}</a>{% if example.is_demo %}. It is example data and marked as such.{% else %} for {{ example.substance }}.{% endif %}</span></div>{% endif %}
+        </div>
+      </div>
     </div>
-    <p class="lede" style="margin-top:26px">{{ t.description }}</p>
-    <dl class="dl" style="margin-top:30px">
-      <dt>Method</dt><dd class="txt">{{ t.method }}</dd>
-      <dt>Detection</dt><dd class="txt">{{ t.detection_limit }}</dd>
-      <dt>Send us</dt><dd class="txt">{{ t.sample_requirement }}</dd>
-      {% if t.formula %}<dt>Formula</dt><dd>{{ t.formula }}</dd>{% endif %}
-      <dt>You receive</dt><dd class="txt">A signed digital certificate with interactive chromatogram, plus a PDF with QR code.</dd>
-    </dl>
-    <p style="margin-top:26px"><a class="link" href="/verify/{{ S.cert_prefix }}-DEMO-2025">See an example certificate →</a></p>
+
+    <aside class="buy">
+      <form method="post" action="/cart/add" data-test-form data-base="{{ t.price_cents }}">
+        <input type="hidden" name="test_id" value="{{ t.id }}">
+        {% if edit %}<input type="hidden" name="replace" value="{{ edit.index }}">{% endif %}
+        <a class="ipill" href="/tests/{{ t.category_slug }}">{{ t.category_name }}</a>
+        <h1>{{ named }}</h1>
+        <p class="muted">{{ t.gets | replace(' · ', ', ') }}. Results in about {{ t.turnaround_days }} working days.</p>
+        <div class="specs">
+          {% if t.cas or t.formula or t.mol_weight %}
+          <div><small>CAS</small><b>{{ t.cas or 'n/a' }}</b></div><div><small>Formula</small><b class="f"{% if t.formula %} title="{{ t.formula }}"{% endif %}>{{ (formulaHtml | safe) if formulaHtml else 'n/a' }}</b></div><div><small>Mol. weight</small><b>{% if t.mol_weight %}{{ t.mol_weight | fixed(2) }} Da{% else %}n/a{% endif %}</b></div>
+          {% else %}
+          <div><small>Type</small><b>{{ 'Blind screening' if t.kind == 'blind' else ('Blend' if t.kind == 'blend' else 'Single compound') }}</b></div><div><small>Turnaround</small><b>{{ t.turnaround_days }} days</b></div><div><small>Report</small><b>Signed, with QR</b></div>
+          {% endif %}
+        </div>
+
+        <div class="subh">Your sample<small>{{ 'if you know it' if t.kind == 'blind' else 'so we can report % of label' }}</small></div>
+        <div class="g2">
+          <label class="fld"><span>Declared amount</span><input class="inp" name="declared_amount" type="text" maxlength="40" placeholder="e.g. 10 mg" value="{{ edit.declared_amount if edit }}" autocomplete="off"></label>
+          <label class="fld"><span>Lot or batch <small>optional</small></span><input class="inp" name="lot" type="text" maxlength="40" value="{{ edit.lot if edit }}" autocomplete="off"></label>
+        </div>
+        <label class="fld"><span>Manufacturer <small>optional</small></span><input class="inp" name="manufacturer" type="text" maxlength="60" value="{{ edit.manufacturer if edit }}" autocomplete="off"></label>
+        <p class="hint">Lot and manufacturer are printed on the report as declared by you. Leave them empty to keep the source private.</p>
+
+        {% if addons.length %}
+        <div class="subh">Add-on tests<small data-addon-count>{{ addons.length }} available</small></div>
+        {% set chosen = edit.addons if edit else [] %}
+        {% for a in addons.slice(0, 5) %}
+        <label class="addon ck"><input type="checkbox" name="addons" value="{{ a.slug }}" data-price="{{ a.price_cents }}"{% if a.slug in chosen %} checked{% endif %}><span class="cb">{{ icon('check') }}</span><div><b>{{ a.name }}</b><small>{{ a.description }}</small></div><span class="pr">+ {{ a.price_cents | money | replace('.00', '') }}</span></label>
+        {% endfor %}
+        {% if addons.length > 5 %}
+        <details class="more"{% if openMore %} open{% endif %}>
+          <summary><span class="closed">Show all {{ addons.length }} add-ons</span><span class="opened">Show fewer add-ons</span>{{ icon('chevron-down') }}</summary>
+          {% for a in addons.slice(5) %}
+          <label class="addon ck"><input type="checkbox" name="addons" value="{{ a.slug }}" data-price="{{ a.price_cents }}"{% if a.slug in chosen %} checked{% endif %}><span class="cb">{{ icon('check') }}</span><div><b>{{ a.name }}</b><small>{{ a.description }}</small></div><span class="pr">+ {{ a.price_cents | money | replace('.00', '') }}</span></label>
+          {% endfor %}
+        </details>
+        {% endif %}
+        {% endif %}
+
+        <div class="total"><div><small data-total-label>{{ 'Price of the test, add-ons are added in your order' if addons.length else 'Total for this sample' }}</small><div class="num" data-total>{{ t.price_cents | money }}</div></div></div>
+        <button class="btn lime block" type="submit">{{ 'Update sample' if edit else 'Add to order' }} {{ icon('arrow-right') }}</button>
+        <div class="assure">
+          {% if coins.length %}<div>{{ icon('check') }}Pay with {% for c in coins %}{{ c.asset }}{% if loop.revindex0 == 1 %} or {% elif not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+          <div>{{ icon('check') }}Signed report with QR verification</div>
+          <div>{{ icon('check') }}No account needed</div>
+        </div>
+      </form>
+    </aside>
   </div>
-  <aside class="summary fr">
-    <form method="post" action="/cart/add" data-test-form data-base="{{ t.price_cents }}">
-      <input type="hidden" name="test_id" value="{{ t.id }}">
-      <div class="sumrow"><span>{{ t.name }}</span><b>{{ t.price_cents | money }}</b></div>
-      <fieldset style="margin:18px 0 6px">
-        <legend class="small">About the sample</legend>
-        <div class="field"><label for="s-amt">Declared amount on the label</label><input id="s-amt" name="declared_amount" type="text" placeholder="e.g. 10 mg" maxlength="40"></div>
-        <div class="grid-2">
-          <div class="field"><label for="s-lot">Lot / batch <span class="opt">optional</span></label><input id="s-lot" name="lot" type="text" maxlength="40"></div>
-          <div class="field"><label for="s-mfr">Manufacturer <span class="opt">optional</span></label><input id="s-mfr" name="manufacturer" type="text" maxlength="60"></div>
-        </div>
-        <p class="hint">Lot and manufacturer are printed on the certificate as declared by you. Leave them empty to keep the source private.</p>
-      </fieldset>
-      <fieldset style="margin-bottom:10px">
-        <legend class="small">Add-on tests</legend>
-        <div class="addlist">
-          {% for a in addons %}<label class="addrow"><input type="checkbox" name="addons" value="{{ a.slug }}" data-price="{{ a.price_cents }}"><span><b>{{ a.name }}</b><small>{{ a.description }}</small></span><span class="pr">+ {{ a.price_cents | money }}</span></label>{% endfor %}
-        </div>
-      </fieldset>
-      <div class="sumrow total"><span>Total for this sample</span><b data-total>{{ t.price_cents | money }}</b></div>
-      <button class="btn sigb block" type="submit" style="margin-top:18px">Add to order <span class="arr">→</span></button>
-      <p class="hint" style="margin-top:14px">One line per sample. To test several vials, add the test again.</p>
-    </form>
-  </aside>
+
+  {% if related.length %}
+  <section style="padding-bottom:0">
+    <div class="head"><div><span class="kick">Same family</span><h2 style="font-size:clamp(1.9rem,3.4vw,2.9rem)">Related tests</h2></div><a class="link" href="/tests/{{ t.category_slug }}">All {{ t.category_name }} tests {{ icon('arrow-up-right') }}</a></div>
+    <div class="list">
+      {% for t in related %}{% include "partials/row.njk" %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
 </div>
-{% if related.length %}
-<section style="border-top:1px solid var(--line-2)">
-  <div class="wrap">
-    <div class="sec-head"><span class="idx">+</span><div><p class="eyebrow">Same class</p><h2>More in {{ t.category_name }}</h2></div><a class="link" href="/tests/{{ t.category_slug }}">View class →</a></div>
-    <div class="grid">{% for t in related %}{% include "partials/tcard.njk" %}{% endfor %}</div>
-  </div>
-</section>
-{% endif %}
 {% endblock %}

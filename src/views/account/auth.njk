@@ -1,0 +1,36 @@
+{% extends "account/_auth.njk" %}
+{% import "account/_m.njk" as m %}
+{% block box %}
+      <nav class="seg" aria-label="Sign in or create an account"><a{% if mode == 'signin' %} class="on" aria-current="page"{% endif %} href="/signin{{ carryQuery }}">Sign in</a><a{% if mode == 'signup' %} class="on" aria-current="page"{% endif %} href="/signup{{ carryQuery }}">Create account</a></nav>
+{% if mode == 'signin' %}
+      <h2>Welcome back</h2>
+      <p class="muted">Sign in to see your orders and reports.</p>
+{% else %}
+      <h2>Create your account</h2>
+      <p class="muted">Optional, and done in a minute. Only an email address is needed.</p>
+{% endif %}
+      {% if carry.order %}<div class="note">{{ icon('package') }}<span>Order <b class="mono">{{ carry.order }}</b> is added to your account once you are signed in.</span></div>{% endif %}
+      {{ m.alert(error) }}
+{% if mode == 'signin' %}
+      <form method="post" action="/signin">
+        <input type="hidden" name="next" value="{{ carry.next }}"><input type="hidden" name="order" value="{{ carry.order }}">
+        <label class="fld"><span>Email address</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="username" maxlength="160" required{% if not form.email %} autofocus{% endif %}></label>
+        {{ m.password('pw', 'password', 'Password', 'current', '', '', { href: '/forgot', text: 'Forgot it?' }) }}
+        <button class="btn lime block" type="submit">Sign in {{ icon('arrow-right') }}</button>
+      </form>
+{% else %}
+      <form method="post" action="/signup">
+        <input type="hidden" name="next" value="{{ carry.next }}"><input type="hidden" name="order" value="{{ carry.order }}">
+        <label class="fld"><span>Email address</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="username" maxlength="160" required{% if errors.email %} aria-invalid="true"{% endif %}{% if not form.email %} autofocus{% endif %}>{{ m.err(errors.email) }}</label>
+        <label class="fld"><span>Name <i class="opt">optional</i></span><input class="inp" type="text" name="name" value="{{ form.name }}" autocomplete="name" maxlength="80"></label>
+        {{ m.password('pw', 'password', 'Password', 'new', errors.password, 'At least ' ~ minPassword ~ ' characters. A sentence works well.') }}
+        <button class="btn lime block" type="submit">Create account {{ icon('arrow-right') }}</button>
+      </form>
+{% endif %}
+      <div class="or">or without an account</div>
+      <form method="get" action="/track">
+        <div class="fld"><span><label for="trk">Track an order with its ID</label></span>
+          <div class="row2"><input class="inp mono" id="trk" type="text" name="id" placeholder="ORD-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required><button class="btn" type="submit">Track</button></div>
+        </div>
+      </form>
+{% endblock %}

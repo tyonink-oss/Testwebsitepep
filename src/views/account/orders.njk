@@ -1,0 +1,32 @@
+{% extends "account/_area.njk" %}
+{% import "account/_m.njk" as m %}
+{% block heading %}<h1>Orders</h1><p class="lede">Every order in your account, newest first.</p>{% endblock %}
+{% block content %}
+      {% set withTotal = true %}
+      {% if orders.length %}
+      <div class="olist">
+        {% for o in orders %}{% include "account/_order.njk" %}
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card2 empty"><p>No orders yet. Orders you place while signed in appear here.</p><a class="btn" href="/tests">Browse tests {{ icon('arrow-right') }}</a></div>
+      {% endif %}
+
+      <div class="card2 addo" id="add">
+        <h3>Add an order with its ID</h3>
+        <p>Ordered without signing in? Enter the order ID from your confirmation and the order joins this account.</p>
+        <form method="post" action="/account/orders/attach">
+          <div class="fld"><span><label for="oid">Order ID</label></span>
+            <div class="row2"><input class="inp mono" id="oid" type="text" name="order" value="{{ form.order }}" placeholder="ORD-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required{% if errors.order %} aria-invalid="true"{% endif %}><button class="btn" type="submit">Add order</button></div>
+            {{ m.err(errors.order) }}
+          </div>
+        </form>
+        {% if not me.verified %}
+        <form class="hintrow" method="post" action="/account/details/verify">
+          <input type="hidden" name="back" value="/account/orders">
+          <p>Orders placed with <b>{{ me.email }}</b> are added automatically once the address is confirmed.</p>
+          <button class="btn ghost sm" type="submit">Send the link again</button>
+        </form>
+        {% endif %}
+      </div>
+{% endblock %}

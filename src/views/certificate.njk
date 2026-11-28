@@ -1,206 +1,73 @@
-{% extends "layout.njk" %}
-{% block head %}<link rel="stylesheet" href="/static/css/cert.css?v=21">{% endblock %}
-{% set sample = data.sample_record %}
-{% set revoked = c.cert.status == 'revoked' %}
-{% set spec = data.specification %}
-{% block main %}
-{% if revoked %}<div class="banner revoked">Revoked on {{ c.cert.revoked_at | date }}{% if c.cert.revoke_reason %} · {{ c.cert.revoke_reason }}{% endif %} · this certificate must not be relied on</div>{% endif %}
-{% if sample %}<div class="banner sample">Sample record · generated example data that demonstrates the system · not an analytical result for any real batch</div>{% endif %}
-{% if not isLatest %}<div class="banner old">You are viewing revision {{ rev.rev }} of {{ c.current.rev }} · <a href="/verify/{{ data.id }}">open the current revision</a></div>{% endif %}
-<section class="inst">
-  <div class="wrap inst-pad">
-    <div class="telemetry">
-      <span><span class="eyebrow">Certificate of analysis</span> &nbsp;&nbsp; <span class="id">{{ data.id }}</span></span>
-      <span class="leds">
-        <span class="led live"><i></i>Live record</span>
-        <span class="led {% if not (rev.sigOk and rev.hashOk) %}bad{% endif %}"><i></i>Signature {% if rev.sigOk and rev.hashOk %}valid{% else %}invalid{% endif %}</span>
-        <span class="led {% if not c.chainValid %}bad{% endif %}"><i></i>Chain {% if c.chainValid %}intact{% else %}broken{% endif %}</span>
-        <span class="led dim"><i></i>Rev {{ rev.rev }} / {{ c.current.rev }}</span>
-      </span>
-    </div>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test report {{ report.report_no }} · {{ report.title }} · {{ brand }}</title>
+<meta name="description" content="Signed test report {{ report.report_no }} for {{ report.title }}. The signature is checked every time this page is opened.">
+{% if noindex %}<meta name="robots" content="noindex">{% endif %}
+<meta name="theme-color" content="#eceee9">
+<link rel="icon" href="/static/img/site/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/geist-var/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/css/doc.css?v=40">
+<script src="/static/js/report.js?v=40" defer></script>
+</head>
+<body>
+<a class="skip" href="#sheet">Skip to the report</a>
+<header class="rtop"><div class="in">
+  <a class="logo" href="/" aria-label="{{ brand }} home">{% include "partials/logo.njk" %}</a>
+  <nav aria-label="Primary"><a href="/tests">Tests</a><a class="on" href="/verify" aria-current="page">Verify a report</a><a href="/results">Results</a><a href="/track">Track order</a></nav>
+  <a class="btn sm ghost" href="/verify">{{ icon('search') }}<span>Verify another</span></a>
+</div></header>
 
-    <div class="readout">
-      <div>
-        <p class="pres">{% if data.sample.declared_amount %}Declared {{ data.sample.declared_amount }} // {% endif %}{{ data.sample.sample_code }}{% if data.sample.cas %} // CAS {{ data.sample.cas }}{% endif %}</p>
-        <h1><span data-scramble>{{ data.sample.substance }}</span></h1>
-        {% if revoked %}<div class="verdict bad">Revoked</div>
-        {% elif sample %}<div class="verdict sample">Sample record</div>
-        {% elif not rev.valid %}<div class="verdict bad">Signature check failed</div>
-        {% elif data.verdict == 'CONFIRMED' %}<div class="verdict">Identity confirmed</div>
-        {% else %}<div class="verdict bad">{{ data.verdict }}</div>{% endif %}
-        <div class="facts">
-          <div><span>Lot (declared)</span><b>{{ data.sample.lot or 'n/a' }}</b></div>
-          <div><span>Received</span><b>{{ data.sample.received_on | date or 'n/a' }}</b></div>
-          <div><span>Analysed</span><b>{{ data.sample.analysed_on | date or 'n/a' }}</b></div>
-          <div><span>Manufacturer (declared)</span><b>{{ data.sample.manufacturer or 'Not stated' }}</b></div>
-        </div>
-      </div>
-      <div class="gwrap">
-        <div class="gauge" data-gauge>
-          <svg viewBox="0 0 200 200" aria-hidden="true">
-            <circle class="spin" cx="100" cy="100" r="98"/>
-            <circle class="tks" cx="100" cy="100" r="92"/><circle class="tkm" cx="100" cy="100" r="89.5"/>
-            <circle class="trk" cx="100" cy="100" r="80"/><circle class="arc a1" cx="100" cy="100" r="80" data-arc="{{ gauge.purity }}"/>
-            <circle class="trk" cx="100" cy="100" r="70"/><circle class="arc a2" cx="100" cy="100" r="70" data-arc="{{ gauge.content }}"/>
-            <circle class="trk" cx="100" cy="100" r="60"/><circle class="arc a3" cx="100" cy="100" r="60" data-arc="{{ gauge.endotoxin }}"/>
-          </svg>
-          <div class="mid">
-            <div class="val"><span data-count="{{ R.hplc_purity_pct }}" data-decimals="2">{{ R.hplc_purity_pct | fixed(2) }}</span><small>%</small></div>
-            <div class="cap">HPLC purity</div>
-          </div>
-        </div>
-        <div class="glegend">
-          <div><i style="background:var(--sig)"></i><span>HPLC purity // scale 90–100 %</span><b>{{ R.hplc_purity_pct | fixed(2) }} %</b></div>
-          <div><i style="background:var(--ink)"></i><span>Content vs label</span><b>{% if R.content_mg != null and R.label_mg %}{{ (R.content_mg / R.label_mg * 100) | fixed(1) }} %{% else %}n/a{% endif %}</b></div>
-          <div><i style="background:var(--muted)"></i><span>Endotoxin margin to limit</span><b>{% if R.endotoxin.value_eu_mg != null %}{{ (100 - R.endotoxin.value_eu_mg / spec.endotoxin_max_eu_mg * 100) | fixed(0) }} %{% else %}n/a{% endif %}</b></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="proof">
-      <div class="bootlog" data-bootlog aria-label="Verification log">
-        <div class="ln"><span class="p">&gt;</span><span>LOAD RECORD {{ data.id }} REV {{ rev.rev }}</span><span class="f">{{ dots }}</span><span class="v">OK</span></div>
-        <div class="ln"><span class="p">&gt;</span><span>SHA-256 {{ rev.hash.slice(0, 16) }}…{{ rev.hash.slice(-8) }}</span><span class="f">{{ dots }}</span><span class="v {% if not rev.hashOk %}bad{% endif %}">{% if rev.hashOk %}MATCH{% else %}MISMATCH{% endif %}</span></div>
-        <div class="ln"><span class="p">&gt;</span><span>ED25519 VERIFY // KEY {{ rev.key_id }}</span><span class="f">{{ dots }}</span><span class="v {% if not rev.sigOk %}bad{% endif %}">{% if rev.sigOk %}VALID{% else %}INVALID{% endif %}</span></div>
-        <div class="ln"><span class="p">&gt;</span><span>REVISION CHAIN {{ c.revisions.length }} / {{ c.revisions.length }}</span><span class="f">{{ dots }}</span><span class="v {% if not c.chainValid %}bad{% endif %}">{% if c.chainValid %}INTACT{% else %}BROKEN{% endif %}</span></div>
-        <div class="ln"><span class="p">&gt;</span><span>ISSUED {{ rev.issued_at | datetime }}{% if sample %} // SAMPLE RECORD, NOT A MEASUREMENT{% endif %}</span><span class="f"></span><span class="cur"></span></div>
-      </div>
-      <div class="finger" data-finger>
-        <svg viewBox="0 0 16 16" shape-rendering="crispEdges" role="img" aria-label="Visual fingerprint of the record hash">{% for cell in finger %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width=".82" height=".82" {% if cell.o %}class="o"{% endif %} style="transition-delay: {{ cell.d }}ms"/>{% endfor %}</svg>
-        <p><b>Record fingerprint</b>256 bits of the SHA-256 hash. Any change to the record changes this pattern.</p>
-      </div>
-    </div>
-
-    <div class="tiles">
-      <div class="tile"><div class="k"><span>Identity · LC-MS</span><span class="st {% if R.ms.result != 'Confirmed' %}bad{% endif %}">{{ R.ms.result }}</span></div>
-        <div class="v">{{ R.ms.observed_da | fixed(2) }} <small>Da</small></div><div class="s">expected {{ R.ms.expected_da | fixed(2) }} Da{% if R.ms.observed_da != null and R.ms.expected_da %} · Δ {{ (R.ms.observed_da - R.ms.expected_da) | fixed(2) }}{% endif %}</div></div>
-      <div class="tile"><div class="k"><span>Content</span>{% if R.content_mg != null and R.label_mg %}<span class="st">{{ (R.content_mg / R.label_mg * 100) | fixed(1) }} %</span>{% endif %}</div>
-        <div class="v">{{ R.content_mg | fixed(2) }} <small>mg</small></div><div class="s">{% if R.label_mg %}declared {{ R.label_mg }} mg{% else %}not quantified against a label{% endif %}</div>
-        {% if R.content_mg != null and R.label_mg %}<div class="bar"><i data-w="{{ [[(R.content_mg / R.label_mg - 0.8) / 0.4 * 100, 0] | max, 100] | min }}"></i><u style="left:50%"></u></div>{% endif %}</div>
-      <div class="tile"><div class="k"><span>Endotoxin · LAL</span><span class="st {% if R.endotoxin.result == 'Fail' %}bad{% endif %}">{{ R.endotoxin.result }}</span></div>
-        <div class="v">{% if R.endotoxin.below_loq %}&lt; {% endif %}{{ R.endotoxin.value_eu_mg | fixed(2) }} <small>EU/mg</small></div><div class="s">limit ≤ {{ spec.endotoxin_max_eu_mg | fixed(1) }} EU/mg</div>
-        {% if R.endotoxin.value_eu_mg != null %}<div class="bar"><i data-w="{{ [R.endotoxin.value_eu_mg / spec.endotoxin_max_eu_mg * 100, 100] | min }}"></i></div>{% endif %}</div>
-      <div class="tile"><div class="k"><span>MS purity</span><span class="st">Reported</span></div>
-        <div class="v">{{ R.ms_purity_pct | fixed(2) }} <small>%</small></div><div class="s">TIC area, alongside UV purity</div></div>
-    </div>
-
-    <div class="chrom fr">
-      <div class="chrom-head">
-        <span><b>HPLC-UV chromatogram</b> &nbsp;·&nbsp; {{ data.hplc.wavelength_nm }} nm &nbsp;·&nbsp; {{ data.hplc.column }}</span>
-        <span class="seg" role="group" aria-label="Vertical scale"><button type="button" aria-pressed="true" data-zoom="1">Full scale</button><button type="button" aria-pressed="false" data-zoom="25">Baseline ×25</button></span>
-      </div>
-      <div class="chrom-plot" data-chrom>
-        <svg viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="Chromatogram of {{ data.sample.substance }}, main peak at {{ mainRt }} minutes">
-          <defs>
-            <linearGradient id="trace-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a1f" stop-opacity=".26"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></linearGradient>
-            <clipPath id="plot-clip"><rect x="{{ chart.pad.l }}" y="{{ chart.pad.t }}" width="{{ chart.w - chart.pad.l - chart.pad.r }}" height="{{ chart.h - chart.pad.t - chart.pad.b }}"/></clipPath>
-          </defs>
-          <g data-ygrid>{% for t in chart.yTicks %}<line class="gl" x1="{{ chart.pad.l }}" x2="{{ chart.w - chart.pad.r }}" y1="{{ t.y | round(1) }}" y2="{{ t.y | round(1) }}"/><text x="{{ chart.pad.l - 8 }}" y="{{ (t.y + 4) | round(1) }}" text-anchor="end">{{ t.v }}</text>{% endfor %}</g>
-          {% for t in chart.xTicks %}<line class="gl" x1="{{ t.x | round(1) }}" x2="{{ t.x | round(1) }}" y1="{{ chart.pad.t }}" y2="{{ chart.h - chart.pad.b }}"/><text x="{{ t.x | round(1) }}" y="{{ chart.h - chart.pad.b + 18 }}" text-anchor="middle">{{ t.t }}</text>{% endfor %}
-          <line class="ax" x1="{{ chart.pad.l }}" x2="{{ chart.w - chart.pad.r }}" y1="{{ chart.h - chart.pad.b }}" y2="{{ chart.h - chart.pad.b }}"/><line class="ax" x1="{{ chart.pad.l }}" x2="{{ chart.pad.l }}" y1="{{ chart.pad.t }}" y2="{{ chart.h - chart.pad.b }}"/>
-          <text x="{{ chart.pad.l }}" y="13">mAU</text><text x="{{ chart.w - chart.pad.r }}" y="{{ chart.h - 6 }}" text-anchor="end">Retention time (min)</text>
-          <g clip-path="url(#plot-clip)">
-            <path class="area" data-area d=""/>
-            <path class="trace" data-trace d="{{ chart.path }}"/>
-            <g data-peaks>{% for p in chart.peaks %}<g class="pk" style="transition-delay: {{ 1500 + loop.index0 * 120 }}ms"><line x1="{{ p.x | round(1) }}" x2="{{ p.x | round(1) }}" y1="{{ chart.pad.t }}" y2="{{ chart.h - chart.pad.b }}"/></g>{% endfor %}</g>
-            <line class="cross" data-cross x1="0" x2="0" y1="{{ chart.pad.t }}" y2="{{ chart.h - chart.pad.b }}"/><circle class="cdot" data-dot r="5"/>
-          </g>
-        </svg>
-        <div class="scan"></div>
-        <div class="tip" aria-live="off"><span>RT<b data-rt>—</b></span><span>Signal<b data-sig>—</b></span><span>Peak area<b data-area-pct>—</b></span></div>
-      </div>
-      <div class="chrom-foot"><span>Move over the trace to read retention time and signal; the nearest integrated peak shows its area.</span><span>{% if data.hplc.trace_source == 'instrument' %}Instrument trace as exported.{% else %}Trace rendered from the integrated peak table of this record.{% endif %}</span></div>
-      <script type="application/json" id="chrom-data">{{ chart.json | safe }}</script>
+<main class="rwrap">
+  <div class="rbar">
+    {% if report.state == 'invalid' %}
+    <div class="status bad" role="alert"><span class="okb">{{ icon('x') }}</span><div><b>This report could not be verified.</b> <span>The stored data does not match its signature{% if not rev.hashOk %} (hash mismatch){% elif not rev.sigOk %} (signature invalid){% else %} (revision chain broken){% endif %}. Do not rely on it. Checked {{ checkedAt | datetime }}.</span></div></div>
+    {% elif report.state == 'revoked' %}
+    <div class="status bad" role="alert"><span class="okb">{{ icon('ban') }}</span><div><b>This report was revoked on {{ c.cert.revoked_at | date }}.</b> {% if replacement %}<a class="slink" href="/verify/{{ replacement.public_id }}">Open the report that replaces it</a> {% endif %}<span>{% if c.cert.revoke_reason %}Reason: {{ c.cert.revoke_reason }}. {% endif %}It must not be relied on. Key {{ report.vkey }}.</span></div></div>
+    {% elif report.state == 'superseded' %}
+    <div class="status old" role="status"><span class="okb">{{ icon('history') }}</span><div><b>This is revision {{ rev.rev }} of {{ c.current.rev }}, kept for the record.</b> <a class="slink" href="/verify/{{ report.id }}">Open the current revision</a> <span>The signature of this revision is valid. Checked {{ checkedAt | datetime }}.</span></div></div>
+    {% else %}
+    <div class="status" role="status"><span class="okb">{{ icon('check') }}</span><div><b>This report is genuine.</b> <span>Key {{ report.vkey }} · signature checked {{ checkedAt | datetime }} · revision {{ rev.rev }}{% if c.current.rev == 1 %}, no corrections{% endif %}{% if report.isSample %} · sample report: example data, not a measurement of a real sample{% endif %}</span></div></div>
+    {% endif %}
+    <div class="acts">
+      <a class="btn sm" href="/verify/{{ report.id }}/certificate.pdf?download=1{% if not isLatest %}&amp;rev={{ rev.rev }}{% endif %}" aria-label="Download PDF">{{ icon('download') }}<span>Download PDF</span></a>
+      <a class="btn sm ghost" href="/verify/{{ report.id }}{% if not isLatest %}?rev={{ rev.rev }}{% endif %}" data-copy="{{ report.verifyUrl }}{% if not isLatest %}?rev={{ rev.rev }}{% endif %}" aria-label="Copy link">{{ icon('link') }}<span data-copy-label>Copy link</span></a>
+      <button class="btn sm ghost" type="button" data-print hidden aria-label="Print">{{ icon('printer') }}<span>Print</span></button>
     </div>
   </div>
-</section>
 
-<div class="wrap cert-body">
-  <div>
-    <section data-reveal>
-      <h2><i>A</i>Results against specification</h2>
-      <div class="scroll-x"><table class="tbl">
-        <thead><tr><th>Test</th><th>Method</th><th>Specification</th><th>Result</th><th class="num">Status</th></tr></thead>
-        <tbody>
-          <tr><td><b>Purity</b></td><td>HPLC-UV, {{ data.hplc.wavelength_nm }} nm, area %</td><td class="mono">Report</td><td class="mono">{{ R.hplc_purity_pct | fixed(2) }} %</td><td class="num"><span class="tag">Reported</span></td></tr>
-          <tr><td><b>Identity</b></td><td>{{ R.ms.method }}</td><td class="mono">{{ R.ms.expected_da | fixed(2) }} ± {{ spec.mass_tolerance_da }} Da</td><td class="mono">{{ R.ms.observed_da | fixed(2) }} Da</td><td class="num">{% if R.ms.result == 'Confirmed' %}<span class="tag ok">Confirmed</span>{% else %}<span class="tag warn">{{ R.ms.result }}</span>{% endif %}</td></tr>
-          {% if R.content_mg != null and R.label_mg %}<tr><td><b>Content</b></td><td>HPLC against reference standard</td><td class="mono">Declared {{ R.label_mg }} mg</td><td class="mono">{{ R.content_mg | fixed(2) }} mg</td><td class="num"><span class="tag">Reported</span></td></tr>{% endif %}
-          {% if R.ms_purity_pct != null %}<tr><td><b>MS purity</b></td><td>LC-MS, TIC area %</td><td class="mono">Report</td><td class="mono">{{ R.ms_purity_pct | fixed(2) }} %</td><td class="num"><span class="tag">Reported</span></td></tr>{% endif %}
-          {% if R.endotoxin.value_eu_mg != null %}<tr><td><b>Bacterial endotoxin</b></td><td>{{ R.endotoxin.method }}</td><td class="mono">≤ {{ spec.endotoxin_max_eu_mg | fixed(1) }} EU/mg</td><td class="mono">{% if R.endotoxin.below_loq %}&lt; {% endif %}{{ R.endotoxin.value_eu_mg | fixed(2) }} EU/mg</td><td class="num">{% if R.endotoxin.result == 'Pass' %}<span class="tag ok">Pass</span>{% elif R.endotoxin.result == 'Fail' %}<span class="tag warn">Fail</span>{% else %}<span class="tag">{{ R.endotoxin.result }}</span>{% endif %}</td></tr>{% endif %}
-          {% if R.appearance %}<tr><td><b>Appearance</b></td><td>Visual</td><td class="mono">Report</td><td>{{ R.appearance }}</td><td class="num"><span class="tag">Reported</span></td></tr>{% endif %}
-        </tbody>
+  {% include "partials/sheet.njk" %}
+
+  <div class="under">
+    <div class="ucard"><b>{{ icon('fingerprint') }}Digital signature</b>
+      {% if rev.valid %}Signed with our laboratory key (Ed25519). Any change to this report breaks the signature.{% else %}The signature of this revision does not verify. The data shown here may have been changed after it was signed.{% endif %}
+      <span class="mono">sha256 {{ rev.hash }}</span>
+      <span class="ulinks"><a href="/verify/public-key.pem">Public key</a><a href="/verify/{{ report.id }}.json{% if not isLatest %}?rev={{ rev.rev }}{% endif %}">Signed data (JSON)</a></span>
+    </div>
+    <div class="ucard"><b>{{ icon('history') }}History</b>
+      {% if c.revisions.length == 1 %}Revision 1, issued {{ rev.issued_at | date }}. No corrections have been made.
+      {% else %}A correction never replaces a report: it is added as a new signed revision.
+      <ol class="revs">{% for r in c.revisions | reverse %}<li{% if r.rev == rev.rev %} class="cur"{% endif %}><a href="/verify/{{ report.id }}{% if r.rev != c.current.rev %}?rev={{ r.rev }}{% endif %}">Revision {{ r.rev }}</a>{% if r.rev == c.current.rev %} · current{% endif %} · {{ r.issued_at | date }}{% if r.rev > 1 and r.change_note %}<span>{{ r.change_note }}</span>{% endif %}</li>{% endfor %}</ol>{% endif %}
+      {% if c.cert.status == 'revoked' %}<span class="unote">Revoked on {{ c.cert.revoked_at | date }}.</span>{% endif %}
+    </div>
+    <div class="ucard"><b>{{ icon('braces') }}Signed data</b>The same report as machine-readable data, with our public key to check it yourself.
+      <span class="ulinks"><a href="/verify/{{ report.id }}.json{% if not isLatest %}?rev={{ rev.rev }}{% endif %}">Open the JSON</a><a href="/verify/{{ report.id }}/certificate.pdf{% if not isLatest %}?rev={{ rev.rev }}{% endif %}">Open the PDF</a>{% if hasAttachment %}<a href="/verify/{{ report.id }}/attachment">Instrument report (PDF)</a>{% endif %}</span>
+      <span class="unote">Looked up {{ lookups }} time{{ '' if lookups == 1 else 's' }}.</span>
+    </div>
+    {% if report.trace %}
+    <details class="ucard wide">
+      <summary><b>{{ icon('chart-spline') }}Chromatogram data</b><span>Integrated peaks and the conditions of the run</span>{{ icon('chevron-down') }}</summary>
+      <div class="scrollx"><table class="ptable">
+        <thead><tr><th>#</th><th>Retention time</th><th>Area</th><th>Assignment</th></tr></thead>
+        <tbody>{% for p in report.trace.peaks %}<tr><td>{{ loop.index }}</td><td>{{ p.rt | fixed(2) }} min</td><td>{{ p.area_pct | fixed(2) }} %</td><td>{{ p.name or ('Main peak' if p.is_main else 'Unassigned') }}</td></tr>{% else %}<tr><td colspan="4">No integrated peaks are part of this report.</td></tr>{% endfor %}</tbody>
       </table></div>
-    </section>
-
-    <section data-reveal>
-      <h2><i>B</i>Integrated peaks</h2>
-      <div class="scroll-x"><table class="tbl">
-        <thead><tr><th>#</th><th>Retention time</th><th>Area</th><th>Height</th><th>Assignment</th></tr></thead>
-        <tbody>{% for p in chart.peaks %}<tr><td class="mono">{{ loop.index }}</td><td class="mono">{{ p.rt | fixed(2) }} min</td><td class="mono">{{ p.area_pct | fixed(2) }} %</td><td class="mono">{{ p.height | fixed(1) }} mAU</td><td>{{ p.name or ('Main peak' if p.is_main else 'Unassigned') }}</td></tr>{% endfor %}</tbody>
-      </table></div>
-      <p class="muted" style="font-size:.84rem;margin-top:14px">Column {{ data.hplc.column }} · A: {{ data.hplc.mobile_a }} · B: {{ data.hplc.mobile_b }} · {{ data.hplc.gradient }} · {{ data.hplc.flow_ml_min }} mL/min · run {{ data.hplc.run_min }} min</p>
-    </section>
-
-    {% if R.impurities.length %}
-    <section data-reveal>
-      <h2><i>C</i>Related impurities by LC-MS</h2>
-      <p class="muted" style="margin-top:-6px">Each impurity is identified by its mass shift from the parent compound and quantified.</p>
-      {% for i in R.impurities %}<div class="meter"><span>{{ i.name }}</span><span class="b"><i data-w="{{ [i.pct / 1.5 * 100, 100] | min }}"></i></span><span class="mono">{% if i.shift_da != null %}{{ '+' if i.shift_da > 0 }}{{ i.shift_da | fixed(2) }} Da · {% endif %}{{ i.pct | fixed(2) }} %</span></div>{% endfor %}
-    </section>
+      <p class="unote">Column {{ report.hplc.column }} · A: {{ report.hplc.mobile_a }} · B: {{ report.hplc.mobile_b }} · {{ report.hplc.gradient }} · {{ report.hplc.flow_ml_min }} mL/min · UV {{ report.hplc.wavelength_nm }} nm · run {{ report.hplc.run_min }} min. {% if report.trace.source == 'instrument' %}The trace is the instrument export.{% else %}The trace is drawn from the integrated peak table.{% endif %}</p>
+    </details>
+    <script type="application/json" id="trace-data">{{ traceJson | safe }}</script>
     {% endif %}
-
-    {% if R.ms.ions.length %}
-    <section data-reveal>
-      <h2><i>D</i>Mass spectrometry</h2>
-      <div class="msplot" data-reveal><svg viewBox="0 0 800 170" role="img" aria-label="Observed ions on the m/z axis">
-        <line class="ax" x1="30" x2="780" y1="130" y2="130"/>
-        {% for t in ms.ticks %}<line class="ax" x1="{{ t.x }}" x2="{{ t.x }}" y1="130" y2="136"/><text x="{{ t.x }}" y="150" text-anchor="middle">{{ t.v }}</text>{% endfor %}
-        {% for i in ms.ions %}<line class="st" x1="{{ i.x }}" x2="{{ i.x }}" y1="46" y2="130" style="transition-delay: {{ loop.index0 * 140 }}ms"/><text class="l" x="{{ i.x }}" y="24" text-anchor="middle">{{ i.label }}</text><text x="{{ i.x }}" y="38" text-anchor="middle">{{ i.mz | fixed(2) }}</text>{% endfor %}
-        <text x="780" y="165" text-anchor="end">m/z</text><text x="30" y="165">Positions only; relative intensity is not part of this record</text>
-      </svg></div>
-      <dl class="dl">
-        <dt>Expected mass</dt><dd>{{ R.ms.expected_da | fixed(2) }} Da</dd><dt>Observed mass</dt><dd>{{ R.ms.observed_da | fixed(2) }} Da</dd>
-        {% for i in R.ms.ions %}<dt>{{ i.label }}</dt><dd>m/z {{ i.mz | fixed(2) }}</dd>{% endfor %}
-      </dl>
-    </section>
-    {% endif %}
-
-    {% if R.contaminants.length %}
-    <section data-reveal>
-      <h2><i>E</i>Contamination screen</h2>
-      <div class="screen">{% for x in R.contaminants %}<div><p class="n">{{ x.name }}</p><p class="d">{{ x.note }}</p>{% if x.result == 'Detected' and x.concern %}<span class="tag warn">Detected</span>{% elif x.result == 'Detected' %}<span class="tag">Detected</span>{% else %}<span class="tag ok">Not detected</span>{% endif %}</div>{% endfor %}</div>
-    </section>
-    {% endif %}
-
-    <section class="sig fr" data-reveal>
-      <h2><i>F</i>Signature</h2>
-      <p>This page is rendered from revision {{ rev.rev }} of record {{ data.id }}. The bytes of that record were signed with Ed25519 when it was issued, and the signature was checked again when this page loaded: <b class="sigc">{% if rev.valid %}valid{% else %}NOT valid{% endif %}</b>.{% if rev.rev > 1 %} This revision links to the hash of revision {{ rev.rev - 1 }}.{% endif %}</p>
-      <span class="eyebrow">SHA-256 of the signed record</span><code>{{ rev.hash }}</code>
-      <span class="eyebrow">Signature · key {{ rev.key_id }}</span><code>{{ rev.signature }}</code>
-      <p style="margin:18px 0 0">Check it yourself: download the <a href="/verify/{{ data.id }}.json{% if not isLatest %}?rev={{ rev.rev }}{% endif %}">signed record (JSON)</a> and the <a href="/verify/public-key.pem">public key</a>, then verify <span class="mono">signature_base64</span> over the exact text of <span class="mono">signed_payload</span>.</p>
-    </section>
   </div>
-
-  <aside class="side">
-    <div class="box fr">
-      <h3>Documents</h3>
-      <p style="display:grid;gap:8px;margin:0"><a class="btn sigb block" href="/verify/{{ data.id }}/certificate.pdf{% if not isLatest %}?rev={{ rev.rev }}{% endif %}" target="_blank" rel="noopener">Open PDF certificate <span class="arr">→</span></a>
-      <a class="btn ghost block" href="/verify/{{ data.id }}/certificate.pdf?download=1{% if not isLatest %}&amp;rev={{ rev.rev }}{% endif %}">Download PDF</a>
-      {% if c.cert.lab_report_file %}<a class="btn ghost block" href="/verify/{{ data.id }}/attachment" target="_blank" rel="noopener">Instrument report</a>{% endif %}</p>
-      <p class="muted" style="font-size:.82rem;margin:14px 0 0">The PDF is a print of this record. If the two ever differ, this page is the authority.</p>
-    </div>
-    <div class="box">
-      <h3>Scan to verify</h3>
-      <div class="qr">{{ qrSvg | safe }}</div>
-      <p class="mono" style="font-size:.7rem;margin:12px 0 0;overflow-wrap:anywhere">{{ verifyUrl }}</p>
-      <p class="muted" style="font-size:.8rem;margin:8px 0 0">Looked up {{ lookups }} time{% if lookups != 1 %}s{% endif %}.</p>
-    </div>
-    <div class="box">
-      <h3>Revision history</h3>
-      <ul class="revs">{% for r in c.revisions | reverse %}<li class="{% if r.rev == rev.rev %}cur{% endif %}"><a href="/verify/{{ data.id }}{% if r.rev != c.current.rev %}?rev={{ r.rev }}{% endif %}">Revision {{ r.rev }}{% if r.rev == c.current.rev %} · current{% endif %}</a><span class="muted">{{ r.issued_at | datetime }}</span><span>{{ r.change_note }}</span></li>{% endfor %}</ul>
-      <p class="muted" style="font-size:.8rem;margin:12px 0 0">Issued records are never edited. A correction is added as a new signed revision and earlier ones stay visible.</p>
-    </div>
-    <a class="btn ghost block" href="/tests">Order an analysis <span class="arr">→</span></a>
-  </aside>
-</div>
-{% endblock %}
+</main>
+</body>
+</html>

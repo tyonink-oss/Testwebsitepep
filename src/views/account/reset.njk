@@ -1,0 +1,18 @@
+{% extends "account/_auth.njk" %}
+{% import "account/_m.njk" as m %}
+{% block box %}
+{% if invalid %}
+      <h2>This link no longer works</h2>
+      <p class="muted">Reset links work once and for one hour. Request a new one and use it right away.</p>
+      <a class="btn lime block" href="/forgot">Request a new link {{ icon('arrow-right') }}</a>
+      <p class="muted small"><a href="/signin">Back to sign in</a></p>
+{% else %}
+      <h2>Choose a new password</h2>
+      <p class="muted">The new password replaces the old one. Other devices are signed out.</p>
+      {{ m.alert(error) }}
+      <form method="post" action="/reset/{{ token }}">
+        {{ m.password('pw', 'password', 'New password', 'new', '', 'At least ' ~ minPassword ~ ' characters.') }}
+        <button class="btn lime block" type="submit">Save new password {{ icon('arrow-right') }}</button>
+      </form>
+{% endif %}
+{% endblock %}

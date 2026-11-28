@@ -14,7 +14,10 @@ const trackLimit = rateLimiter(40, 10 * 60 * 1000);
 const clean = (v, n) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, n);
 
 function readForm(body) {
-  return { email: clean(body.email, 160).toLowerCase(), notes: String(body.notes || '').trim().slice(0, 600), method: clean(body.method, 20), confirm: body.confirm === '1' };
+  return {
+    email: clean(body.email, 160).toLowerCase(), notes: String(body.notes || '').trim().slice(0, 600), method: clean(body.method, 20),
+    confirm: body.confirm === '1', allow_public: body.allow_public === '1',
+  };
 }
 function validate(f, m) {
   const e = {};
@@ -26,12 +29,13 @@ function validate(f, m) {
   return e;
 }
 const defaultMethod = (m) => (m.crypto[0] ? `crypto:${m.crypto[0].asset}` : m.card ? 'card' : m.bank ? 'bank' : '');
+const checkoutView = (lines) => ({ title: 'Checkout', lines, subtotal: store.subtotal(lines), addonCount: lines.reduce((n, l) => n + l.addons.length, 0), stats: store.liveStats(), noindex: true });
 
 router.get('/checkout', (req, res) => {
   const lines = store.cartLines(req.session.cart);
   if (!lines.length) return res.redirect('/cart');
   const m = payments.methods();
-  res.render('checkout', { title: 'Checkout', lines, subtotal: store.subtotal(lines), m, form: { method: defaultMethod(m) }, errors: {} });
+  res.render('checkout', { ...checkoutView(lines), m, form: { email: req.user ? req.user.email : '', method: defaultMethod(m) }, errors: {} });
 });
 
 router.post('/checkout', async (req, res, next) => {
@@ -43,7 +47,7 @@ router.post('/checkout', async (req, res, next) => {
     const errors = validate(form, m);
     if (!Object.keys(errors).length && !orderLimit(req.ip)) errors.method = 'Too many orders from this connection. Try again later.';
     const subtotal = store.subtotal(lines);
-    if (Object.keys(errors).length) return res.status(422).render('checkout', { title: 'Checkout', lines, subtotal, m, form, errors });
+    if (Object.keys(errors).length) return res.status(422).render('checkout', { ...checkoutView(lines), m, form, errors });
 
     const [kind, asset] = form.method.split(':');
     const pay = { method: kind };
@@ -52,7 +56,8 @@ router.post('/checkout', async (req, res, next) => {
       const quote = await payments.quoteCrypto(asset, subtotal);
       Object.assign(pay, { asset, amount: quote.amount, adjustCents: quote.adjustCents, rate: quote.rate, address: c.address, network: c.network });
     }
-    const order = orders.createOrder({ email: form.email, notes: form.notes, lines, subtotal, pay });
+    const order = orders.createOrder({ email: form.email, notes: form.notes, lines, subtotal, pay, userId: req.user ? req.user.id : null });
+    if (form.allow_public) run('UPDATE orders SET allow_public = 1 WHERE id = ?', order.id);
     req.session.cart = [];
     await mail.sendOrderEmail(order.id, 'placed');
 
@@ -85,6 +90,96 @@ async function confirmStripe(order, sessionId) {
   return order;
 }
 
+// ---- the order page: one template, rendered by status ---------------------------------------
+const STEPS = [
+  { key: 'awaiting_payment', icon: 'wallet', label: 'Payment', now: 'Waiting for you', cap: 'waiting for you' },
+  { key: 'paid', icon: 'check-circle-2', label: 'Confirmed', now: 'Send your sample', cap: 'send your sample' },
+  { key: 'in_transit', icon: 'truck', label: 'In transit', now: 'On its way', cap: 'on its way to the lab' },
+  { key: 'received', icon: 'package-check', label: 'Received', now: 'Logged in', cap: 'logged in at the lab' },
+  { key: 'in_analysis', icon: 'flask-conical', label: 'In analysis', now: 'Running', cap: 'measurements are running' },
+  { key: 'analysis_complete', icon: 'clipboard-check', label: 'Complete', now: 'In review', cap: 'results are being reviewed' },
+  { key: 'certificate_issued', icon: 'file-check', label: 'Report', now: 'Ready', cap: '' },
+];
+const HEADLINE = {
+  awaiting_payment: 'Awaiting payment', paid: 'Payment confirmed', in_transit: 'Sample in transit', received: 'Sample received', in_analysis: 'In analysis',
+  analysis_complete: 'Analysis complete', certificate_issued: 'Report ready', cancelled: 'Cancelled', refunded: 'Refunded',
+};
+const PILL = { awaiting_payment: 'pay', paid: 'done', in_transit: 'wait', received: 'run', in_analysis: 'run', analysis_complete: 'run', certificate_issued: 'done', cancelled: '', refunded: '' };
+const EVENT = {
+  awaiting_payment: 'Order placed', paid: 'Payment confirmed', in_transit: 'Marked as sent', received: 'Sample received at the lab', in_analysis: 'Analysis started',
+  analysis_complete: 'Analysis complete', certificate_issued: 'Report issued and signed', cancelled: 'Order cancelled', refunded: 'Order refunded',
+};
+// Notes the system writes by itself; anything else was typed by the laboratory for the customer.
+const AUTO_NOTES = new Set(['', 'Order placed', 'Marked as shipped by the customer', 'All certificates issued', 'Card payment']);
+const COIN = { BTC: '₿', USDT: '₮', USDC: '$' };
+const shortDay = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const shortTime = (iso) => `${shortDay(iso)} · ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+const payLabel = (order) => (order.pay_method === 'crypto' ? `${order.pay_amount} ${order.pay_asset}` : '');
+
+function orderView(order, req) {
+  const S = settings();
+  const samples = orders.samplesOf(order.id).map((s) => ({
+    ...s, thumb: store.thumbOf({ id: s.test_id, slug: s.test_slug }), report: s.cert ? store.certificateSummary(s.cert.public_id) : null,
+  }));
+  const events = orders.eventsOf(order.id);
+  const reached = {}; for (const e of events) reached[e.status] = e.at;
+  const ended = order.status === 'cancelled' || order.status === 'refunded';
+  const step = orders.FLOW.indexOf(order.status);
+  const addonCount = samples.reduce((n, s) => n + s.addons.length, 0);
+  const summary = plural(samples.length, 'sample') + (addonCount ? `, ${plural(addonCount, 'add-on')}` : '');
+  const target = parseInt(S.turnaround_target_days, 10) || 5;
+
+  const steps = STEPS.map((s, i) => {
+    const state = ended ? (reached[s.key] ? 'done' : '') : i < step ? 'done' : i === step ? 'cur' : '';
+    let small = '';
+    if (state === 'done') small = reached[s.key] ? shortDay(reached[s.key]) : '';
+    else if (state === 'cur') small = s.key === 'certificate_issued' && reached[s.key] ? shortDay(reached[s.key]) : s.now;
+    else if (s.key === 'certificate_issued' && !ended) small = `about ${target} days`;
+    return { ...s, state, small };
+  });
+  const cur = ended ? null : STEPS[step];
+  const caption = ended ? { text: HEADLINE[order.status], tail: '' } : { text: `Step ${step + 1} of 7`, strong: HEADLINE[order.status], tail: cur && cur.cap ? `, ${cur.cap}` : '' };
+
+  // History: what happened (newest first), then what is still to come.
+  const certIds = samples.filter((s) => s.cert).map((s) => s.cert.public_id);
+  const detail = (e) => {
+    if (e.status === 'awaiting_payment') return order.status === 'awaiting_payment' && payLabel(order) ? `Waiting for payment of ${payLabel(order)}` : summary;
+    if (e.status === 'paid') return payLabel(order);
+    if (e.status === 'in_transit') return [order.inbound_carrier, order.inbound_tracking].filter(Boolean).join(' · ');
+    if (e.status === 'received') return `Logged in as ${samples.map((s) => s.sample_code).join(', ')}`;
+    if (e.status === 'certificate_issued') return certIds.join(', ');
+    return '';
+  };
+  const history = events.slice().reverse().map((e) => ({
+    title: EVENT[e.status] || orders.LABELS[e.status] || e.status, detail: detail(e), note: AUTO_NOTES.has(e.note) ? '' : e.note, when: shortTime(e.at), at: e.at,
+  }));
+  const todo = ended ? [] : [['paid', 'Payment confirmed'], ['received', 'Sample received at the lab'], ['certificate_issued', 'Report issued']]
+    .filter(([key]) => !reached[key] && orders.FLOW.indexOf(key) > step).map(([, label]) => label);
+
+  let finished = '';
+  if (order.status === 'certificate_issued' && reached.certificate_issued) {
+    const days = Math.round((new Date(reached.certificate_issued) - new Date(order.created_at)) / 86400000);
+    finished = days >= 1 ? `finished in ${plural(days, 'day')}` : 'finished the same day';
+  }
+  // The part of the amount that makes it unique to this order is set apart: the cents for stablecoins, the last digits for BTC.
+  let amount = null;
+  if (order.pay_method === 'crypto' && order.pay_amount) {
+    const cut = order.pay_asset === 'BTC' ? order.pay_amount.length - 3 : order.pay_amount.indexOf('.') + 1;
+    amount = cut > 0 ? { head: order.pay_amount.slice(0, cut), tail: order.pay_amount.slice(cut) } : { head: order.pay_amount, tail: '' };
+  }
+  const uri = order.pay_method === 'crypto' ? payments.paymentUri(order) : '';
+  return {
+    title: `Order ${order.order_no}`, order, samples, events, reached, noindex: true, ended, step, steps, caption, history, todo, summary, finished, amount, target,
+    flow: orders.FLOW, labels: orders.LABELS, headline: HEADLINE[order.status], pill: PILL[order.status], coin: COIN[order.pay_asset] || '',
+    payQr: uri ? qr.svg(uri, { fg: '#0c0d0b', bg: '#ffffff', quiet: 1 }) : '', placeholders: S.wallets_are_placeholders === '1',
+    justPlaced: req.query.placed === '1', cancelledPay: req.query.cancelled === '1',
+    canChoosePublic: !ended && order.status !== 'certificate_issued',
+    guest: !order.user_id && !req.user, mine: !!(req.user && order.user_id === req.user.id),
+    example: store.certificateRows({ publicOnly: true, limit: 40 }).find((r) => r.is_demo && r.status === 'active') || null,
+  };
+}
+
 router.get('/order/:no', async (req, res, next) => {
   try {
     const no = orders.normalizeOrderNo(req.params.no);
@@ -94,16 +189,7 @@ router.get('/order/:no', async (req, res, next) => {
     if (req.query.session_id && order.pay_method === 'card') {
       try { order = await confirmStripe(order, String(req.query.session_id)); } catch (e) { console.error('[stripe] confirm failed:', e.message); }
     }
-    const S = settings();
-    const uri = order.pay_method === 'crypto' ? payments.paymentUri(order) : '';
-    const events = orders.eventsOf(order.id);
-    const reached = {}; for (const e of events) reached[e.status] = e.at;
-    res.render('order', {
-      title: `Order ${order.order_no}`, order, samples: orders.samplesOf(order.id), events, reached, noindex: true,
-      flow: orders.FLOW, labels: orders.LABELS, step: orders.FLOW.indexOf(order.status),
-      payQr: uri ? qr.svg(uri) : '', placeholders: S.wallets_are_placeholders === '1',
-      justPlaced: req.query.placed === '1', cancelledPay: req.query.cancelled === '1',
-    });
+    res.render('order', orderView(order, req));
   } catch (e) { next(e); }
 });
 
@@ -120,10 +206,22 @@ router.post('/order/:no/shipped', async (req, res, next) => {
     if (!order) return res.redirect('/track');
     if (order.status === 'paid') {
       await orders.setStatus(order.id, 'in_transit', { actor: 'customer', ip: req.ip, carrier: clean(req.body.carrier, 40), tracking: clean(req.body.tracking, 60), note: 'Marked as shipped by the customer' });
-      req.flash('ok', 'Thank you. The order is marked as shipped.');
+      req.flash('ok', 'Thank you. The order is marked as sent.');
     }
     res.redirect(`/order/${order.order_no}`);
   } catch (e) { next(e); }
+});
+
+// The customer decides whether the result may be listed in the public results. Open until the report is issued.
+router.post('/order/:no/public', (req, res) => {
+  const order = get('SELECT * FROM orders WHERE order_no = ?', orders.normalizeOrderNo(req.params.no));
+  if (!order) return res.redirect('/track');
+  if (!['certificate_issued', 'cancelled', 'refunded'].includes(order.status)) {
+    const on = req.body.allow_public === '1' ? 1 : 0;
+    run('UPDATE orders SET allow_public = ? WHERE id = ?', on, order.id);
+    req.flash('ok', on ? 'Your result will be listed in the public results when it is ready.' : 'Your result stays private.');
+  }
+  res.redirect(`/order/${order.order_no}#share`);
 });
 
 router.post('/order/:no/pay', async (req, res, next) => {

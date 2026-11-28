@@ -95,4 +95,39 @@ function svgPath(trace, L) {
   return d;
 }
 
-module.exports = { buildTrace, layout, svgPath };
+// The compact chromatogram printed on the report sheet: signal as a percentage of the highest point,
+// reduced to about two points per pixel so the page and the PDF stay small.
+function sheetTrace(hplc, width = 900, height = 150) {
+  const trace = buildTrace(hplc);
+  const pad = { l: 34, r: 8, t: 8, b: 24 };
+  const top = trace.yMax > 0 ? trace.yMax : 1;
+  const x = (t) => pad.l + (t / trace.run) * (width - pad.l - pad.r);
+  const y = (v) => height - pad.b - Math.max(0, Math.min(1.08, v / top)) / 1.08 * (height - pad.t - pad.b);
+  const buckets = Math.max(200, Math.round((width - pad.l - pad.r) * 1.2));
+  const size = Math.max(1, Math.ceil(trace.points.length / buckets));
+  const pts = [];
+  for (let i = 0; i < trace.points.length; i += size) {
+    const chunk = trace.points.slice(i, i + size);
+    let lo = chunk[0], hi = chunk[0];
+    for (const p of chunk) { if (p[1] < lo[1]) lo = p; if (p[1] > hi[1]) hi = p; }
+    if (lo === hi) pts.push(lo); else pts.push(...(lo[0] <= hi[0] ? [lo, hi] : [hi, lo]));
+  }
+  const xy = pts.map(([t, v]) => [Math.round(x(t) * 10) / 10, Math.round(y(v) * 10) / 10]);
+  const line = xy.map(([px, py], i) => `${i ? 'L' : 'M'}${px},${py}`).join(' ');
+  const base = height - pad.b;
+  const xStep = trace.run <= 12 ? 2 : trace.run <= 30 ? 5 : trace.run <= 60 ? 10 : 20;
+  const xTicks = [];
+  for (let t = 0; t <= trace.run + 1e-9; t += xStep) xTicks.push({ t, x: Math.round(x(t) * 10) / 10, anchor: t === 0 ? 'start' : t + xStep > trace.run + 1e-9 && Math.abs(t - trace.run) < 1e-9 ? 'end' : 'middle' });
+  const main = trace.peaks.find((p) => p.is_main) || null;
+  const mainX = main ? Math.round(x(main.rt) * 10) / 10 : 0;
+  return {
+    w: width, h: height, pad, base, run: trace.run, points: xy,
+    line, area: xy.length ? `${line} L${xy[xy.length - 1][0]},${base} L${xy[0][0]},${base} Z` : '',
+    yTicks: [0, 25, 50, 75, 100].map((v) => ({ v, y: Math.round(y(top * v / 100) * 10) / 10 })),
+    xTicks, wavelength: hplc.wavelength_nm || 220, source: hplc.trace_source === 'instrument' ? 'instrument' : 'peak-table',
+    main: main ? { rt: main.rt, area_pct: main.area_pct, x: mainX, labelX: mainX > width - 190 ? mainX - 8 : mainX + 8, anchor: mainX > width - 190 ? 'end' : 'start', label: `${main.rt.toFixed(2)} min · ${main.area_pct.toFixed(2)} %` } : null,
+    peaks: trace.peaks,
+  };
+}
+
+module.exports = { buildTrace, layout, svgPath, sheetTrace };

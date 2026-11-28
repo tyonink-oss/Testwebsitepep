@@ -1,115 +1,188 @@
 {% extends "layout.njk" %}
 {% block main %}
 <section class="hero">
-  <div class="hero-grid">
-    <div class="hero-copy">
-      <p class="eyebrow" data-reveal>Independent testing laboratory // peptides and research compounds</p>
-      <h1 aria-label="Know what is in the vial. Signed proof."><span class="ln"><span data-scramble>Know what is</span></span><span class="ln"><span data-scramble data-delay="140">in the vial.</span></span><span class="ln"><span data-scramble data-delay="280"><em class="hl">Signed proof.</em></span></span></h1>
-      <p class="lede" data-reveal style="--d:200ms">Send us a sample. You get its HPLC purity, mass confirmation and content as a signed certificate that anyone can check, with no account and no name attached. {{ brand }} sells no peptides, so nothing rides on the result.</p>
-      <div class="hero-cta" data-reveal style="--d:280ms">
-        <a class="btn" href="/tests">Order an analysis <span class="arr">→</span></a>
-        <a class="btn ghost" href="/track">Track an order</a>
-      </div>
-      <div class="term fr" data-reveal style="--d:360ms">
-        <div class="term-top"><span>Certificate lookup</span><span>No account</span></div>
-        <form action="/verify" method="get">
-          <label class="sr" for="hero-id">Certificate ID</label>
-          <span class="pr" aria-hidden="true">&gt;</span>
-          <input id="hero-id" name="id" type="text" placeholder="{{ S.cert_prefix }}-XXXXXX-XXXX" autocomplete="off" spellcheck="false" required>
-          <button type="submit">Verify →</button>
-        </form>
-      </div>
-    </div>
-    <div class="stage" data-reveal style="--d:120ms">
-      {% if siteImg('hero-vial') %}<img class="stage-photo" src="{{ siteImg('hero-vial') }}" alt="" width="1600" height="2000">{% endif %}
-      <canvas data-vial aria-hidden="true"></canvas>
-      <i class="xh" style="left:14px;top:50%"></i><i class="xh" style="right:14px;top:50%"></i>
+  <div class="wrap">
+    <span class="badge" data-r><b>INDEPENDENT</b>We test. We never sell.</span>
+    <h1 data-r>See what's <em>inside.</em></h1>
+    <p class="lede" data-r>Identity, purity and dose for peptides, SARMs, steroids and pharma compounds. Measured in our lab, signed, and verifiable by anyone.</p>
+    <form class="finder" data-r action="/tests" method="get" role="search">
+      {{ icon('search') }}<input type="search" name="q" placeholder="Search {{ stats.tests }} tests by name or CAS number" aria-label="Search tests" autocomplete="off" data-search><kbd>/</kbd>
+      <button class="btn lime" type="submit" aria-label="Find my test"><span>Find my test</span>{{ icon('arrow-right') }}</button>
+    </form>
+    <div class="doors" data-r><a href="/track">{{ icon('package-search') }}Track an order</a><a href="/verify">{{ icon('badge-check') }}Verify a report</a><a href="/tests/blind-screening">{{ icon('circle-help') }}Not sure what it is?</a></div>
+
+    <div class="stage" data-r>
       {% if hero %}
-      <div class="co tl">Specimen<b>{{ hero.substance }}</b></div>
-      <div class="co tr">Declared<b>{{ hero.declared or 'n/a' }}</b></div>
-      <div class="co bl big">{% if hero.is_demo %}Sample record // {% endif %}HPLC purity<b><span data-count="{{ hero.purity }}" data-decimals="2">{{ hero.purity | fixed(2) }}</span>%</b></div>
-      <div class="co br">Record<b class="rec"><a href="/verify/{{ hero.public_id }}">{{ hero.public_id }} →</a></b></div>
-      {% else %}
-      <div class="co tl">Specimen<b>Sealed vial</b></div><div class="co bl">Status<b>Awaiting sample</b></div>
+      <span class="stagetag">{% if hero.is_demo %}SAMPLE REPORT{% else %}LATEST PUBLIC REPORT{% endif %}</span>
+      <a class="stageid" href="/verify/{{ hero.public_id }}" aria-label="Open report {{ hero.public_id }}"><span>{{ hero.public_id }}</span><i class="live"></i></a>
       {% endif %}
+      <div class="scene">
+        <div class="ring"></div>
+        {% if hero %}
+        <div class="calls l">
+          <div class="call"><small>Identity · LC-MS{% if hero.ms_result %}<span class="ok">{{ icon('check' if hero.ms_result == 'Confirmed' else 'x') }}{{ hero.ms_result }}</span>{% endif %}</small><b>{{ hero.substance }}</b><p>{% if hero.ms_observed != null and hero.ms_expected != null %}{{ hero.ms_observed }} Da measured, {{ hero.ms_expected }} expected{% else %}Intact mass compared with the expected mass{% endif %}</p></div>
+          {% if hero.content_mg != null %}
+          <div class="call"><small>Content{% if hero.content_ok != null %}<span class="ok">{{ icon('check' if hero.content_ok else 'x') }}{{ 'In spec' if hero.content_ok else 'Off label' }}</span>{% endif %}</small><b>{{ hero.content_mg | fixed(2) }}<span>mg</span></b><p>{% if hero.content_pct != null %}{{ hero.content_pct | fixed(1) }} % of the {{ hero.declared }} on the label{% else %}Quantified against a reference standard{% endif %}</p></div>
+          {% else %}
+          <div class="call"><small>Content</small><b>{{ hero.declared or 'Not declared' }}</b><p>Amount declared on the label</p></div>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="calls l">
+          <div class="call"><small>LC-MS</small><b>Identity</b><p>Is it the compound on the label? The measured mass is compared with the expected one.</p></div>
+          <div class="call"><small>HPLC</small><b>Content</b><p>Milligrams per vial, measured against a reference standard.</p></div>
+        </div>
+        {% endif %}
+        <div class="vial"><img src="/static/img/site/vial-cutout.webp" alt="A glass sample vial with white powder" width="674" height="1500"></div>
+        {% if hero %}
+        <div class="calls r">
+          <div class="call"><small>Purity · HPLC{% if hero.purity_ok != null %}<span class="ok">{{ icon('check' if hero.purity_ok else 'x') }}{{ 'In spec' if hero.purity_ok else 'Below spec' }}</span>{% endif %}</small><b>{{ hero.purity | fixed(2) }}<span>%</span></b><p>{% if hero.main_rt != null %}Main peak at {{ hero.main_rt | fixed(2) }} min{% if hero.wavelength %}, {{ hero.wavelength }} nm{% endif %}{% else %}Main peak as a share of the UV signal{% endif %}</p></div>
+          {% if hero.endotoxin %}
+          <div class="call"><small>Endotoxin · LAL<span class="ok">{{ icon('check' if hero.endotoxin.result == 'Pass' else 'x') }}{{ hero.endotoxin.result }}</span></small><b>{% if hero.endotoxin.below_loq %}&lt; {% endif %}{{ hero.endotoxin.value | fixed(2) }}<span>EU/mg</span></b><p>Optional add-on test</p></div>
+          {% else %}
+          <div class="call"><small>Optional</small><b>+{{ stats.addons }}<span>add-ons</span></b><p>Endotoxin, sterility, heavy metals and more</p></div>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="calls r">
+          <div class="call"><small>HPLC</small><b>Purity</b><p>The main peak as a share of the total signal at 220 nm.</p></div>
+          <div class="call"><small>Optional</small><b>Add-ons</b><p>{{ stats.addons }} extra tests per sample, from endotoxin to heavy metals.</p></div>
+        </div>
+        {% endif %}
+      </div>
+      <div class="readout n{{ readout.length }}">
+        <div class="ttl">The lab right now<span><i class="live"></i>LIVE FIGURES</span></div>
+        {% for c in readout %}<div><div class="v">{{ c.v }}{% if c.unit %}<small>{{ c.unit }}</small>{% endif %}</div><div class="k">{{ c.k }}</div></div>{% endfor %}
+      </div>
     </div>
   </div>
 </section>
 
-<div class="stats" aria-label="Live figures">
-  <div class="stat" data-reveal><div class="lab"><span>A1</span><span>Catalog</span></div><div class="n"><span data-count="{{ stats.tests }}">{{ stats.tests }}</span></div><div class="k">analyses, plus {{ stats.addons }} add-on tests</div></div>
-  <div class="stat" data-reveal style="--d:80ms"><div class="lab"><span>A2</span><span>Turnaround</span></div><div class="n"><span data-count="{{ stats.turnaround or stats.target }}" data-decimals="{{ 1 if stats.turnaround else 0 }}">{{ stats.turnaround or stats.target }}</span><small>days</small></div><div class="k">{% if stats.turnaround %}average from sample received to certificate{% else %}target from sample received to certificate{% endif %}</div></div>
-  <div class="stat" data-reveal style="--d:160ms"><div class="lab"><span>A3</span><span>Issued</span></div><div class="n"><span data-count="{{ stats.analysed }}">{{ stats.analysed }}</span></div><div class="k">certificates issued for customer samples</div></div>
-  <div class="stat" data-reveal style="--d:240ms"><div class="lab"><span>A4</span><span>Lookups</span></div><div class="n"><span data-count="{{ stats.lookups }}">{{ stats.lookups }}</span></div><div class="k">certificate verifications served</div></div>
-</div>
-
-<section>
+<section id="tests">
   <div class="wrap">
-    <div class="sec-head"><span class="idx" data-reveal>01</span><div><p class="eyebrow" data-reveal>Process</p><h2 data-reveal style="--d:60ms">From vial to verifiable result</h2></div><a class="link" href="/send-sample" data-reveal>Shipping instructions →</a></div>
-    <div class="flow">
-      <div class="fstep" data-reveal><div class="num"><span>Order</span><b>1</b></div><h3>Choose the test</h3><p>Pick the substance, or a blind screening if you do not know what you have. Add endotoxin, sterility or contamination screening as needed.</p><code>→ ORD-XXXXX</code></div>
-      <div class="fstep" data-reveal style="--d:80ms"><div class="num"><span>Ship</span><b>2</b></div><h3>Send the sample</h3><p>After payment you get the lab address and a sample code. Write the code on the vial; your name does not need to appear anywhere.</p><code>1 sealed vial · tracked post</code></div>
-      <div class="fstep" data-reveal style="--d:160ms"><div class="num"><span>Measure</span><b>3</b></div><h3>Analysis</h3><p>HPLC-UV for purity and content, LC-MS for identity. Follow each step on the tracking page with your order ID.</p><code>received → in analysis → complete</code></div>
-      <div class="fstep" data-reveal style="--d:240ms"><div class="num"><span>Proof</span><b>4</b></div><h3>Signed certificate</h3><p>The result is issued as a signed record with its own ID, an interactive chromatogram and a PDF. Share the link or the QR code.</p><code>→ {{ S.cert_prefix }}-XXXXXX-XXXX</code></div>
+    <div class="head" data-r><div><span class="kick">Catalog</span><h2>{{ stats.tests }} tests. Find yours in seconds.</h2></div><p>One clear list instead of endless pages. Filter by family, search by name, alias or CAS.</p></div>
+    <div class="index" data-r>
+      <div class="list">
+        <div class="lbar"><a class="on" href="/tests">Featured</a>{% for c in categories %}<a href="/tests/{{ c.slug }}">{{ c.name }}<span>{{ c.n }}</span></a>{% endfor %}</div>
+        <div class="lhead"><span></span><span>Test</span><span>CAS</span><span>You get</span><span>Time</span><span style="text-align:right">Price</span><span></span></div>
+        {% for t in featured %}{% include "partials/row.njk" %}{% endfor %}
+        <div class="lfoot"><span>Showing {{ featured.length }} of {{ stats.tests }} tests</span><a class="link" href="/tests">Open the full catalog {{ icon('arrow-up-right') }}</a></div>
+      </div>
+      <div class="side">
+        <a class="tilek" href="/tests/blind-screening"><img class="bgi" src="/static/img/site/tray-dark.jpg" alt="" loading="lazy"><span class="tagm">Blind screening</span><h3>No label? We'll tell you what it is.</h3><p>{% if blind and blind.n %}{{ blind.n }} screenings{% else %}Screenings{% endif %} for unknown peptides, steroids and SARMs.</p><span class="btn lime sm" style="align-self:flex-start">See screenings {{ icon('arrow-right') }}</span></a>
+        {% if stats.addons %}<a class="tilel" href="/method#addons"><b>+{{ stats.addons }}</b><p>add-on tests per sample: {% for a in addons.slice(0, 3) %}{{ a.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% if addons.length > 3 %} and more{% endif %}.</p></a>{% endif %}
+      </div>
     </div>
   </div>
 </section>
 
-<section style="padding-top:0">
+<section id="how" style="padding-top:0">
   <div class="wrap">
-    <div class="sec-head"><span class="idx" data-reveal>02</span><div><p class="eyebrow" data-reveal>Tests</p><h2 data-reveal style="--d:60ms">Most requested analyses</h2></div><a class="link" href="/tests" data-reveal>All {{ stats.tests }} tests →</a></div>
-    <div class="grid">{% for t in featured %}{% include "partials/tcard.njk" %}{% endfor %}</div>
+    <div class="howb" data-r>
+      <img class="bgi" src="/static/img/site/tray-dark.jpg" alt="" loading="lazy">
+      <span class="kick">How it works</span>
+      <h2 style="margin-top:16px">From vial to verified in four steps.</h2>
+      <div class="steps">
+        <div class="step"><span class="n">01</span><h3>Pick your tests</h3><p>One analysis per sample, add extras, see the total as you go.</p><span class="out">ORD-XXXXX</span></div>
+        <div class="step"><span class="n">02</span><h3>Pay with crypto</h3><p>One exact amount{% if coins.length %} in {% for c in coins %}{{ c.asset }}{% if loop.revindex0 == 1 %} or {% elif not loop.last %}, {% endif %}{% endfor %}{% endif %}, unique to your order.</p><span class="out">One address · one amount</span></div>
+        <div class="step"><span class="n">03</span><h3>Send your sample</h3><p>Write the sample code on the vial or the bag and post it. One vial is enough.</p><span class="out">Received · logged</span></div>
+        <div class="step"><span class="n">04</span><h3>Get your report</h3><p>About {{ stats.target }} working days after your sample arrives. Signed and verifiable.</p><span class="out">{{ S.cert_prefix }}-XXXXXX-XXXX</span></div>
+      </div>
+    </div>
   </div>
 </section>
 
-<section class="band">
-  <div class="wrap">
-    <div class="sec-head"><span class="idx" data-reveal>03</span><div><p class="eyebrow" data-reveal>Independence</p><h2 data-reveal style="--d:60ms">A certificate you can check, not one you have to trust.</h2></div></div>
-    <div class="two">
-      <p class="lede" data-reveal>A certificate of analysis is supposed to be proof, yet a PDF can be edited, copied to another batch or invented outright. Here every result is a record that is signed when it is issued and served live from the laboratory database. Change one digit and the signature check fails in front of whoever is looking.</p>
-      <ul class="plain" data-reveal style="--d:100ms">
-        <li><b>No sales.</b> We test; we do not sell peptides or anything else that we test.</li>
-        <li><b>Signed with Ed25519.</b> The public key is published; any certificate can be re-checked without us.</li>
-        <li><b>Never edited.</b> A correction is a new revision that links to the hash of the one before. Both stay visible.</li>
-        <li><b>Anonymous by default.</b> An order needs no account and no name, only an order ID.</li>
+<section id="report" style="padding-top:0">
+  <div class="wrap report">
+    <div data-r>
+      <span class="kick">The report</span>
+      <h2 style="margin-top:16px">A result you can check yourself.</h2>
+      <ul class="ticks">
+        <li><span class="okc">{{ icon('check') }}</span><div><b>Digitally signed</b><span>Change one digit and verification fails.</span></div></li>
+        <li><span class="okc">{{ icon('check') }}</span><div><b>Verified in seconds</b><span>Scan the QR code or type the report ID.</span></div></li>
+        <li><span class="okc">{{ icon('check') }}</span><div><b>The full picture</b><span>Chromatogram, peaks, mass identity, add-ons.</span></div></li>
       </ul>
+      <form class="verify" action="/verify" method="get"><input name="id" value="{{ hero.public_id if hero }}" placeholder="{{ S.cert_prefix }}-XXXXXX-XXXX" aria-label="Report ID" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn sm" type="submit">Verify</button></form>
     </div>
+    {% if hero %}
+    <div class="doc" data-r>
+      {% if hero.is_demo %}<span class="sampletag">SAMPLE REPORT</span>{% endif %}
+      <div class="doc-top"><div><small>Certificate of analysis</small><h3>{{ hero.substance }}{% if hero.declared %} {{ hero.declared }}{% endif %}</h3><span class="mono">{{ hero.public_id }} · issued {{ hero.issued_at | date }}</span></div>{% if sigValid %}<span class="pillok">{{ icon('shield-check') }}Signature valid</span>{% endif %}</div>
+      <div class="kpis">
+        <div class="kpi"><small>Purity</small><b>{{ hero.purity | fixed(2) }}<span>%</span></b><i>{% if hero.purity_ok == true %}Within spec{% elif hero.purity_ok == false %}Below spec{% else %}HPLC{% endif %}</i></div>
+        <div class="kpi"><small>Content</small>{% if hero.content_mg != null %}<b>{{ hero.content_mg | fixed(2) }}<span>mg</span></b><i>{% if hero.content_pct != null %}{{ hero.content_pct | fixed(1) }} % of label{% else %}Per vial{% endif %}</i>{% else %}<b>n/a</b><i>Not measured</i>{% endif %}</div>
+        <div class="kpi"><small>Identity</small>{% if hero.ms_observed != null %}<b>{{ hero.ms_observed }}<span>Da</span></b>{% else %}<b>LC-MS</b>{% endif %}<i>{{ hero.ms_result or 'Not reported' }}</i></div>
+      </div>
+      {% if chart %}
+      <div class="chart"><div class="chart-top"><span>HPLC-UV · {{ chart.wavelength }} NM</span><span>SIGNAL, % OF MAIN PEAK</span></div>
+        <svg viewBox="0 0 620 200" role="img" aria-label="HPLC chromatogram at {{ chart.wavelength }} nm{% if chart.main %}, main peak at {{ chart.main.rt | fixed(2) }} minutes{% endif %}">
+          {% for t in chart.yt %}<line class="ax" x1="{{ chart.x0 }}" x2="{{ chart.x1 }}" y1="{{ t.y }}" y2="{{ t.y }}"/><text x="28" y="{{ t.ly }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
+          {% for t in chart.xt %}<text x="{{ t.x }}" y="194" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}
+          <path class="ar" d="{{ chart.ar }}"/><path class="tr" d="{{ chart.tr }}"/>
+          {% if chart.main %}<line class="cur" x1="{{ chart.main.x }}" x2="{{ chart.main.x }}" y1="8" y2="{{ chart.y0 }}"/><text class="pkl" x="{{ chart.main.lx }}" y="20" text-anchor="{{ 'end' if chart.main.left else 'start' }}">{{ chart.main.rt | fixed(2) }} min · {{ chart.main.pct | fixed(2) }} %</text>{% endif %}
+        </svg>
+      </div>
+      {% endif %}
+      <div class="doc-foot"><span>Scan to verify, or <a href="/verify/{{ hero.public_id }}">open the full report</a> with the chromatogram and the peak table.</span><span class="qr">{{ heroQr | safe }}</span></div>
+    </div>
+    {% else %}
+    <div class="doc" data-r>
+      <div class="doc-top"><div><small>Certificate of analysis</small><h3>One report per sample</h3><span class="mono">{{ S.cert_prefix }}-XXXXXX-XXXX</span></div></div>
+      <div class="kpis">
+        <div class="kpi"><small>Purity</small><b>%</b><i>HPLC-UV</i></div>
+        <div class="kpi"><small>Content</small><b>mg</b><i>Per vial</i></div>
+        <div class="kpi"><small>Identity</small><b>Da</b><i>LC-MS</i></div>
+      </div>
+      <div class="doc-foot"><span>Reports that customers choose to publish appear under <a href="/results">public results</a>.</span></div>
+    </div>
+    {% endif %}
   </div>
 </section>
 
-<section>
-  <div class="wrap">
-    <div class="sec-head"><span class="idx" data-reveal>04</span><div><p class="eyebrow" data-reveal>Add-ons</p><h2 data-reveal style="--d:60ms">Go beyond purity</h2></div><a class="link" href="/method" data-reveal>How each test works →</a></div>
-    <div class="addgrid">
-      {% for a in addons %}<div class="addcell" data-reveal style="--d: {{ (loop.index0 % 3) * 60 }}ms"><div class="top"><span>{{ loop.index | pad }}</span><span class="price">+ {{ a.price_cents | money }}</span></div><h3>{{ a.name }}</h3><p>{{ a.description }}</p></div>{% endfor %}
+<section id="lab" style="padding-top:0">
+  <div class="wrap lab">
+    <div class="labpics" data-r><div class="p1"><img src="/static/img/site/hands-lab.jpg" alt="Gloved hands placing a vial in an autosampler tray" width="1600" height="1062" loading="lazy"></div><div class="p2"><img src="/static/img/site/instruments.jpg" alt="HPLC system and mass spectrometer on a lab bench" width="1600" height="1062" loading="lazy"></div></div>
+    <div data-r>
+      <span class="kick">The lab</span>
+      <h2 style="margin-top:16px">Real instruments. Real numbers.</h2>
+      <p class="lede" style="margin-top:18px">We only sell tests. No products, no vendor deals, no affiliate links, so a result has nobody to please.</p>
+      <div class="methods">
+        <div class="mrow"><span class="code">HPLC-UV</span><b>Purity and content</b><span>220 nm</span></div>
+        <div class="mrow"><span class="code">LC-MS</span><b>Identity by mass</b><span>± {{ spec.mass_tolerance_da }} Da</span></div>
+        <div class="mrow"><span class="code">LAL</span><b>Endotoxin</b><span>EU/mg</span></div>
+        <div class="mrow"><span class="code">ICP-MS</span><b>Heavy metals</b><span>ppm</span></div>
+      </div>
+      <p style="margin-top:24px"><a class="link" href="/method">How each measurement works {{ icon('arrow-up-right') }}</a></p>
     </div>
   </div>
 </section>
 
 <section style="padding-top:0">
   <div class="wrap">
-    <div class="sec-head"><span class="idx" data-reveal>05</span><div><p class="eyebrow" data-reveal>Browse</p><h2 data-reveal style="--d:60ms">By substance class</h2></div></div>
-    <div class="cats">
-      {% for c in categories %}<a href="/tests/{{ c.slug }}" data-reveal style="--d: {{ (loop.index0 % 3) * 60 }}ms"><span class="i">{{ loop.index | pad }} // CLASS</span><span class="ct">{{ c.n | pad }}</span><span class="nm">{{ c.name }}</span><span class="ar">→</span></a>{% endfor %}
+    <div class="head" data-r><div><span class="kick">Why {{ brand }}</span><h2>Built to be believed.</h2></div></div>
+    <div class="bento" data-r>
+      <div class="b dark c7"><span class="kick">Payment</span><h3>Pay with crypto. No name, no card.</h3><p>Each order gets its own exact amount. Send it in one transaction and the payment can be matched to your order without a memo.</p>{% if coins.length %}<div class="coins">{% for c in coins %}<span class="coin{% if loop.first %} sel{% endif %}"><i>{{ '₿' if c.asset == 'BTC' else ('₮' if c.asset == 'USDT' else '$') }}</i>{{ c.asset }}</span>{% endfor %}</div>{% endif %}<div class="amount"><small>At checkout</small><b>One exact <em>amount.</em></b></div></div>
+      <div class="b white c5"><span class="kick">Independent</span><p style="max-width:30ch">No products, no vendor deals, no affiliate links.</p><div class="bigq">We sell nothing but tests.</div></div>
+      <div class="b white c5"><span class="kick">Private</span><h3>As anonymous as you want.</h3><ul class="plist"><li>{{ icon('check') }}Order as a guest</li><li>{{ icon('check') }}No name, no address</li><li>{{ icon('check') }}Track with an order ID</li><li>{{ icon('check') }}You decide what becomes public</li></ul></div>
+      <div class="b white c7"><span class="kick">Account, optional</span><h3>Every order and report in one place.</h3><p>Or order as a guest and track with your order ID.</p>
+        <div class="orders">
+          <div class="orow"><span class="th ic">{{ icon('file-check') }}</span><div><b>All your signed reports</b><small>Ready to open and download</small></div></div>
+          <div class="orow"><span class="th ic">{{ icon('list-checks') }}</span><div><b>Status of every sample</b><small>From payment to report</small></div></div>
+          <div class="orow"><span class="th ic">{{ icon('mail') }}</span><div><b>Only an email address</b><small>Nothing else is asked</small></div></div>
+        </div>
+        <div class="acts">{% if user %}<a class="btn sm" href="/account">Open my account {{ icon('arrow-right') }}</a>{% else %}<a class="btn sm" href="/signup">Create account {{ icon('arrow-right') }}</a>{% endif %}<a class="btn sm ghost" href="/track">Track with an order ID</a></div>
+      </div>
     </div>
   </div>
 </section>
 
-{% if latest.length %}
-<section style="padding-top:0">
-  <div class="wrap">
-    <div class="sec-head"><span class="idx" data-reveal>06</span><div><p class="eyebrow" data-reveal>Public results</p><h2 data-reveal style="--d:60ms">Latest published certificates</h2></div><a class="link" href="/results" data-reveal>All public results →</a></div>
-    {% if hasSampleData %}<p class="note" style="margin-bottom:22px" data-reveal>Entries marked “Sample record” are generated example data that shows how certificates look. They are not analytical results.</p>{% endif %}
-    <div class="scroll-x" data-reveal>
-      <table class="tbl">
-        <thead><tr><th>Certificate</th><th>Substance</th><th>Declared</th><th>Analysed</th><th class="num">HPLC purity</th><th class="num">Verdict</th></tr></thead>
-        <tbody>{% for c in latest %}
-          <tr><td class="mono"><a href="/verify/{{ c.public_id }}">{{ c.public_id }}</a></td><td><b>{{ c.substance }}</b></td><td class="mono">{{ c.declared or 'n/a' }}</td><td class="mono">{{ c.analysed_on | date }}</td><td class="num mono">{{ c.purity | fixed(2) }} %</td>
-          <td class="num">{% if c.status == 'revoked' %}<span class="tag warn">Revoked</span>{% elif c.is_demo %}<span class="tag sample">Sample record</span>{% elif c.verdict == 'CONFIRMED' %}<span class="tag ok">Confirmed</span>{% else %}<span class="tag warn">Not confirmed</span>{% endif %}</td></tr>
-        {% endfor %}</tbody>
-      </table>
+<section id="faq" style="padding-top:0">
+  <div class="wrap faqw">
+    <div class="head" data-r><div><h2>Questions, answered.</h2></div></div>
+    <div class="faq" data-r>
+      {% set short = true %}{% include "partials/faq.njk" %}
     </div>
+    <div class="more-q" data-r><a class="link" href="/faq">All questions {{ icon('arrow-up-right') }}</a></div>
   </div>
 </section>
-{% endif %}
 {% endblock %}

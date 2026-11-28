@@ -1,0 +1,18 @@
+{% extends "layout.njk" %}
+{% block head %}<link rel="stylesheet" href="/static/css/account.css?v=1">
+<script src="/static/js/account.js?v=1" defer></script>{% endblock %}
+{% block main %}
+<div class="auth">
+  <div class="auth-l">
+    <img class="bg" src="/static/img/site/tray-dark.jpg" alt="">
+    <h1>Every order and report, in one place.</h1>
+    <p>An account is optional. It keeps your results together and saves you typing order IDs.</p>
+    <ul><li>{{ icon('check') }}All your signed reports, ready to download</li><li>{{ icon('check') }}Live status for every sample</li><li>{{ icon('check') }}Only an email address, nothing else</li></ul>
+  </div>
+  <div class="auth-r">
+    <div class="auth-box">
+{% block box %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

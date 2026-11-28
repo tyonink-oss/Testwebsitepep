@@ -1,0 +1,16 @@
+{% extends "account/_auth.njk" %}
+{% import "account/_m.njk" as m %}
+{% block box %}
+      <h2>Enter your code</h2>
+      <p class="muted">Your account uses two-factor sign-in. Open your authenticator app and enter the six-digit code for {{ brand }}.</p>
+      {{ m.alert(error) }}
+      <form method="post" action="/signin/code">
+        <label class="fld"><span>Six-digit code</span><input class="inp mono code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000000" autofocus></label>
+        <details class="alt">
+          <summary>Use a recovery code instead</summary>
+          <label class="fld"><span>Recovery code</span><input class="inp mono" type="text" name="recovery" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="XXXXX-XXXXX"></label>
+        </details>
+        <button class="btn lime block" type="submit">Continue {{ icon('arrow-right') }}</button>
+      </form>
+      <p class="muted small">Not your account? <a href="/signin">Sign in with a different address</a>.</p>
+{% endblock %}
