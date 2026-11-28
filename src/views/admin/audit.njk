@@ -10,13 +10,13 @@
   </form>
   {% if rows.length %}
   <section class="sec flush">
-    <div class="scrollx"><table class="tbl">
+    <div class="scrollx"><table class="tbl wide">
       <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Record</th><th>Detail</th><th>Address</th></tr></thead>
       <tbody>{% for a in rows %}<tr>
         <td class="nowrap">{{ a.at | datetime }}</td>
         <td class="clip">{{ a.actor }}</td>
         <td class="mono">{{ a.action }}</td>
-        <td class="mono">{% if a.entity == 'order' and a.entity_id %}<a href="/admin/orders/{{ a.entity_id }}">{{ a.entity_id }}</a>{% elif a.entity == 'certificate' and a.entity_id %}<a href="/admin/certificates/{{ a.entity_id }}">{{ a.entity_id }}</a>{% elif a.entity_id %}{{ a.entity }} {{ a.entity_id }}{% else %}{{ a.entity or '—' }}{% endif %}</td>
+        <td class="mono">{% if a.entity == 'order' and a.entity_id %}<a href="/admin/orders/{{ a.entity_id }}">{{ a.entity_id }}</a>{% elif a.entity == 'certificate' and a.entity_id and a.action != 'certificate.draft_discarded' %}<a href="/admin/certificates/{{ a.entity_id }}">{{ a.entity_id }}</a>{% elif a.entity_id %}{{ a.entity }} {{ a.entity_id }}{% else %}{{ a.entity or '—' }}{% endif %}</td>
         <td>{{ a.detail or '—' }}</td>
         <td class="mono">{{ a.ip or '—' }}</td>
       </tr>{% endfor %}</tbody>

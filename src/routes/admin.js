@@ -248,6 +248,8 @@ router.post('/samples/purge', (req, res, next) => {
     const files = all("SELECT lab_report_file AS f FROM certificates WHERE is_demo = 1 AND lab_report_file != ''").map((r) => r.f);
     const n = seed.purgeSampleData();
     for (const f of files) removeReportFile(f);
+    // corrections that were being drafted for a removed sample report go with it
+    for (const d of certs.drafts.list()) if (d.mode === 'revise' && !get('SELECT 1 AS x FROM certificates WHERE public_id = ?', d.public_id)) discardDraft(d);
     log(req, 'samples.purge', 'certificate', '', `${n} sample reports removed`);
     req.flash('ok', `${n} sample report${n === 1 ? '' : 's'} removed.`);
     res.redirect(localPath(req.body.back, '/admin'));
@@ -1040,7 +1042,7 @@ function certList(query, per, offset) {
     LEFT JOIN order_samples s ON s.id = c.sample_id LEFT JOIN orders o ON o.id = s.order_id WHERE ${where}`;
   const total = get(`SELECT COUNT(*) AS n ${from}`, ...params).n;
   const rows = all(`SELECT c.public_id, c.status, c.is_demo, c.is_public, c.created_at, r.rev AS revs,
-      COALESCE(o.order_no, json_extract(r.payload, '$.sample.order_ref'), '') AS order_no,
+      COALESCE(o.order_no, json_extract(r.payload, '$.sample.order_ref'), '') AS order_no, COALESCE(o.order_no, '') AS order_link,
       COALESCE(json_extract(r.payload, '$.title'), json_extract(r.payload, '$.sample.substance'), '') AS title, COALESCE(json_extract(r.payload, '$.sample.sample_code'), '') AS sample_code,
       COALESCE(json_extract(r.payload, '$.summary.overall'), CASE json_extract(r.payload, '$.verdict') WHEN 'CONFIRMED' THEN 'PASS' WHEN 'NOT CONFIRMED' THEN 'FAIL' ELSE '' END) AS overall,
       COALESCE(json_extract(r.payload, '$.summary.purity'), '') AS purity
@@ -1168,7 +1170,8 @@ router.post('/certificates/save', certUpload, (req, res, next) => {
 
 router.get('/certificates/draft.pdf', (req, res, next) => {
   try {
-    const draft = certs.drafts.load(String(req.query.key || ''));
+    const key = String(req.query.key || '');
+    const draft = certs.drafts.valid(key) ? draftForKey(key) : null;      // a correction that was not saved yet still previews
     if (!draft) return notFound(res, 'That draft');
     const ctx = draftCtx(draft);
     if (ctx.fatal) return bounce(req, res, ctx);
@@ -1263,7 +1266,7 @@ router.post('/certificates/discard', (req, res) => {
   if (!draft) return res.redirect('/admin/certificates');
   const ctx = draftCtx(draft);
   discardDraft(draft);
-  log(req, 'certificate.draft_discarded', 'certificate', draft.public_id, `Draft ${draft.key}${draft.form && draft.form.title ? `: ${draft.form.title}` : ''}`);
+  log(req, 'certificate.draft_discarded', 'draft', draft.key, `${draft.form && draft.form.title ? `${draft.form.title}, ` : ''}reserved number ${draft.public_id}`);
   req.flash('ok', 'The draft was discarded.');
   res.redirect(localPath(req.body.back, ctx.fatal ? '/admin/certificates' : ctx.back));
 });

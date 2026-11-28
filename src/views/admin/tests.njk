@@ -20,7 +20,7 @@
 
   {% if rows.length %}
   <section class="sec flush">
-    <div class="scrollx"><table class="tbl">
+    <div class="scrollx"><table class="tbl wide">
       <thead><tr><th>Name</th><th>Category</th><th>Kind</th><th>CAS</th><th class="num">Mol. weight</th><th class="num">Days</th><th class="num">Price</th><th>State</th><th class="num">Sort</th></tr></thead>
       <tbody>{% for t in rows %}<tr>
         <td><a href="/admin/tests/{{ t.id }}"><b>{{ t.name }}</b></a><div class="sub mono">{{ t.slug }}</div></td>

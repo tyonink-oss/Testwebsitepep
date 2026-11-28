@@ -12,7 +12,7 @@
     <h1>{% if d.mode == 'revise' %}Correct report {{ d.public_id }}{% elif d.mode == 'record' %}New sample report{% else %}New test report{% endif %} <span class="chip" id="state">{% if d.mode == 'revise' %}Revision {{ revision }} · draft{% else %}Draft{% endif %}</span>{% if isDemo %} <span class="chip">Sample report</span>{% endif %}</h1>
     {% if d.mode == 'order' %}<div class="flowbar"><span class="done"><b>Sample received</b></span><i></i><span class="{% if order.status == 'received' %}cur{% else %}done{% endif %}"><b>Analysed</b></span><i></i><span class="cur"><b>Write report</b></span><i></i><span>Published</span></div>{% endif %}
   </div>
-  <div class="aacts">
+  <div class="aacts dock">
     <span class="saved" data-saved>{% if saved and d.updated_at %}{{ icon('check') }}<span>Draft saved {{ d.updated_at | datetime | replace(' UTC', '') }}</span>{% else %}<span>Not saved yet</span>{% endif %}</span>
     <button class="btn ghost" type="submit" form="form" name="action" value="draft" style="order:2">Save draft</button>
     <button class="btn ghost hide-m" type="submit" form="form" name="action" value="pdf" formtarget="_blank" style="order:1">{{ icon('file-text') }}Preview PDF</button>

@@ -1,0 +1,43 @@
+/* Theme: the palette of the whole site in one place. Loaded last on every page (site, report, admin).
+   To change the accent colour, change --accent, --pass, --wash and --lime here, and the constants named
+   ACCENT / WASH in src/pdf.js, src/mail.js and src/accounts.js, plus the three logo files in public/img/site. */
+/* Three colours: ink, paper and one calm green. Red appears only on a failed result.
+   --accent  the green on light surfaces (filled, with --on-accent text)
+   --wash    its light tint, for status pills and pass marks
+   --lime    its tint on dark surfaces (the name is kept from the first palette) */
+:root { --accent: #3d8957; --on-accent: #fff; --wash: #e0f0e4; --lime: #cfe8d6; --pass: #3d8957; --ink: #0d0f0e; --dark: #0d0f0e; }
+:root { --green: var(--pass); --green-wash: var(--wash); --ok: var(--accent); --ok-wash: var(--wash); --d-ok: var(--accent); --d-wait: var(--ink); --d-bad: var(--ink); --d-run: #9a9d96; --red: #a3271b; --red-wash: #f6e4e1; }
+
+/* accent on light surfaces: filled, with light text */
+.btn.lime { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.hero h1 em::after { background: var(--accent); height: .07em; }
+.ring::after, .stage2 .ring2 { border-color: var(--accent); }
+.kick::before { background: var(--accent); border-color: var(--accent); } .howb .kick::before, .b.dark .kick::before { background: var(--lime); border-color: var(--lime); }
+.call::before { background: var(--accent); border-color: #fff; box-shadow: 0 0 0 1.5px var(--accent); }
+.cartb i { background: var(--accent); color: var(--on-accent); border-color: #fff; }
+.sp.cur i { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--accent); }
+.flowsteps .on i { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.readout .ttl::before { background: var(--lime); }
+.live, .pvhead b::before { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); } .readout .live, .stageid .live { background: var(--lime); box-shadow: 0 0 0 4px rgba(255, 255, 255, .14); } .stageid .live { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+.status .okb { background: var(--accent); } .pillok .ico, .call .ok .ico, .sigok .ico, .okline .ico, .at-r .pay small.ok .ico { color: var(--accent); } .sigok { color: var(--accent); }
+/* status pills: the light tint of the accent with accent-coloured text */
+.pillok { background: var(--wash); color: var(--accent); }
+.st.done, .sts.done { background: var(--wash); color: var(--accent); }
+.stt.done { background: var(--wash) !important; color: var(--accent) !important; }
+.steps a:hover { background: var(--lime); } .steps i { color: #fff; }
+.mk:hover { color: #fff; }
+.note.warn { border-color: var(--ink); }
+/* logo: accent square with a white check; inverted on dark */
+.lg-sq { fill: var(--accent); } .lg-ck { fill: #fff; } .lg-wd { fill: var(--ink); }
+.foot .lg-sq, .abar .lg-sq { fill: #fff; } .foot .lg-ck, .abar .lg-ck { fill: var(--accent); } .foot .lg-wd, .abar .lg-wd { fill: #fff; }
+/* outcome marks: crisp outlines; a fail is the only red on the site */
+.out { background: var(--wash); color: var(--pass); border: 1px solid color-mix(in srgb, var(--pass) 30%, transparent); padding: 2px 8px; } .out.fail { background: var(--red); color: #fff; border-color: var(--red); } .out.info { color: var(--ink-2); }
+.vbox { background: var(--pass); } .verdict.fail .vbox { background: var(--red); }
+.sflag { background: transparent; border-color: var(--ink); }
+.rrow select.pass { color: var(--pass); } .stt.done::before { background: var(--accent); } .stt.pay::before, .stt.way::before, .stt.paid::before { background: var(--ink); } .stt.rep::before { background: var(--lime); }
+.chip.live { background: var(--accent); color: var(--on-accent); } .kp .go { background: var(--accent); color: var(--on-accent); } .abar nav a i { background: var(--lime); }
+.edge { background: var(--ink); }
+/* photographs lose their coloured light so they follow any accent */
+.howb .bgi, .tilek img.bgi, .auth-l img.bg { filter: grayscale(1) contrast(1.06); }
+/* crisp lines: hairlines in the ink colour for structure */
+.sheet { border-top-width: 3px; }

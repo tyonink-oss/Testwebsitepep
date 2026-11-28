@@ -14,7 +14,7 @@
           <td class="num mono">{{ a.price_cents | money }}</td>
           <td>{% if a.active %}<span class="tag ok">Active</span>{% else %}<span class="tag wait">Inactive</span>{% endif %}</td>
           <td class="num mono">{{ a.sort }}</td>
-          <td class="acts"><form method="post" action="/admin/tests/addons/{{ a.id }}/delete" data-confirm="Delete the add-on &quot;{{ a.name }}&quot;? Existing orders keep their own copy."><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm danger" type="submit">Delete</button></form></td>
+          <td class="ract"><form method="post" action="/admin/tests/addons/{{ a.id }}/delete" data-confirm="Delete the add-on &quot;{{ a.name }}&quot;? Existing orders keep their own copy."><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm danger" type="submit">Delete</button></form></td>
         </tr>{% else %}<tr><td colspan="6" class="muted">No add-ons yet.</td></tr>{% endfor %}</tbody>
       </table></div>
     </section>

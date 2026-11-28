@@ -7,7 +7,7 @@ const mail = require('./mail');
 const FLOW = ['awaiting_payment', 'paid', 'in_transit', 'received', 'in_analysis', 'analysis_complete', 'certificate_issued'];
 const LABELS = {
   awaiting_payment: 'Awaiting payment', paid: 'Payment confirmed', in_transit: 'Sample in transit', received: 'Sample received',
-  in_analysis: 'In analysis', analysis_complete: 'Analysis complete', certificate_issued: 'Certificate issued', cancelled: 'Cancelled', refunded: 'Refunded',
+  in_analysis: 'In analysis', analysis_complete: 'Analysis complete', certificate_issued: 'Report issued', cancelled: 'Cancelled', refunded: 'Refunded',
 };
 const STATUSES = FLOW.concat(['cancelled', 'refunded']);
 // Allowed moves: forward along the flow (steps may be skipped), cancel before payment, refund after it.
@@ -76,7 +76,7 @@ async function syncCertificateStatus(orderId, actor = 'system', ip = '') {
   const order = get('SELECT * FROM orders WHERE id = ?', orderId);
   if (!order || ['cancelled', 'refunded', 'awaiting_payment', 'certificate_issued'].includes(order.status)) return order;
   const open = get(`SELECT COUNT(*) AS n FROM order_samples s WHERE s.order_id = ? AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active')`, orderId).n;
-  if (open === 0) return setStatus(orderId, 'certificate_issued', { actor, ip, note: 'All certificates issued' });
+  if (open === 0) return setStatus(orderId, 'certificate_issued', { actor, ip, note: 'All reports issued' });
   return order;
 }
 

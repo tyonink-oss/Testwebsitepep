@@ -151,7 +151,7 @@ if (process.env.SEED_ON_FIRST_BOOT !== 'false' && !get('SELECT 1 AS x FROM tests
   const seed = require('./src/seed');
   const r = seed.seedAll({ samples: process.env.SEED_SAMPLE_CERTIFICATES !== 'false', wallets: process.env.SEED_PLACEHOLDER_WALLETS === 'true' });
   seed.ensureAdmin(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
-  console.log(`[first boot] Seeded ${r.tests} tests, ${r.addons} add-ons and ${r.sampleCertificates} sample certificates.`);
+  console.log(`[first boot] Seeded ${r.tests} tests, ${r.addons} add-ons and ${r.sampleCertificates} sample reports.`);
 }
 
 app.listen(config.PORT, () => {

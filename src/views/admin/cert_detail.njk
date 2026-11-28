@@ -17,7 +17,7 @@
   </div>
 </div>
 
-<main class="confirm">
+<main class="confirm detail">
   <div class="stack">
     {% if cert.status == 'revoked' %}<div class="errors"><b>Revoked on {{ cert.revoked_at | datetime }}.</b>{{ cert.revoke_reason }}</div>{% endif %}
     {% if not chainValid %}<div class="errors" role="alert"><b>The signature check failed for at least one revision.</b>The stored data does not match what was signed. Do not rely on this report and investigate the database.</div>{% endif %}
@@ -33,7 +33,7 @@
           <td>{{ r.change_note or '—' }}</td>
           <td class="mono" title="{{ r.hash }}">{{ r.hash.slice(0, 12) }}…</td>
           <td>{% if r.valid %}<span class="tag ok">Valid</span>{% else %}<span class="tag bad">{% if not r.hashOk %}Hash mismatch{% elif not r.sigOk %}Bad signature{% else %}Chain broken{% endif %}</span>{% endif %}</td>
-          <td class="acts"><a class="more" href="/verify/{{ cert.public_id }}?rev={{ r.rev }}" target="_blank" rel="noopener">View</a></td>
+          <td class="ract"><a class="more" href="/verify/{{ cert.public_id }}?rev={{ r.rev }}" target="_blank" rel="noopener">View</a></td>
         </tr>{% endfor %}</tbody>
       </table></div>
       <p class="pad help" style="padding-top:12px">Signed with Ed25519, key {{ keyId }}. Revisions cannot be changed: a correction adds a new signed revision that points at the hash of the one before.</p>

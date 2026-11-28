@@ -2,7 +2,7 @@
 {% import "admin/_macros.njk" as m %}
 {% block main %}
 {% call m.head('New test' if isNew else (test.name or 'Edit test'), [['Tests', '/admin/tests'], ['New test' if isNew else 'Edit', '']]) %}{% if not isNew and test.active and test.slug %}<a class="btn ghost" href="/test/{{ test.slug }}" target="_blank" rel="noopener">{{ icon('external-link') }}Public page</a>{% endif %}{% endcall %}
-<main class="apage" style="max-width:1080px">
+<main class="apage narrow">
   {{ m.errors(errors) }}
   <form method="post" action="/admin/tests/{% if isNew %}new{% else %}{{ test.id }}{% endif %}" novalidate class="stack">
     <input type="hidden" name="_csrf" value="{{ csrf }}">

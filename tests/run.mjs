@@ -203,9 +203,9 @@ try {
   // 7. the certificate: page, lookup, JSON, independent signature check
   const certPage = await (await fetch(`${BASE}/verify/${certId}`)).text();
   check('certificate page shows the entered values', certPage.includes('98.42') && certPage.includes('4731.40') && certPage.includes('RT-2291') && certPage.includes('Example Source'));
-  check('certificate page reports a valid signature and no sample marking', /Signature valid/i.test(certPage) && !certPage.includes('class="banner sample"') && !certPage.includes('verdict sample'));
+  check('report page reports a valid signature and no sample marking', certPage.includes('This report is genuine.') && certPage.includes('Digitally signed') && !certPage.includes('class="sflag"'));
   const demoPage = await (await fetch(`${BASE}/verify/${DEMO}`)).text();
-  check('sample certificate is marked as a sample record', demoPage.includes('class="banner sample"') && demoPage.includes('verdict sample'));
+  check('sample report is marked as a sample record', demoPage.includes('<span class="sflag">Sample report</span>') && demoPage.includes('Sample report: example data'));
   r = await fetch(`${BASE}/verify?id=${certId.toLowerCase().replace(/-/g, ' ')}`, { redirect: 'manual' });
   check('lookup accepts a loosely typed certificate id', r.status === 302 && r.headers.get('location') === `/verify/${certId}`);
   check('lookup of an unknown certificate is 404', (await fetch(`${BASE}/verify?id=${PREFIX}-AAAAAA-AAAA`)).status === 404);
@@ -241,11 +241,8 @@ try {
     execFileSync('pdftoppm', ['-r', '160', '-f', '1', '-l', '1', '-png', pdfFile, path.join(DATA, 'c')]);
     const page = ['c-1.png', 'c-01.png'].map((f) => path.join(DATA, f)).find((f) => existsSync(f));
     const png = PNG.sync.read(readFileSync(page));
-    // the QR sits in the lower right corner of page 1
-    const x0 = Math.floor(png.width * 0.72), y0 = Math.floor(png.height * 0.78), w = png.width - x0, h = png.height - y0;
-    const crop = new Uint8ClampedArray(w * h * 4);
-    for (let y = 0; y < h; y++) crop.set(png.data.subarray(((y0 + y) * png.width + x0) * 4, ((y0 + y) * png.width + x0 + w) * 4), y * w * 4);
-    const hit = jsQR(crop, w, h);
+    // the QR sits in the band under the results table; its place depends on the number of rows, so the whole page is read
+    const hit = jsQR(new Uint8ClampedArray(png.data.buffer, png.data.byteOffset, png.data.length), png.width, png.height);
     check('QR code printed in the PDF decodes to the verify address', !!hit && hit.data === want, hit ? hit.data : 'not found');
   }
 
@@ -253,7 +250,7 @@ try {
   await sleep(600);
   const subjects = inbox.map((m) => (m.raw.match(/^Subject: (.*)$/m) || [])[1] || '');
   check('emails are delivered through SMTP', inbox.length >= 6, `${inbox.length} messages: ${subjects.join(' | ')}`);
-  check('order confirmation, payment and certificate emails were sent', ['received', 'Payment confirmed', 'certificate is ready'].every((k) => subjects.some((s) => s.includes(k))), subjects.join(' | '));
+  check('order confirmation, payment and report emails were sent', ['received', 'Payment confirmed', 'test report is ready'].every((k) => subjects.some((s) => s.includes(k))), subjects.join(' | '));
   check('every email went to the address on the order', inbox.every((m) => m.to.includes('customer@example.test')));
 
   // 11. admin is closed to visitors

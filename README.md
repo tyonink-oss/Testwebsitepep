@@ -1,15 +1,18 @@
 # Vialidated
 
 Website of an independent analytical testing laboratory. Customers order an analysis, send in a sample,
-follow the order by its ID and receive a signed certificate of analysis that anyone can verify.
+follow the order by its ID and receive a signed test report (certificate of analysis) that anyone can verify.
 The laboratory sells analyses, not substances.
 
 - **Public site**: test catalog (89 analyses, 12 add-ons), order flow, payment (crypto with a unique exact
-  amount per order, Stripe card checkout, bank transfer), shipping instructions, order tracking by order ID,
-  certificate verification, public results.
-- **Certificates**: rendered live from the database, signed with Ed25519, append-only revisions, interactive
-  chromatogram, PDF with QR code.
-- **Admin**: one account with optional 2FA; orders, tests, certificates, settings, outbox, audit log.
+  amount per order; card and bank transfer exist but are switched off), shipping instructions, order tracking
+  by order ID, report verification, public results.
+- **Customer accounts** (optional): every order also works as a guest with the order ID alone. An account
+  keeps orders and reports together; see section 8.
+- **Test reports**: one compact sheet (results table, sample details, verification key), signed with Ed25519,
+  append-only revisions, chromatogram, and a PDF that fits one A4 page with a QR code.
+- **Admin**: one account with optional 2FA; orders, a report editor with live preview, tests, customers,
+  settings, outbox, audit log.
 
 Stack: Node.js 22 (built-in SQLite), Express, Nunjucks, PDFKit. No build step, no external services required.
 
@@ -22,7 +25,7 @@ npm install
 npm run dev          # http://localhost:8090
 ```
 
-On the first start the catalog and 12 sample certificates are created in `./data` (not in git).
+On the first start the catalog and 12 sample reports are created in `./data` (not in git).
 The log prints the URL and, as long as no admin exists, the one-time setup token for `/admin/setup`.
 
 Useful while developing:
@@ -30,7 +33,7 @@ Useful while developing:
 ```bash
 npm run seed -- --placeholder-wallets     # adds dummy wallet addresses so the crypto checkout can be walked through
 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a-long-password' npm run seed   # creates the admin from the shell
-npm test                                   # end-to-end checks, see section 9
+npm test                                   # end-to-end checks, see section 10
 ```
 
 To start again from nothing, stop the server and delete the `data` directory.
@@ -110,21 +113,39 @@ Replace the test keys with live keys when you are ready.
    amount, then *Mark payment received*. The customer now sees the shipping instructions and sample codes.
 2. **Sample in transit.** The customer can mark the order as shipped (tracking number optional).
 3. **Sample received.** When the parcel arrives, match the code on the vial to the order and set
-   *Sample received*. The date goes on the tracking page and, later, on the certificate.
+   *Sample received*. The date goes on the tracking page and, later, on the report.
 4. **In analysis / Analysis complete.** Set these as the work progresses.
-5. **Certificate.** On the order, choose *Create certificate* for the sample, enter the results
-   (purity, masses, peak table, impurities, optional endotoxin; optionally the instrument trace as CSV and the
-   instrument report as PDF), check the preview and issue. The certificate is signed, the PDF exists
-   immediately, and once every sample of the order has a certificate the order becomes "Certificate issued".
-6. **Afterwards.** Mark a certificate public to list it under Public results. If a value was wrong, *Revise*
-   adds a new signed revision with a note; *Revoke* withdraws a certificate with a stated reason.
-   Neither removes anything: earlier revisions stay visible.
+5. **Report.** On the order, choose *Write report* for the sample. The editor is prefilled from the order
+   and shows the finished sheet next to the form while you type. Fill in the result rows (test, method,
+   result, specification, outcome); *Presets* add the usual rows for a peptide, heavy metals, endotoxin or
+   sterility. Optionally attach the chromatogram as CSV and the instrument report as PDF. The draft saves
+   itself. *Preview PDF* shows the document, *Publish report* opens a check page, and *Sign and publish*
+   issues it. The report is signed, the PDF exists immediately, the customer gets an email if they left an
+   address, and once every sample of the order has a report the order becomes "Report issued".
+6. **Afterwards.** A report is listed under Public results only when the customer allowed it. If a value
+   was wrong, *Correct report* adds a new signed revision with a note; *Revoke* withdraws a report with a
+   stated reason. Neither removes anything: earlier revisions stay visible.
 
 The catalog (tests, categories, add-ons, prices, texts) is edited under **Tests**.
 
-## 8. Certificates: how they work, and what they do not prove
+## 8. Customer accounts
 
-- A certificate has an ID of the form `VD-XXXXXX-XXXX` (prefix configurable) and lives at `/verify/<ID>`.
+Accounts are optional. A guest orders with nothing but the order ID; an email address is optional too.
+
+- Sign up at `/signup`, sign in at `/signin`. The account area (`/account`) lists orders, reports and
+  account details. Guest orders placed with the same address attach once the address is confirmed, and any
+  order can be attached with its order ID.
+- Passwords are stored as salted hashes. Changing or resetting a password ends every other session.
+- Two-step sign-in (an authenticator app) can be switched on under Security. Eight one-time recovery codes
+  are shown once; without them and without the phone there is no way back in, because the admin has no tool
+  to reset a customer's two-step sign-in.
+- Deleting an account removes the customer record. The orders stay reachable with their order IDs and the
+  reports stay verifiable.
+- Sign-in, sign-up and reset requests are rate-limited in memory; the counters reset when the server restarts.
+
+## 9. Reports: how they work, and what they do not prove
+
+- A report has an ID of the form `VD-XXXXXX-XXXX` (prefix configurable) and lives at `/verify/<ID>`.
 - When issued, the record is serialised to canonical JSON, hashed with SHA-256 and signed with Ed25519.
   The private key is created on the first start in `data/keys/certificate-signing-key.pem`. **Back it up.**
 - Each revision stores the hash of the previous one. Database triggers reject any UPDATE or DELETE on issued
@@ -132,34 +153,46 @@ The catalog (tests, categories, add-ons, prices, texts) is edited under **Tests*
 - Anyone can repeat the check: `/verify/<ID>.json` returns the signed bytes and the signature,
   `/verify/public-key.pem` the public key.
 - The chromatogram is drawn from the exported instrument trace when one is attached, and otherwise from the
-  integrated peak table. The certificate states which of the two it is.
+  integrated peak table. The report states which of the two it is.
 
 A signature proves that a record has not changed since it was issued and that it was issued by the holder of
-the key. **It does not make a measurement true.** The values on a certificate are whatever was entered.
+the key. **It does not make a measurement true.** The values on a report are whatever was entered.
 
-**Sample records.** The 12 seeded certificates, and anything created with "Fill with example values", contain
-generated example data. They are marked "Sample record: not an analytical result" on the page, in lists and as
-a watermark on the PDF, and that marking cannot be switched off. Remove them before opening the service:
-Admin > Dashboard > *Purge sample certificates*. Start without them by setting `SEED_SAMPLE_CERTIFICATES=false`.
+**Sample reports.** The 12 seeded reports, and anything created with "Fill with example values", contain
+example data. They carry a "Sample report" flag and the line "example data, not a real measurement" on the
+page, in lists and in the PDF, and that marking cannot be switched off. Remove them before opening the
+service: Admin > Dashboard > *Purge sample reports*. Start without them by setting
+`SEED_SAMPLE_CERTIFICATES=false`.
 
-## 9. Tests
+## 10. Tests
 
 ```bash
-npm test
+npm test                 # both suites
+npm run test:site        # public site, orders, reports, admin sign-in
+npm run test:accounts    # customer accounts
 ```
 
-Starts a throw-away instance with its own data directory and checks, over HTTP: all public pages, a complete
-order with add-ons, the uniqueness of crypto amounts, tracking by order ID, the status emails through a local
-SMTP sink, certificate issue, signature verification with an independent Ed25519 check, tamper detection,
-that the QR codes on the page and inside the PDF decode to the right `/verify` address, and the admin login.
+Each suite starts a throw-away instance with its own data directory and checks over HTTP. The site suite
+covers all public pages, a complete order with add-ons, the uniqueness of crypto amounts, tracking by order
+ID, the status emails through a local SMTP sink, publishing a report, signature verification with an
+independent Ed25519 check, tamper detection, that the QR codes on the page and inside the PDF decode to the
+right `/verify` address, and the admin login. The accounts suite covers sign-up, sign-in, two-step sign-in,
+password reset, email change, attaching orders, isolation between customers and deletion.
 
-## 10. Images
+## 11. Design and images
 
-See `images.md` for the image slots and `image-prompts.md` for a ready-made prompt that generates all six
-photographs in one style. Put a file with the listed name in `public/img/site/` and it is used; delete it and
-the site falls back to its drawings.
+The whole palette is in `public/css/theme.css`, loaded last on every page: ink, paper and one green
+(`#3d8957`, with a light tint `#e0f0e4`). Red appears only on a failed result. To change the accent, change
+it there and in the colour constants at the top of `src/pdf.js`, `src/mail.js` and `src/accounts.js`, and in
+the three logo files in `public/img/site/`.
 
-## 11. Backups
+The photographs are listed in `images.md`. Replace a file in `public/img/site/` under the same name and the
+site uses the new one.
+
+`/preview` holds the clickable design mockups this build was made from. Delete `public/preview/` before
+opening the service.
+
+## 12. Backups
 
 Everything worth keeping is in the data directory (`labdata` volume):
 
@@ -168,9 +201,9 @@ docker compose exec app node -e "require('node:sqlite');const {DatabaseSync}=req
 docker compose cp app:/data ./backup-$(date +%F)
 ```
 
-Keep `keys/certificate-signing-key.pem` somewhere safe and private. Whoever holds it can sign certificates.
+Keep `keys/certificate-signing-key.pem` somewhere safe and private. Whoever holds it can sign reports.
 
-## 12. Layout of the code
+## 13. Layout of the code
 
 ```
 server.js               Express app, security headers, sessions, first-boot seed
@@ -178,19 +211,27 @@ src/config.js           environment (.env)
 src/db.js               SQLite schema and helpers, settings, audit log
 src/catalog.js          seed catalog: tests, categories, add-ons
 src/seed.js             seeding and purging of sample data
-src/certs.js            certificate payload, signing, revisions, verification
+src/store.js            read models for the public pages
+src/certs.js            report content, signing, revisions, verification, drafts
 src/chromatogram.js     chromatogram geometry shared by page and PDF
-src/pdf.js              PDF certificate
+src/pdf.js              the report as a one-page PDF
 src/orders.js           order life cycle and status history
 src/payments.js         crypto quotes, Stripe, bank transfer
+src/accounts.js         customer accounts, two-step sign-in, account emails
 src/mail.js             email templates and outbox
-src/routes/             site.js, checkout.js, verify.js, admin.js
-src/views/              Nunjucks templates
-public/                 css, js, images
-tests/run.mjs           end-to-end checks
+src/routes/             site.js, checkout.js, verify.js, account.js, admin.js
+src/views/              Nunjucks templates (partials/sheet.njk is the report sheet)
+public/css/             site.css, account.css, doc.css (report), admin.css, theme.css (palette)
+public/                 js, images, preview (design mockups)
+tests/run.mjs           end-to-end checks of the site
+tests/accounts.mjs      end-to-end checks of customer accounts
 ```
 
-## 13. Before opening the service
+## 14. Before opening the service
+
+- **Sample data and mockups.** Purge the sample reports (section 9) and delete `public/preview/`.
+- **Company details.** Pages, emails and PDFs say "Company details coming soon" until the Company section
+  under Settings is filled in.
 
 - **Legal review.** `/terms` and `/privacy` are working templates. Have them reviewed for your jurisdiction.
 - **Handling of samples.** Receiving, storing and analysing some of the substances in the catalog (anabolic

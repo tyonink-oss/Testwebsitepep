@@ -2,7 +2,7 @@
 {% import "admin/_macros.njk" as m %}
 {% block main %}
 {% call m.head('Settings', [['Admin', '/admin'], ['Settings', '']]) %}<nav class="jump" aria-label="Sections">{% for g in groups %}<a href="#{{ g.id }}">{{ g.title }}</a>{% endfor %}</nav>{% endcall %}
-<main class="apage" style="max-width:1080px">
+<main class="apage narrow">
   {{ m.errors(errors) }}
   <form method="post" action="/admin/settings" novalidate autocomplete="off" class="stack">
     <input type="hidden" name="_csrf" value="{{ csrf }}">

@@ -110,7 +110,7 @@ const EVENT = {
   analysis_complete: 'Analysis complete', certificate_issued: 'Report issued and signed', cancelled: 'Order cancelled', refunded: 'Order refunded',
 };
 // Notes the system writes by itself; anything else was typed by the laboratory for the customer.
-const AUTO_NOTES = new Set(['', 'Order placed', 'Marked as shipped by the customer', 'All certificates issued', 'Card payment']);
+const AUTO_NOTES = new Set(['', 'Order placed', 'Marked as shipped by the customer', 'All certificates issued', 'All reports issued', 'Card payment']);
 const COIN = { BTC: '₿', USDT: '₮', USDC: '$' };
 const shortDay = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const shortTime = (iso) => `${shortDay(iso)} · ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;

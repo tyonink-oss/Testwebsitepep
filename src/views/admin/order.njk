@@ -103,7 +103,7 @@
             <td class="nowrap">{{ e.created_at | datetime | replace(' UTC', '') }}</td>
             <td><a href="/admin/emails/{{ e.id }}">{{ e.subject }}</a>{% if e.error %}<div class="sub">{{ e.error }}</div>{% endif %}</td>
             <td>{{ m.mailstate(e.status) }}</td>
-            <td class="acts"><form method="post" action="/admin/emails/{{ e.id }}/resend"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/orders/{{ order.order_no }}"><button class="btn sm ghost" type="submit">Resend</button></form></td>
+            <td class="ract"><form method="post" action="/admin/emails/{{ e.id }}/resend"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/orders/{{ order.order_no }}"><button class="btn sm ghost" type="submit">Resend</button></form></td>
           </tr>{% endfor %}</tbody>
         </table></div>
         {% else %}<p class="pad muted">No message has been created for this order.</p>{% endif %}

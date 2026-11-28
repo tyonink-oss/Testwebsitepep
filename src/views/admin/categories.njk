@@ -13,7 +13,7 @@
           <td class="mono">{{ c.slug }}</td>
           <td class="num mono"><a href="/admin/tests?category={{ c.id }}">{{ c.n_tests }}</a></td>
           <td class="num mono">{{ c.sort }}</td>
-          <td class="acts"><form method="post" action="/admin/tests/categories/{{ c.id }}/delete" data-confirm="Delete the category &quot;{{ c.name }}&quot;? Its {{ c.n_tests }} tests stay in the catalog without a category."><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm danger" type="submit">Delete</button></form></td>
+          <td class="ract"><form method="post" action="/admin/tests/categories/{{ c.id }}/delete" data-confirm="Delete the category &quot;{{ c.name }}&quot;? Its {{ c.n_tests }} tests stay in the catalog without a category."><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm danger" type="submit">Delete</button></form></td>
         </tr>{% else %}<tr><td colspan="5" class="muted">No categories yet.</td></tr>{% endfor %}</tbody>
       </table></div>
     </section>

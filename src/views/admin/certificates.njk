@@ -11,7 +11,7 @@
       <tbody>{% for s in waiting %}<tr>
         <td class="mono">{{ s.sample_code }}</td><td><b>{{ s.test_name }}</b></td><td>{{ s.declared_amount or '—' }}</td>
         <td class="mono"><a href="/admin/orders/{{ s.order_no }}">{{ s.order_no }}</a></td><td>{{ m.status(s.status, labels, stt) }}</td>
-        <td class="acts"><a class="btn sm {% if s.status == 'analysis_complete' or s.hasDraft %}lime{% else %}ghost{% endif %}" href="/admin/certificates/new?sample={{ s.id }}">{% if s.hasDraft %}Continue report{% else %}Write report{% endif %}</a></td>
+        <td class="ract"><a class="btn sm {% if s.status == 'analysis_complete' or s.hasDraft %}lime{% else %}ghost{% endif %}" href="/admin/certificates/new?sample={{ s.id }}">{% if s.hasDraft %}Continue report{% else %}Write report{% endif %}</a></td>
       </tr>{% endfor %}</tbody>
     </table></div>
   </section>
@@ -28,7 +28,7 @@
         <td><b>{{ d.title or 'Untitled' }}</b><div class="sub mono">{{ d.public_id }}</div></td>
         <td>{{ 'Correction' if d.mode == 'revise' else 'Sample report' }}</td>
         <td class="nowrap">{{ d.updated_at | datetime }}</td>
-        <td class="acts"><a class="btn sm ghost" href="{{ d.href }}">Continue</a>
+        <td class="ract"><a class="btn sm ghost" href="{{ d.href }}">Continue</a>
           <form method="post" action="/admin/certificates/discard" data-confirm="Discard this draft? Everything typed into it is lost."><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ d.key }}"><input type="hidden" name="back" value="/admin/certificates"><button class="btn sm danger" type="submit">Discard</button></form></td>
       </tr>{% endfor %}</tbody>
     </table></div>
@@ -45,18 +45,18 @@
 
   {% if rows.length %}
   <section class="sec flush">
-    <div class="scrollx"><table class="tbl">
+    <div class="scrollx"><table class="tbl wide">
       <thead><tr><th>Report</th><th>Title</th><th>Result</th><th>Order</th><th>Status</th><th>Public results</th><th class="num">Rev.</th><th>Published</th><th></th></tr></thead>
       <tbody>{% for c in rows %}<tr>
         <td class="mono"><a href="/admin/certificates/{{ c.public_id }}">{{ c.public_id }}</a></td>
         <td><b>{{ c.title }}</b>{% if c.is_demo %} <span class="tag line">Sample report</span>{% endif %}{% if c.sample_code %}<div class="sub mono">{{ c.sample_code }}</div>{% endif %}</td>
         <td class="nowrap">{{ m.outcome(c.overall) }}{% if c.purity %} <span class="mono">{{ c.purity }}</span>{% endif %}</td>
-        <td class="mono">{% if c.order_no %}<a href="/admin/orders/{{ c.order_no }}">{{ c.order_no }}</a>{% else %}—{% endif %}</td>
+        <td class="mono">{% if c.order_link %}<a href="/admin/orders/{{ c.order_link }}">{{ c.order_link }}</a>{% elif c.order_no %}{{ c.order_no }}{% else %}—{% endif %}</td>
         <td>{% if c.status == 'revoked' %}<span class="tag bad">Revoked</span>{% else %}<span class="tag ok">Published</span>{% endif %}</td>
         <td>{% if c.is_public %}<span class="tag">Listed</span>{% else %}<span class="tag wait">Not listed</span>{% endif %}</td>
         <td class="num mono">{{ c.revs }}</td>
         <td class="nowrap">{{ c.created_at | date }}</td>
-        <td class="acts"><a class="more" href="/verify/{{ c.public_id }}" target="_blank" rel="noopener">Public page</a></td>
+        <td class="ract"><a class="more" href="/verify/{{ c.public_id }}" target="_blank" rel="noopener">Public page</a></td>
       </tr>{% endfor %}</tbody>
     </table></div>
   </section>

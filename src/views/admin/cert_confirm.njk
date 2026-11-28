@@ -10,7 +10,7 @@
     <h1>Check and publish <span class="chip">Not signed yet</span>{% if isDemo %} <span class="chip">Sample report</span>{% endif %}</h1>
     {% if d.mode == 'order' %}<div class="flowbar"><span class="done"><b>Sample received</b></span><i></i><span class="done"><b>Analysed</b></span><i></i><span class="done"><b>Write report</b></span><i></i><span class="cur"><b>Check and publish</b></span></div>{% endif %}
   </div>
-  <div class="aacts">
+  <div class="aacts dock">
     <a class="btn ghost hide-m" href="/admin/certificates/draft.pdf?key={{ d.key | urlencode }}" target="_blank" rel="noopener">{{ icon('file-text') }}Preview PDF</a>
     <a class="btn ghost" href="{{ editorUrl }}">{{ icon('pencil-line') }}Back to editing</a>
   </div>

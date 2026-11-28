@@ -3,7 +3,7 @@
 // when SMTP is configured (Admin > Settings or .env). Without SMTP the message stays readable in the admin.
 const nodemailer = require('nodemailer');
 const config = require('./config');
-const { get, all, run, now, settings } = require('./db');
+const { get, run, now, settings } = require('./db');
 const { money, fmtDate } = require('./util');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
