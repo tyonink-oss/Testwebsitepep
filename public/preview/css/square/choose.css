@@ -1,0 +1,14 @@
+@font-face { font-family: "Geist"; src: url("../../fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+body { margin: 0; font-family: "Geist", "Helvetica Neue", Arial, sans-serif; background: #f4f5f2; color: #0c0d0b; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; padding: 48px 20px 80px; }
+.lgw img { height: 34px; display: block; margin-bottom: 40px; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); font-weight: 600; letter-spacing: -.05em; margin: 0 0 8px; }
+h2 { font-size: .74rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: #7b7e77; margin: 38px 0 12px; }
+p { color: #474a44; margin: 0; font-size: 1.05rem; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.steps a { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 0px; background: #fff; border: 1px solid #dfe1d9; color: inherit; text-decoration: none; font-weight: 600; letter-spacing: -.015em; transition: border-color .2s, transform .2s; }
+.steps a:hover { border-color: #0c0d0b; transform: translateY(-2px); }
+.steps i { font-style: normal; min-width: 26px; height: 26px; border-radius: 0px; background: #0c0d0b; color: #c6f92c; display: grid; place-items: center; font-size: .76rem; flex: none; }
+.sw { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } .sw div { border-radius: 0px; border: 1px solid #dfe1d9; padding: 14px; height: 120px; display: flex; flex-direction: column; justify-content: flex-end; font-size: .84rem; font-weight: 600; } .sw small { font-family: ui-monospace, Menlo, monospace; font-weight: 400; font-size: .72rem; opacity: .7; }
+.lgs { display: grid; grid-template-columns: 1.4fr 1.4fr 1fr; gap: 8px; } .lgs div { border-radius: 0px; border: 1px solid #dfe1d9; background: #fff; min-height: 190px; display: grid; place-items: center; padding: 20px; } .lgs img { max-width: 78%; max-height: 90px; } .lgs .dk { background: #0c0d0b; border-color: #0c0d0b; }
+@media (max-width: 800px) { .steps { grid-template-columns: 1fr 1fr; } .sw { grid-template-columns: 1fr 1fr; } .lgs { grid-template-columns: 1fr; } }

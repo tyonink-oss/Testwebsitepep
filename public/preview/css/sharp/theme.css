@@ -1,0 +1,46 @@
+/* Colour and line options. Loaded last on every page.
+   Rule: two or three colours in total — ink, paper, and ONE calm accent. Red appears only on a failed result.
+   --accent      the accent on light surfaces (filled, with --on-accent text)
+   --lime        its light tint: used on dark surfaces and for subtle fills (name kept from the first palette) */
+:root, [data-accent="pine"] { --accent: #1f4d3f; --on-accent: #fff; --lime: #c7dbd0; --pass: #1f4d3f; --ink: #0d0f0e; --dark: #0d0f0e; --bg: #f4f5f2; --soft: #eceee9; --line: #dfe1da; }
+[data-accent="mono"] { --accent: #0c0c0c; --on-accent: #fff; --lime: #ffffff; --pass: #0c0c0c; --ink: #0c0c0c; --dark: #0c0c0c; --bg: #f5f5f4; --soft: #ececea; --line: #dededb; }
+[data-accent="navy"] { --accent: #1b2f5e; --on-accent: #fff; --lime: #c5d0ea; --pass: #1b2f5e; --ink: #0b101c; --dark: #0b101c; --bg: #f3f5f8; --soft: #e9ecf1; --line: #dbe0e8; }
+[data-accent="stone"] { --accent: #6b5637; --on-accent: #fff; --lime: #e3d7c1; --pass: #14130f; --ink: #14130f; --dark: #14130f; --bg: #f6f4ef; --soft: #edeae3; --line: #e0dcd2; }
+[data-accent="slate"] { --accent: #2f4858; --on-accent: #fff; --lime: #c8d6dd; --pass: #2f4858; --ink: #0e1316; --dark: #0e1316; --bg: #f3f5f6; --soft: #e9edef; --line: #dbe1e4; }
+:root { --green: var(--pass); --green-wash: var(--soft); --ok: var(--accent); --ok-wash: var(--soft); --d-ok: var(--accent); --d-wait: var(--ink); --d-bad: var(--ink); --d-run: #9a9d96; --red: #a3271b; --red-wash: #f6e4e1; }
+
+/* accent on light surfaces: filled, with light text */
+.btn.lime { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.hero h1 em::after { background: var(--accent); height: .07em; }
+.ring::after, .stage2 .ring2 { border-color: var(--accent); }
+.kick::before { background: var(--accent); border-color: var(--accent); } .howb .kick::before, .b.dark .kick::before { background: var(--lime); border-color: var(--lime); }
+.call::before { background: var(--accent); border-color: #fff; box-shadow: 0 0 0 1.5px var(--accent); }
+.cartb i { background: var(--accent); color: var(--on-accent); border-color: #fff; }
+.sp.cur i { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--accent); }
+.flowsteps .on i { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.readout .ttl::before { background: var(--lime); }
+.live, .pvhead b::before { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); } .readout .live, .stageid .live { background: var(--lime); box-shadow: 0 0 0 4px rgba(255, 255, 255, .14); } .stageid .live { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+.status .okb { background: var(--accent); } .pillok .ico, .call .ok .ico, .sigok .ico, .okline .ico, .at-r .pay small.ok .ico { color: var(--accent); } .sigok { color: var(--accent); }
+.steps a:hover { background: var(--lime); } .steps i { color: #fff; }
+.mk:hover { color: #fff; }
+.note.warn { border-color: var(--ink); }
+/* logo: accent square with a white check; inverted on dark */
+.lg-sq { fill: var(--accent); } .lg-ck { fill: #fff; } .lg-wd { fill: var(--ink); }
+.foot .lg-sq, .abar .lg-sq { fill: #fff; } .foot .lg-ck, .abar .lg-ck { fill: var(--accent); } .foot .lg-wd, .abar .lg-wd { fill: #fff; }
+/* outcome marks: crisp outlines; a fail is the only red on the site */
+.out { background: transparent; color: var(--pass); border: 1px solid currentColor; padding: 2px 8px; } .out.fail { background: var(--red); color: #fff; border-color: var(--red); } .out.info { color: var(--ink-2); }
+.vbox { background: var(--pass); } .verdict.fail .vbox { background: var(--red); }
+.sflag { background: transparent; border-color: var(--ink); }
+.rrow select.pass { color: var(--pass); } .stt.done::before { background: var(--accent); } .stt.pay::before, .stt.way::before, .stt.paid::before { background: var(--ink); } .stt.rep::before { background: var(--lime); }
+.chip.live { background: var(--accent); color: var(--on-accent); } .kp .go { background: var(--accent); color: var(--on-accent); } .abar nav a i { background: var(--lime); }
+.edge { background: var(--ink); }
+/* photographs lose their coloured light so they follow any accent */
+.howb .bgi, .tilek img.bgi, .auth-l img.bg { filter: grayscale(1) contrast(1.06); }
+/* crisp lines: hairlines in the ink colour for structure */
+.sheet { border-top-width: 3px; }
+
+/* the option switcher of the mockup */
+.optbar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 4px; background: #111; color: #fff; padding: 6px; border-radius: 4px; font: 500 12px/1 "Geist", Helvetica, Arial, sans-serif; box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .7); max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none; } .optbar::-webkit-scrollbar { display: none; }
+.optbar span { padding: 0 6px 0 8px; color: #9a9d96; white-space: nowrap; } .optbar a { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 3px; color: #d6d8d2; white-space: nowrap; } .optbar a.on { background: #fff; color: #111; } .optbar a i { width: 11px; height: 11px; border-radius: 50%; display: block; border: 1px solid rgba(255, 255, 255, .5); } .optbar .sep { width: 1px; height: 18px; background: #333; margin: 0 4px; flex: none; padding: 0; }
+.shot .optbar, .shot .mk { display: none !important; }
+@media print { .optbar { display: none !important; } }
