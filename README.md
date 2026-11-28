@@ -1,4 +1,4 @@
-# Daltonproof
+# Vialidated
 
 Website of an independent analytical testing laboratory. Customers order an analysis, send in a sample,
 follow the order by its ID and receive a signed certificate of analysis that anyone can verify.
@@ -124,7 +124,7 @@ The catalog (tests, categories, add-ons, prices, texts) is edited under **Tests*
 
 ## 8. Certificates: how they work, and what they do not prove
 
-- A certificate has an ID of the form `DP-XXXXXX-XXXX` (prefix configurable) and lives at `/verify/<ID>`.
+- A certificate has an ID of the form `VD-XXXXXX-XXXX` (prefix configurable) and lives at `/verify/<ID>`.
 - When issued, the record is serialised to canonical JSON, hashed with SHA-256 and signed with Ed25519.
   The private key is created on the first start in `data/keys/certificate-signing-key.pem`. **Back it up.**
 - Each revision stores the hash of the previous one. Database triggers reject any UPDATE or DELETE on issued
