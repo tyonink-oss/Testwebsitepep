@@ -106,8 +106,9 @@
 
   // Result rows. The same rules as certs.summarise() on the server.
   var PURITY = /^\s*((rp-)?hplc\s+|uv\s+)?purity\b/i, CONTENT = /^\s*(content|quantity|amount|assay|concentration|potency)\b/i, IDENTITY = /^\s*identity\b/i, VALUE = /^(\d+(?:\.\d+)?)\s*(.*)$/;
+  function headline(v) { var t = v.split(/,\s|;|\s\(/)[0].trim() || v.trim(); return t.length > 22 ? t.slice(0, 21).replace(/\s+\S*$/, '') + '…' : t; }
   function tile(rows, re) {
-    var hit = rows.filter(function (r) { return re.test(r.test) && r.result; }).map(function (r) { return r.result; });
+    var hit = rows.filter(function (r) { return re.test(r.test) && r.result; }).map(function (r) { return headline(r.result); });
     if (hit.length <= 1) return hit[0] || '';
     var parts = hit.map(function (v) { return VALUE.exec(v); });
     if (parts.every(function (m) { return m && m[2] === parts[0][2]; })) {
@@ -144,7 +145,8 @@
     var id = rows.filter(function (r) { return IDENTITY.test(r.test) && r.result; })[0];
     var identified = id ? id.result.split(',')[0].trim().slice(0, 32) : '';
     setAll('verdict_title', ok ? 'PASS' : 'FAIL');
-    setAll('verdict_text', ok ? 'All results within specification.' : fails + ' result' + (fails === 1 ? '' : 's') + ' outside specification.');
+    var info = rows.filter(function (r) { return r.outcome === 'INFO'; }).length;
+    setAll('verdict_text', !ok ? fails + ' result' + (fails === 1 ? '' : 's') + ' outside specification.' : !info ? 'All results within specification.' : info === rows.length ? 'All results reported for information only; no specification applied.' : 'All specified results within specification; ' + info + ' reported for information only.');
     setAll('t_purity', purity); setAll('t_content', content); setAll('t_methods', methods.join(', '));
     $$('[data-b="t_identity"]', sheet).forEach(function (n) { n.textContent = identified; });
     $$('[data-if="t_identity"]', sheet).forEach(function (n) { n.hidden = !(identified && (!purity || !content)); });

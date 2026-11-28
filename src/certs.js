@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const config = require('./config');
 const { get, all, run, tx, now, setting, settings, audit } = require('./db');
-const { canonicalJson, newCertId, sha256, mulberry32, seedFrom } = require('./util');
+const { canonicalJson, newCertId, sha256, mulberry32, seedFrom, randomChars } = require('./util');
 const qr = require('./qr');
 const { sheetTrace } = require('./chromatogram');
 
@@ -64,10 +64,13 @@ const PURITY_ROW = /^\s*((rp-)?hplc\s+|uv\s+)?purity\b/i;
 const CONTENT_ROW = /^\s*(content|quantity|amount|assay|concentration|potency)\b/i;
 const IDENTITY_ROW = /^\s*identity\b/i;
 const VALUE = /^(\d+(?:\.\d+)?)\s*(.*)$/;
+// A tile shows the value, not the sentence around it: "99.40 % (area normalisation)" -> "99.40 %",
+// "Not quantified, below the LOQ" -> "Not quantified". Whatever remains is kept short.
+const headline = (v) => { const t = String(v).split(/,\s|;|\s\(/)[0].trim() || String(v).trim(); return t.length > 22 ? `${t.slice(0, 21).replace(/\s+\S*$/, '')}…` : t; };
 // One headline value from the rows that match: the value itself, the range of several values in the same
 // unit ("98.61–99.12 %"), or a count. public/js/admin.js mirrors this for the live preview.
 function tileValue(rows, re) {
-  const hit = rows.filter((r) => re.test(r.test) && r.result).map((r) => r.result.trim());
+  const hit = rows.filter((r) => re.test(r.test) && r.result).map((r) => headline(r.result));
   if (hit.length <= 1) return hit[0] || '';
   const parts = hit.map((v) => VALUE.exec(v));
   if (parts.every((m) => m && m[2] === parts[0][2])) {
@@ -185,6 +188,11 @@ function rowsFromMeasurements(R, hplc) {
 // report: { title, order_no, task_no, d_ordered, d_received, d_analysed, d_issued, client, substance, declared_amount,
 //           sample, manufacturer, batch, description, requested, rows[], comments, analyst, analyst_role, hplc }
 const titleFor = (facts) => `${facts.substance || facts.test || 'Sample'}${facts.declared_amount ? ` (${facts.declared_amount})` : ''}`;
+// The order ID is the key to an order (and to attaching it to an account), so a report never carries it:
+// not as the order number, not as a sample code derived from it (ORD-XXXXX-1). Reports issued before
+// this rule keep what they were signed with.
+const ORDER_ID = /\bORD-[0-9A-Z]{5}\b/i;
+const noOrderId = (v) => (ORDER_ID.test(v) ? '' : v);
 
 function buildPayload({ publicId, revision, prevHash, issuedAt, isDemo, changeNote, facts, report }) {
   const rows = normaliseRows(report.rows);
@@ -197,7 +205,7 @@ function buildPayload({ publicId, revision, prevHash, issuedAt, isDemo, changeNo
     declared_amount: declared,
     lot: report.batch !== undefined ? line(report.batch, 60) : (facts.lot || ''),
     manufacturer: report.manufacturer !== undefined ? line(report.manufacturer, 120) : (facts.manufacturer || ''),
-    sample_code: facts.sample_code || '', order_ref: facts.order_ref || '', received_on: received, analysed_on: analysed,
+    sample_code: noOrderId(facts.sample_code || ''), received_on: received, analysed_on: analysed,
     label: line(report.sample, 200) || titleFor({ substance, declared_amount: declared }),
     description: para(report.description, 600),
   };
@@ -212,7 +220,7 @@ function buildPayload({ publicId, revision, prevHash, issuedAt, isDemo, changeNo
     sample_record: !!isDemo,
     change_note: changeNote || '',
     title: line(report.title, 120) || titleFor(sample),
-    numbers: { report: publicId, order: line(report.order_no, 40) || sample.order_ref, task: line(report.task_no, 40), verification_key: publicId },
+    numbers: { report: publicId, order: noOrderId(line(report.order_no, 40)), task: noOrderId(line(report.task_no, 40)), verification_key: publicId },
     dates: { ordered: day(report.d_ordered), received, analysed, issued: day(report.d_issued) || String(issuedAt).slice(0, 10) },
     client: line(report.client, 120) || DEFAULT_CLIENT,
     sample,
@@ -270,6 +278,18 @@ function appendRevision(certId, payloadObj, note) {
   return hash;
 }
 
+// The laboratory's own number for an order sample (S-XXXXXX): what a report prints as its sample code.
+// Random, so nothing leads from it back to the order. Given out the first time it is asked for.
+function labNumber(sampleId) {
+  const s = get('SELECT lab_no FROM order_samples WHERE id = ?', sampleId);
+  if (!s) return '';
+  if (s.lab_no) return s.lab_no;
+  let no;
+  do { no = `S-${randomChars(6)}`; } while (get('SELECT 1 AS x FROM order_samples WHERE lab_no = ?', no));
+  run("UPDATE order_samples SET lab_no = ? WHERE id = ? AND lab_no = ''", no, sampleId);
+  return get('SELECT lab_no FROM order_samples WHERE id = ?', sampleId).lab_no;
+}
+
 // Sample facts for a report, taken from the order sample and its test.
 function sampleFromOrder(sampleId, dates = {}) {
   const s = get('SELECT s.*, o.order_no FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.id = ?', sampleId);
@@ -278,7 +298,7 @@ function sampleFromOrder(sampleId, dates = {}) {
   const received = get("SELECT at FROM order_events WHERE order_id = ? AND status = 'received' ORDER BY id DESC LIMIT 1", s.order_id);
   return {
     substance: dates.substance || s.test_name, test: s.test_name, cas: t ? t.cas : '', formula: t ? t.formula : '', mol_weight: t ? t.mol_weight : null,
-    declared_amount: s.declared_amount, lot: s.lot, manufacturer: s.manufacturer, sample_code: s.sample_code, order_ref: s.order_no,
+    declared_amount: s.declared_amount, lot: s.lot, manufacturer: s.manufacturer, sample_code: labNumber(s.id),
     received_on: dates.received_on || (received ? received.at.slice(0, 10) : ''), analysed_on: dates.analysed_on || now().slice(0, 10),
   };
 }
@@ -294,7 +314,7 @@ function issueCertificate({ sampleId = null, sample = null, report = null, input
     if (!id) do { id = newCertId(prefix); } while (get('SELECT 1 AS x FROM certificates WHERE public_id = ?', id));
     const at = issuedAt || now();
     const info = run('INSERT INTO certificates (public_id, sample_id, status, is_demo, is_public, created_at) VALUES (?,?,?,?,?,?)', id, sampleId, 'active', isDemo ? 1 : 0, isPublic ? 1 : 0, at);
-    const content = report || reportFromMeasurements(input, facts, { order_no: facts.order_ref, task_no: facts.sample_code });
+    const content = report || reportFromMeasurements(input, facts, { task_no: facts.sample_code });
     const payload = buildPayload({ publicId: id, revision: 1, prevHash: null, issuedAt: at, isDemo, changeNote: '', facts, report: content });
     appendRevision(Number(info.lastInsertRowid), payload, 'Initial issue');
     return id;
@@ -309,7 +329,7 @@ function reviseCertificate({ publicId, report = null, input = null, note, dates 
     if (cert.status === 'revoked') throw new Error('A revoked certificate cannot be revised');
     const last = get('SELECT * FROM cert_revisions WHERE certificate_id = ? ORDER BY rev DESC LIMIT 1', cert.id);
     const prev = JSON.parse(last.payload);
-    const facts = { ...prev.sample, ...(dates || {}) };
+    const facts = { ...prev.sample, ...(cert.sample_id ? { sample_code: labNumber(cert.sample_id) || prev.sample.sample_code } : {}), ...(dates || {}) };
     const before = reportFromPayload(prev);
     const content = report || reportFromMeasurements(input, facts, { ...before, d_received: facts.received_on || before.d_received, d_analysed: facts.analysed_on || before.d_analysed });
     const payload = buildPayload({ publicId, revision: last.rev + 1, prevHash: last.hash, issuedAt: now(), isDemo: !!cert.is_demo, changeNote: note || '', facts, report: { ...content, d_issued: content.d_issued || before.d_issued } });
@@ -358,7 +378,15 @@ const sheetDate = (iso) => {
   const d = new Date(String(iso).length === 10 ? `${iso}T00:00:00Z` : iso);
   return isNaN(d) ? String(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 };
-const verdictText = (s) => (s.overall === 'PASS' ? 'All results within specification.' : `${s.fails} result${s.fails === 1 ? '' : 's'} outside specification.`);
+// Rows marked INFO have no specification, so a pass says what it covers. public/js/admin.js mirrors this.
+function verdictText(s, rows = []) {
+  if (s.overall !== 'PASS') return `${s.fails} result${s.fails === 1 ? '' : 's'} outside specification.`;
+  const info = rows.filter((r) => r.outcome === 'INFO').length;
+  if (!info) return 'All results within specification.';
+  return info === rows.length ? 'All results reported for information only; no specification applied.' : `All specified results within specification; ${info} reported for information only.`;
+}
+// A sentence as typed, ending in exactly one full stop (or its own ! or ?).
+const sentence = (v) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return !t || /[.!?…]["'”’)\]]?$/.test(t) ? t : `${t}.`; };
 
 // Everything the report sheet prints, as one flat object, for any stored payload or an unsaved draft.
 // The web page, the editor preview and the PDF all draw from this and nothing else.
@@ -377,7 +405,7 @@ function sheetModel(data, { isSample } = {}) {
     client: r.client || DEFAULT_CLIENT, sample: r.sample || r.title, manufacturer: r.manufacturer || 'Not stated by the client', batch: r.batch || 'Not stated',
     substance: r.substance || '', declared_amount: r.declared_amount || '', sample_code: (data.sample && data.sample.sample_code) || '',
     description: r.description || '', requested: r.requested || '',
-    rows, overall: s.overall, fails: s.fails, verdict_title: s.overall, verdict_text: verdictText(s),
+    rows, overall: s.overall, fails: s.fails, verdict_title: s.overall, verdict_text: verdictText(s, rows),
     t_purity: s.purity, t_content: s.content, t_identity: s.identified, t_methods: s.methods.join(', '),
     // The strip next to the result shows purity and content; a report without them (an ID-only test)
     // names what was identified instead. A cell without a value is not shown.
@@ -397,7 +425,8 @@ const verifyUrlOf = (id) => `${config.BASE_URL}/verify/${id}`;
 //   draft | valid | invalid | revoked | superseded
 function sheetView(data, { cert = null, rev = null, latest = null, draft = false, open = false } = {}) {
   const S = settings();
-  const m = sheetModel(data, { isSample: cert ? !!cert.is_demo : undefined });
+  // The signed flag decides; the unsigned column can only add the marking, never take it away.
+  const m = sheetModel(data, { isSample: !!data.sample_record || !!(cert && cert.is_demo) });
   const state = draft ? 'draft' : rev && !rev.valid ? 'invalid' : cert && cert.status === 'revoked' ? 'revoked' : rev && latest && rev.rev !== latest ? 'superseded' : 'valid';
   const tags = [];
   if (m.isSample) tags.push({ kind: '', text: 'Sample report' });
@@ -411,8 +440,15 @@ function sheetView(data, { cert = null, rev = null, latest = null, draft = false
     : { ok: true, kind: '', icon: 'shield-check', text: 'Digitally signed · valid' };
   const parts = ['Sample description', 'tests requested'].concat(m.hplc ? ['chromatogram'] : []).concat(['comments']);
   const verifyUrl = m.id ? verifyUrlOf(m.id) : '';
+  const revoked_on = state === 'revoked' ? sheetDate(cert.revoked_at) : '';
+  const revoke_reason = state === 'revoked' ? sentence(cert.revoke_reason) : '';
+  // What a copy that is not a current, valid report says about itself: on the PDF and on a printed page.
+  const notice = state === 'revoked' ? `This report was revoked${revoked_on ? ` on ${revoked_on}` : ''}. ${revoke_reason ? `Reason: ${revoke_reason} ` : ''}It must not be relied on.`
+    : state === 'invalid' ? 'The signature of this report did not verify when this copy was made. Do not rely on it.'
+    : state === 'superseded' ? `This is an earlier revision of the report. The current revision is at ${verifyUrl.replace(/^https?:\/\//, '')}.`
+    : state === 'draft' ? 'Draft: this report has not been signed or published. It is a preview for the laboratory only.' : '';
   return {
-    ...m, state, tags, signature, open,
+    ...m, state, tags, signature, open, revoked_on, revoke_reason, notice,
     brand: S.brand_name, company: companyLine(S), legal: LEGAL(S.brand_name),
     verifyUrl, verifyHost: `${config.BASE_URL.replace(/^https?:\/\//, '')}/verify`,
     qrSvg: verifyUrl ? qr.svg(verifyUrl, { fg: '#0c0d0b', bg: '#ffffff', quiet: 1 }) : '',
@@ -468,7 +504,7 @@ function reportDefaults(sampleId) {
   const today = now().slice(0, 10);
   const facts = { substance: s.test_name, declared_amount: s.declared_amount };
   return {
-    title: titleFor(facts), order_no: s.order_no, task_no: `#${String(s.id).padStart(5, '0')}`,
+    title: titleFor(facts), order_no: '', task_no: `#${String(s.id).padStart(5, '0')}`,
     d_ordered: s.ordered_at.slice(0, 10), d_received: lastEvent(s.order_id, 'received'),
     d_analysed: lastEvent(s.order_id, 'analysis_complete') || lastEvent(s.order_id, 'in_analysis') || today, d_issued: today,
     client: DEFAULT_CLIENT, substance: s.test_name, declared_amount: s.declared_amount || '', sample: titleFor(facts), manufacturer: s.manufacturer || '', batch: s.lot || '',
@@ -483,6 +519,9 @@ function validateReport(r, { revise = false, note = '' } = {}) {
   const errors = [];
   const rows = normaliseRows(r.rows);
   if (!line(r.title, 120)) errors.push('Enter the report title.');
+  for (const [k, label] of [['order_no', 'Order'], ['task_no', 'Task']]) {
+    if (ORDER_ID.test(String(r[k] || ''))) errors.push(`Clear the ${label} field: it holds an order ID. A report is public and the order ID opens the order, so it is never printed on a report.`);
+  }
   if (!rows.length) errors.push('Add at least one result row.');
   rows.forEach((x, i) => {
     if (!x.test) errors.push(`Result row ${i + 1} has no test name.`);
@@ -598,5 +637,5 @@ module.exports = {
   issueCertificate, reviseCertificate, revokeCertificate, setPublic, loadCertificate, buildPayload,
   sheetModel, sheetView, sheetDate, companyLine, reportFromPayload, reportDefaults, validateReport, skeletonRows, normaliseRows, summarise,
   normaliseResults, normaliseHplc, hasChromatogram, rowsFromMeasurements, verdictFor, sampleFromOrder, labelMg, titleFor,
-  sampleInput, samplePeaks, sampleReport, drafts,
+  sampleInput, samplePeaks, sampleReport, drafts, labNumber,
 };

@@ -201,6 +201,9 @@ addColumn('orders', 'user_id', 'INTEGER');                              // set w
 addColumn('orders', 'allow_public', 'INTEGER NOT NULL DEFAULT 0');      // customer agreed to list the result publicly
 addColumn('orders', 'is_demo', 'INTEGER NOT NULL DEFAULT 0');           // the example order: sample data, removed with the sample reports
 db.exec('CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)');
+// The laboratory's own sample number (S-XXXXXX), printed on reports in place of the order-derived sample code.
+addColumn('order_samples', 'lab_no', "TEXT NOT NULL DEFAULT ''");
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_samples_lab_no ON order_samples(lab_no) WHERE lab_no != ''");
 // Customer accounts: email verification, a pending change of address, and two-factor bookkeeping.
 addColumn('users', 'email_verified', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'verify_token_hash', "TEXT NOT NULL DEFAULT ''");    // sha256 of the emailed token, never the token itself
