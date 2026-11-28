@@ -217,7 +217,10 @@ function orderView(order, req) {
   const certIds = samples.filter((s) => s.cert).map((s) => s.cert.public_id);
   // Every report of the order, revoked ones and their replacements included: the history lists each revocation.
   const certRows = all('SELECT c.id, c.public_id, c.sample_id, c.status, c.created_at, c.revoked_at, c.revoke_reason FROM certificates c JOIN order_samples s ON s.id = c.sample_id WHERE s.order_id = ? ORDER BY c.id', order.id);
-  const firstIds = (at) => { const ids = certRows.filter((c) => c.created_at <= at).map((c) => c.public_id); return ids.length ? ids : certIds; };
+  // The reports that stood when the order completed: issued by then and not revoked by then.
+  const validAt = (c, at) => c.created_at <= at && !(c.status === 'revoked' && c.revoked_at && c.revoked_at <= at);
+  const firstIds = (at) => { const ids = certRows.filter((c) => validAt(c, at)).map((c) => c.public_id); return ids.length ? ids : certIds; };
+  const completedWith = new Set(events.filter((e) => e.status === 'certificate_issued').flatMap((e) => firstIds(e.at)));
   const detail = (e) => {
     if (e.status === 'awaiting_payment') return order.status === 'awaiting_payment' && payLabel(order) ? `Waiting for payment of ${payLabel(order)}` : summary;
     if (e.status === 'paid') return payLabel(order);
@@ -232,7 +235,8 @@ function orderView(order, req) {
   for (const c of certRows) {
     const reason = String(c.revoke_reason || '').trim().replace(/\.+$/, '');
     if (c.status === 'revoked' && c.revoked_at) history.push({ title: 'Report revoked', detail: c.public_id, note: reason ? `Reason: ${reason}.` : '', when: shortTime(c.revoked_at), at: c.revoked_at });
-    if (certRows.some((r) => r.sample_id === c.sample_id && r.id < c.id && r.status === 'revoked')) history.push({ title: 'Replacement report issued and signed', detail: c.public_id, note: '', when: shortTime(c.created_at), at: c.created_at });
+    // a replacement has an entry of its own unless the completion entry already names it
+    if (!completedWith.has(c.public_id) && certRows.some((r) => r.sample_id === c.sample_id && r.id < c.id && r.status === 'revoked')) history.push({ title: 'Replacement report issued and signed', detail: c.public_id, note: '', when: shortTime(c.created_at), at: c.created_at });
   }
   history.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));        // newest first; events of the same moment keep their order
   const todo = ended ? [] : [['paid', 'Payment confirmed'], ['received', 'Sample received at the lab'], ['certificate_issued', 'Report issued']]

@@ -4,7 +4,11 @@
 {% call m.head('Write report', [['Orders', '/admin/orders'], [order.order_no, '/admin/orders/' ~ order.order_no], ['New report', '']]) %}{% endcall %}
 <main class="apage narrow tight">
   <section class="sec">
-    <header><h2>{{ sample.test_name }}</h2><small class="mono">{{ sample.sample_code }}</small></header>
+    <header><h2>{{ sample.test_name }}</h2></header>
+    <dl class="kv" style="margin-bottom:14px">
+      <dt>Sample code</dt><dd class="mono">{{ sample.sample_code }}<small>Written on the vial or its bag by the customer</small></dd>
+      {% if sample.lab_no %}<dt>Lab no.</dt><dd class="mono">{{ sample.lab_no }}<small>Kept with the sample; printed on the report as “Sample no.”</small></dd>{% endif %}
+    </dl>
     <p style="font-size:.92rem;color:var(--ink-2);margin-bottom:14px">No report has been started for this sample yet. Starting it reserves the Report ID and opens the editor; nothing is published before you sign it.{% if isDemo %} The sample belongs to the example order, so its report is a sample report.{% endif %}</p>
     <div class="savebar">{{ m.writeReport(sample.id, false, csrf, 'btn lime', 'Write report', 'file-pen-line') }}<a class="btn ghost" href="/admin/orders/{{ order.order_no }}">Back to the order</a></div>
   </section>

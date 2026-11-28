@@ -93,6 +93,9 @@ img, svg { display: block; max-width: 100%; } a { color: inherit; text-decoratio
   .dates > div { padding: 5px 8px 5px 0; }
 }
 @media (max-width: 760px) { .rtop { display: none; } .rwrap { padding: 6px 6px 50px; } .rbar { margin: 0 2px 6px; } }
+/* in-page targets ("Skip to the report") and focused controls stop below the sticky header, which is 61 px tall */
+#sheet, :where(.rwrap [id], .rwrap a, .rwrap button, .rwrap summary, .rwrap input, .rwrap [tabindex]) { scroll-margin-top: 72px; }
+@media (max-width: 760px) { #sheet, :where(.rwrap [id], .rwrap a, .rwrap button, .rwrap summary, .rwrap input, .rwrap [tabindex]) { scroll-margin-top: 6px; } }
 
 .sh-no { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; } .sh-no .sflag { margin-left: 0; }
 @container sheet (max-width: 760px) { .kv .w { grid-column: 1 / -1; } .kv dd { -webkit-line-clamp: 2; } .sh-side { gap: 7px; } }

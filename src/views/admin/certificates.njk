@@ -9,7 +9,7 @@
     <div class="scrollx"><table class="tbl">
       <thead><tr><th>Sample</th><th>Test</th><th>Declared</th><th>Order</th><th>Stage</th><th></th></tr></thead>
       <tbody>{% for s in waiting %}<tr>
-        <td class="mono">{{ s.sample_code }}</td><td><b>{{ s.test_name }}</b></td><td>{{ s.declared_amount or '—' }}</td>
+        <td class="mono">{{ s.sample_code }}{% if s.lab_no %}<div class="sub" title="Laboratory number, printed on the report as Sample no.">lab no. {{ s.lab_no }}</div>{% endif %}</td><td><b>{{ s.test_name }}</b></td><td>{{ s.declared_amount or '—' }}</td>
         <td class="mono"><a href="/admin/orders/{{ s.order_no }}">{{ s.order_no }}</a></td><td>{{ m.status(s.status, labels, stt, s.status == 'certificate_issued') }}</td>
         <td class="ract">{{ m.writeReport(s.id, s.hasDraft, csrf, 'btn sm ' ~ ('lime' if (s.status == 'analysis_complete' or s.hasDraft) else 'ghost'), 'Continue report' if s.hasDraft else 'Write report') }}</td>
       </tr>{% endfor %}</tbody>

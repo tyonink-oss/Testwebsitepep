@@ -52,24 +52,38 @@ function drawLogo(doc, x, y, height, brand) {
 }
 
 // ---- text ---------------------------------------------------------------------------------
-// The embedded faces are Latin subsets. A character the mono face lacks (≤ ≥) is set in the sans face; Greek
-// letters and arrows are written out (SPELL); anything else the Geist faces lack is set in a fallback face:
-// first the other Geist Mono subsets in node_modules (Latin Extended, Cyrillic, Vietnamese), then fonts the
-// system has (DejaVu Sans for Greek capitals and mathematical signs, a CJK face). A character no face has is
-// written as its code point ("[U+6F22]") and the footer says so: the PDF never shows a box or a "?".
-const SPELL = { 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta', 'Δ': 'delta ', 'μ': 'µ', '′': "'", '″': '"', '−': '-', '‑': '-', ' ': ' ', ' ': ' ', '→': '->', '←': '<-', '⁺': '+', '⁻': '-', 'ε': 'epsilon', 'ζ': 'zeta', 'η': 'eta', 'θ': 'theta', 'ι': 'iota', 'κ': 'kappa', 'ν': 'nu', 'ξ': 'xi', 'ρ': 'rho', 'σ': 'sigma', 'τ': 'tau', 'υ': 'upsilon', 'φ': 'phi', 'χ': 'chi', 'ψ': 'psi', 'ω': 'omega', 'Σ': 'Sigma', 'Φ': 'Phi', 'Ψ': 'Psi', 'Γ': 'Gamma', 'Θ': 'Theta', 'Π': 'Pi', 'Ξ': 'Xi', '⇒': '=>', '⇐': '<=', '⇔': '<=>', '✓': 'yes', '✗': 'no', '℃': '°C' };
+// The embedded faces are Latin subsets. A character the mono face lacks (≤ ≥) is set in the sans face; anything
+// else the Geist faces lack is set in a fallback face: first the other Geist Mono subsets in node_modules (Latin
+// Extended, Cyrillic, Vietnamese), then fonts the system has (DejaVu Sans for Greek, arrows and mathematical signs,
+// Noto Sans CJK or WenQuanYi Zen Hei for Chinese, Japanese and Korean; the Docker image installs DejaVu and
+// WenQuanYi; bold text takes DejaVu Sans Bold). A Greek word is set in one face throughout. Only a character that
+// no face has is replaced: Greek letters, arrows and a few signs are written out (SPELL: "alpha", "->"), anything
+// else is written as its code point ("[U+6F22]") and the footer says so. The PDF never shows a box or a "?".
+// A thin or narrow space and a non-breaking hyphen are always set as the space and hyphen of the face.
+const PLAIN = { '\u2009': ' ', '\u202f': '\u00a0', '\u2010': '-', '\u2011': '-' };
+const GREEK = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma sigma tau upsilon phi chi psi omega'.split(' ');
+const SPELL = {
+  // α to ω (with the final ς) and Α to Ω; a letter with an accent is spelt as its base letter (see spell)
+  ...Object.fromEntries(GREEK.map((name, i) => [String.fromCodePoint(0x3b1 + i), name])),
+  ...Object.fromEntries(GREEK.filter((_, i) => i !== 17).map((name, i) => [String.fromCodePoint(0x391 + i + (i > 16 ? 1 : 0)), name[0].toUpperCase() + name.slice(1)])),
+  'Δ': 'delta ', 'μ': 'µ', 'ϑ': 'theta', 'ϕ': 'phi', 'ϵ': 'epsilon',
+  '→': '->', '←': '<-', '↔': '<->', '⇒': '=>', '⇐': '<=', '⇔': '<=>', '⁺': '+', '⁻': '-', '✓': 'yes', '✗': 'no', '℃': '°C',
+};
+const spell = (ch) => SPELL[ch] ?? SPELL[ch.normalize('NFD').charAt(0)];
 const FALLBACKS = [
   ...['latin-ext', 'cyrillic', 'cyrillic-ext', 'vietnamese'].map((subset) => ({ file: path.join(FONT_DIR, `geist-mono/files/geist-mono-${subset}-500-normal.woff`) })),
-  { file: '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf' },
+  { file: '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', boldFile: '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf' },
   { file: '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', family: 'NotoSansCJKsc-Regular' },
   { file: '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc', family: 'WenQuanYiZenHei' },
   { file: '/usr/share/fonts/truetype/wqy/wqy-microhei.ttc', family: 'WenQuanYiMicroHei' },
-].filter((f) => fs.existsSync(f.file)).map((f, i) => ({ ...f, name: `fallback${i}` }));
+].filter((f) => fs.existsSync(f.file)).map((f, i) => ({ ...f, name: `fallback${i}`, bold: f.boldFile && fs.existsSync(f.boldFile) ? `fallback${i}b` : '' }));
+// Every fallback face by name, with its bold twin where the system has one (for the bold title and labels).
+const FALLBACK_FILES = new Map(FALLBACKS.flatMap((f) => [[f.name, { file: f.file, family: f.family }]].concat(f.bold ? [[f.bold, { file: f.boldFile }]] : [])));
 // Which characters a face has, read with pdfkit's own font reader; each file is opened once, when first needed.
 const FACES = new Map();
 function face(name) {
   if (!FACES.has(name)) {
-    const fb = FALLBACKS.find((f) => f.name === name);
+    const fb = FALLBACK_FILES.get(name);
     let f = null;
     try { f = require('fontkit').openSync(fb ? fb.file : FONTS[name], fb && fb.family); } catch { /* treated as a face without glyphs */ }
     FACES.set(name, f && f.hasGlyphForCodePoint ? f : null);
@@ -83,13 +97,28 @@ function faceFor(font, ch) {
   const alt = font === 'mono' ? 'medium' : 'mono';
   if (hasGlyph(alt, ch)) return alt;
   const fb = FALLBACKS.find((f) => hasGlyph(f.name, ch));
-  return fb ? fb.name : '';
+  return fb ? boldOf(font, fb, ch) : '';
+}
+// Bold text takes the bold twin of a fallback face when there is one that has the character.
+const boldOf = (font, fb, ...chars) => (font === 'bold' && fb.bold && chars.every((ch) => hasGlyph(fb.bold, ch)) ? fb.bold : fb.name);
+// A Greek word is one unit: set in one face that has all of its letters (Geist has a few, such as λ and Ω, DejaVu
+// has them all), and written out letter by letter only when no face has every one of them, never half and half.
+const GREEK_WORD = /[\u0370-\u03ff\u1f00-\u1fff]+/gu;
+const isGreekWord = (part) => /^[\u0370-\u03ff\u1f00-\u1fff]+$/u.test(part);
+function wordFace(font, word) {
+  const chars = Array.from(word);
+  const own = [font, font === 'mono' ? 'medium' : 'mono'].find((name) => chars.every((ch) => hasGlyph(name, ch)));
+  if (own) return own;
+  const fb = FALLBACKS.find((f) => chars.every((ch) => hasGlyph(f.name, ch)));
+  return fb ? boldOf(font, fb, ...chars) : '';
 }
 function clean(doc, value) {
-  let s = String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '');
-  s = Array.from(s).map((ch) => SPELL[ch] ?? ch).join('');
-  return Array.from(s).map((ch) => {
-    if (faceFor('sans', ch)) return ch;
+  const s = Array.from(String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ''), (c) => PLAIN[c] ?? c).join('')
+    .replace(GREEK_WORD, (word) => (wordFace('sans', word) ? word : Array.from(word, (ch) => spell(ch) ?? ch).join('')));
+  return Array.from(s, (ch) => {
+    if (faceFor('sans', ch)) return ch;                             // a face has it: set as typed
+    const spelt = spell(ch);
+    if (spelt !== undefined) return spelt;
     doc._codePoints = true;                                       // the footer explains the codes
     return `[U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`;
   }).join('');
@@ -97,10 +126,11 @@ function clean(doc, value) {
 // Splits cleaned text into runs of one face each.
 function runsOf(s, font) {
   const runs = [];
-  for (const ch of s) {
-    const f = faceFor(font, ch) || font;
-    const last = runs[runs.length - 1];
-    if (last && last.face === f) last.text += ch; else runs.push({ face: f, text: ch });
+  const add = (f, text) => { const last = runs[runs.length - 1]; if (last && last.face === f) last.text += text; else runs.push({ face: f, text }); };
+  for (const part of s.split(/([\u0370-\u03ff\u1f00-\u1fff]+)/u)) {
+    const whole = part && isGreekWord(part) ? wordFace(font, part) : '';
+    if (whole) add(whole, part);
+    else for (const ch of part) add(faceFor(font, ch) || font, ch);
   }
   return runs;
 }
@@ -401,7 +431,7 @@ function watermark(doc, R) {
 function compose(R, density) {
   const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: true, bufferPages: true, info: { Title: `Test report ${R.report_no || 'draft'}`, Author: R.brand, Subject: R.title, Keywords: R.vkey || '' } });
   for (const [name, file] of Object.entries(FONTS)) doc.registerFont(name, file);
-  for (const f of FALLBACKS) doc.registerFont(f.name, f.file, f.family);
+  for (const [name, f] of FALLBACK_FILES) doc.registerFont(name, f.file, f.family);
   const ctx = { d: density, next() { doc.addPage({ size: 'A4', margin: 0 }); doc.rect(M, 34, FULL, 2).fill(C.ink); return 48; } };
   let y = 34;
   for (const section of SECTIONS) y = section(doc, R, y, ctx);

@@ -49,6 +49,21 @@ function createOrder({ email, notes, lines, subtotal, pay, userId = null, orderN
   });
 }
 
+// The laboratory's own number for an order sample (S-XXXXXX), printed on its report as "Sample no.". Random, so
+// nothing leads from it back to the order. Every sample gets one when its order is marked received (applyStatus);
+// a sample of an order received before that rule gets it the first time it is asked for.
+function labNumber(sampleId) {
+  const s = get('SELECT lab_no FROM order_samples WHERE id = ?', sampleId);
+  if (!s) return '';
+  if (s.lab_no) return s.lab_no;
+  let no;
+  do { no = `S-${randomChars(6)}`; } while (get('SELECT 1 AS x FROM order_samples WHERE lab_no = ?', no));
+  run("UPDATE order_samples SET lab_no = ? WHERE id = ? AND lab_no = ''", no, sampleId);
+  return get('SELECT lab_no FROM order_samples WHERE id = ?', sampleId).lab_no;
+}
+// The statuses at which the samples are in the laboratory's hands, or were: from "received" on.
+const RECEIVED = FLOW.slice(FLOW.indexOf('received'));
+
 function samplesOf(orderId) {
   return all('SELECT * FROM order_samples WHERE order_id = ? ORDER BY id', orderId).map((s) => {
     let addons = []; try { addons = JSON.parse(s.addons); } catch { /* shown without add-ons */ }
@@ -71,6 +86,8 @@ function applyStatus(orderId, status, { actor = 'system', ip = '', note = '', re
     if (status === 'paid' && reference) run('UPDATE orders SET pay_reference = ? WHERE id = ?', reference, orderId);
     if (status === 'in_transit' && (carrier || tracking)) run('UPDATE orders SET inbound_carrier = ?, inbound_tracking = ? WHERE id = ?', carrier || '', tracking || '', orderId);
     run('INSERT INTO order_events (order_id, status, at, note) VALUES (?,?,?,?)', orderId, status, when, String(note || '').slice(0, 300));
+    // the samples are logged in: each gets its laboratory number now (also when "received" was skipped)
+    if (RECEIVED.includes(status)) for (const s of all("SELECT id FROM order_samples WHERE order_id = ? AND lab_no = ''", orderId)) labNumber(s.id);
     audit(actor, `order.${status}`, 'order', order.order_no, reference || tracking || note || '', ip);
   });
   return { order: get('SELECT * FROM orders WHERE id = ?', orderId), changed: true };
@@ -95,4 +112,4 @@ async function syncCertificateStatus(orderId, actor = 'system', ip = '') {
   return order;
 }
 
-module.exports = { FLOW, LABELS, STATUSES, allowed, normalizeOrderNo, createOrder, samplesOf, eventsOf, applyStatus, setStatus, syncCertificateStatus, exampleOrderNo };
+module.exports = { FLOW, LABELS, STATUSES, RECEIVED, allowed, normalizeOrderNo, createOrder, samplesOf, eventsOf, applyStatus, setStatus, syncCertificateStatus, exampleOrderNo, labNumber };

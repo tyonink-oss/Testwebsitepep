@@ -48,7 +48,7 @@
           <img src="/static/img/site/n-vial.jpg" alt="" width="52" height="52" loading="lazy">
           <div><b>{{ s.test_name }}{% if s.declared_amount %} · declared {{ s.declared_amount }}{% endif %}</b>
             <small>{% if s.addons.length %}Add-ons: {% for a in s.addons %}{{ a.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}No add-ons{% endif %}{% if s.lot %} · lot {{ s.lot }}{% endif %}{% if s.manufacturer %} · {{ s.manufacturer }}{% endif %} · {{ s.line_cents | money }}</small><br>
-            <span class="mono">{{ s.sample_code }}{% if s.activeCert %} · report <a class="lnk" href="/admin/certificates/{{ s.activeCert }}">{{ s.activeCert }}</a>{% elif s.cert and s.cert.status == 'revoked' %} · report {{ s.cert.public_id }} revoked{% elif s.hasDraft %} · draft saved{% endif %}</span></div>
+            <span class="mono">{{ s.sample_code }}{% if s.lab_no %} · <span title="Laboratory number, printed on the report as Sample no.">lab no. {{ s.lab_no }}</span>{% endif %}{% if s.activeCert %} · report <a class="lnk" href="/admin/certificates/{{ s.activeCert }}">{{ s.activeCert }}</a>{% elif s.cert and s.cert.status == 'revoked' %} · report {{ s.cert.public_id }} revoked{% elif s.hasDraft %} · draft saved{% endif %}</span></div>
           <div class="acts2">
             {% if s.activeCert %}<a class="btn sm ghost" href="/admin/certificates/{{ s.activeCert }}">View report</a>
             {% elif s.canCertify %}{{ m.writeReport(s.id, s.hasDraft, csrf, 'btn sm lime', 'Continue report' if s.hasDraft else ('Write replacement' if s.cert else 'Write report')) }}

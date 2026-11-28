@@ -3,7 +3,7 @@
 // form states over HTTP; the second part measures the rendered pages in Chromium when Playwright can be loaded
 // (it is not a dependency of the site; without it those checks are skipped and say so).
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
@@ -45,6 +45,16 @@ class Jar {
   }
 }
 
+// Runs a step with the application's own modules against the test database.
+function lab(code) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', `(async () => { ${code} })().catch((e) => { console.error(e); process.exit(1); });`], { cwd: ROOT, env: ENV });
+    let out = '', err = '';
+    child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { err += d; });
+    child.on('close', (status) => (status === 0 ? resolve(out.trim()) : reject(new Error('lab step failed: ' + err))));
+  });
+}
+
 // ---- start the app ------------------------------------------------------------------------
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], { cwd: ROOT, env: ENV, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
@@ -75,13 +85,20 @@ try {
 
   // ---- 2. markup ------------------------------------------------------------------------------
   const home = await (await fetch(BASE + '/')).text();
-  check('stylesheet and script versions are bumped on the site', /site\.css\?v=51/.test(home) && /theme\.css\?v=50/.test(home) && /site\.js\?v=51/.test(home));
+  check('stylesheet and script versions are bumped on the site', /site\.css\?v=52/.test(home) && /theme\.css\?v=52/.test(home) && /site\.js\?v=52/.test(home));
   const report = await (await fetch(BASE + '/verify/VD-DEMO-2025')).text();
-  check('the report page loads the new theme.css', /theme\.css\?v=50/.test(report));
+  check('the report page loads the new theme.css', /theme\.css\?v=52/.test(report) && /doc\.css\?v=52/.test(report) && /report\.js\?v=52/.test(report));
   const adminLogin = await (await fetch(BASE + '/admin/login')).text();
-  check('the admin loads the new theme.css', /theme\.css\?v=50/.test(adminLogin));
+  check('the admin loads the new theme.css', /theme\.css\?v=52/.test(adminLogin) && /admin\.css\?v=52/.test(adminLogin) && /admin\.js\?v=52/.test(adminLogin));
   const signinPage = await (await fetch(BASE + '/signin')).text();
-  check('the account pages load the new account.css and account.js', /account\.css\?v=51/.test(signinPage) && /account\.js\?v=51/.test(signinPage));
+  check('the account pages load the new account.css and account.js', /account\.css\?v=52/.test(signinPage) && /account\.js\?v=52/.test(signinPage));
+  const versions = readdirSync(path.join(ROOT, 'src/views'), { recursive: true }).filter((f) => f.endsWith('.njk'))
+    .flatMap((f) => [...readFileSync(path.join(ROOT, 'src/views', f), 'utf8').matchAll(/\.(?:css|js)\?v=(\d+)/g)].map((m) => `${f}:${m[1]}`));
+  check('every stylesheet and script in the templates carries one version, 52', versions.length >= 14 && versions.every((v) => v.endsWith(':52')), versions.filter((v) => !v.endsWith(':52')).join(', '));
+  // reg-9: a scroll that reaches the end of the menu stays in it; content-n8: the report page keeps targets below its header
+  check('reg-9: the height-capped menu contains its own scrolling', /\.mnav \{ max-height: calc\(100vh - 76px\); max-height: calc\(100dvh - 76px\); overflow-y: auto; overscroll-behavior: contain; \}/.test(site));
+  const doc = readFileSync(path.join(ROOT, 'public/css/doc.css'), 'utf8');
+  check('content-n8: the report page gives #sheet and in-page targets a scroll margin under its sticky header', /#sheet, :where\(\.rwrap \[id\][^{]*\{ scroll-margin-top: 72px; \}/.test(doc));
   check('visual-02: the menu button carries a menu and a close icon', /data-menu>[^<]*<svg class="ico ico-menu"[\s\S]*?<svg class="ico ico-x"/.test(home));
   const testsPage = await (await fetch(BASE + '/tests')).text();
   const mnav = (html) => (html.match(/<nav class="mnav"[\s\S]*?<\/nav>/) || [''])[0];
@@ -399,6 +416,76 @@ try {
           const t = await q.evaluate(() => { const nav = document.querySelector('.anav'), on = nav && nav.querySelector('.on'); if (!on) return null; const n = nav.getBoundingClientRect(), r = on.getBoundingClientRect(); return { scroll: nav.scrollLeft, inView: r.left >= n.left && r.right <= n.right }; });
           check(`rv-design-04: the current account tab is fully in view on ${u} at ${w}px${u === '/account' ? ', with the row unscrolled' : ''}`, !!sid && !!t && t.inView && (u !== '/account' || t.scroll === 0), JSON.stringify(t));
         }
+        await c2.close();
+      }
+    }
+
+    // ==== third round ====
+    // reg-9: a wheel over the open, height-capped menu scrolls the menu to its end and then stops there
+    {
+      const { ctx, p } = await open(1024, 420);
+      await p.goto(BASE + '/terms'); await p.click('[data-menu]'); await sleep(250);
+      const box = await p.locator('#mnav').boundingBox();
+      await p.mouse.move(box.x + box.width / 2, box.y + Math.min(100, box.height - 10));
+      const seen = [];
+      for (let i = 0; i < 3; i++) { await p.mouse.wheel(0, 100); await sleep(350); seen.push(await p.evaluate(() => ({ open: !document.querySelector('#mnav').hidden, top: document.querySelector('#mnav').scrollTop, y: scrollY }))); }
+      check('reg-9: wheeling past the end of the menu (1024 x 420) leaves the menu open and the page where it was', seen.every((x) => x.open && x.y === 0) && seen[seen.length - 1].top > 0, JSON.stringify(seen));
+      await ctx.close();
+    }
+    // content-n8: "Skip to the report" leaves the head of the report sheet below the sticky header of the report page
+    for (const [w, h] of [[1440, 800], [1024, 768], [768, 900], [390, 844]]) {
+      const { ctx, p } = await open(w, h);
+      await p.goto(BASE + '/verify/VD-DEMO-2025'); await p.evaluate(() => document.fonts.ready);
+      await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await sleep(350);
+      const m = await p.evaluate(() => { const top = document.querySelector('.rtop'); return { hash: location.hash, sheet: document.getElementById('sheet').getBoundingClientRect().top, hb: getComputedStyle(top).display === 'none' ? 0 : top.getBoundingClientRect().bottom }; });
+      check(`content-n8: "Skip to the report" shows the top of the sheet below the header at ${w}px`, m.hash === '#sheet' && m.sheet >= m.hb && m.sheet <= m.hb + 16, JSON.stringify(m));
+      await ctx.close();
+    }
+    // A customer with two finished orders (2 and 3 working days): the account and the home page show "2.5 working days"
+    const me = JSON.parse(await lab(`const a = require('./src/accounts'); const o = require('./src/orders'); const c = require('./src/certs'); const { get } = require('./src/db');
+      const u = a.createUser({ email: 'turn@example.test', name: 'Turn', password: 'a long sentence works' }); a.confirmEmail(u);
+      const test = get("SELECT * FROM tests WHERE slug = 'semaglutide'");
+      const day = 86400000, mon = Date.UTC(2026, 10, 16, 9), at = (d) => new Date(mon + d * day).toISOString();
+      for (const took of [2, 3]) {
+        const order = o.createOrder({ email: 'turn@example.test', notes: '', subtotal: test.price_cents, userId: u.id, pay: { method: 'crypto', asset: 'USDT', amount: (test.price_cents / 100 - took / 10).toFixed(2), address: 'T-test', network: 'TRC-20' },
+          lines: [{ test, addons: [], declared_amount: '5 mg', lot: '', manufacturer: '', line_cents: test.price_cents }] });
+        for (const [s, d] of [['paid', -2], ['received', 0], ['in_analysis', 0]]) o.applyStatus(order.id, s, { actor: 'test', at: at(d) });
+        c.issueCertificate({ sampleId: o.samplesOf(order.id)[0].id, input: { hplc_purity_pct: 99.3, peaks: [{ rt: 8.2, area_pct: 99.3, name: 'Semaglutide' }] }, issuedAt: at(took) });
+        o.applyStatus(order.id, 'certificate_issued', { actor: 'test', at: at(took) });
+      }
+      console.log(JSON.stringify({ turnaround: require('./src/store').liveStats().turnaround, account: a.overview(u.id).stats.turnaround }));`));
+    // reg-8: where the unit wraps below its figure, every caption of the read-out still sits on one line with the others
+    for (const w of [1440, 1100, 1024, 901, 390, 320]) {
+      const { ctx, p } = await open(w, 900);
+      await p.goto(BASE + '/'); await p.evaluate(() => document.fonts.ready);
+      const r = await p.evaluate(() => {
+        const cells = [...document.querySelectorAll('.readout > div:not(.ttl)')].map((c) => ({ top: c.getBoundingClientRect().top, v: c.querySelector('.v').innerText.replace(/\s+/g, ' '), vTop: c.querySelector('.v').getBoundingClientRect().top, k: c.querySelector('.k').getBoundingClientRect().bottom }));
+        const rows = {};
+        for (const c of cells) (rows[Math.round(c.top)] = rows[Math.round(c.top)] || []).push(c);
+        return { cells: cells.map((c) => c.v), rows: Object.values(rows).map((row) => ({ k: row.map((c) => Math.round(c.k)), v: row.map((c) => Math.round(c.vTop)) })) };
+      });
+      check(`reg-8: the read-out captions line up, and so do the figures, at ${w}px`, me.turnaround === 2.5 && r.cells.includes('2.5 working days') && r.rows.every((row) => Math.max(...row.k) - Math.min(...row.k) <= 1 && Math.max(...row.v) - Math.min(...row.v) <= 1), JSON.stringify({ me, r }));
+      await ctx.close();
+    }
+    // reg-7: on a 320 to 360 px phone "working days" stays inside its card on the account overview
+    {
+      const turn = new Jar();
+      await turn.get('/signin');
+      await turn.post('/signin', { email: 'turn@example.test', password: 'a long sentence works' });
+      const sid = turn.cookies.get('lv_session');
+      for (const w of [320, 340, 360, 390]) {
+        const c2 = await browser.newContext({ viewport: { width: w, height: 900 } });
+        await c2.addCookies([{ name: 'lv_session', value: sid, url: BASE }]);
+        const q = await c2.newPage();
+        await q.goto(BASE + '/account'); await q.evaluate(() => document.fonts.ready);
+        const m = await q.evaluate(() => {
+          const card = [...document.querySelectorAll('.statc')].find((c) => /turnaround/.test(c.textContent));
+          if (!card) return null;
+          const num = card.querySelector('.num'), sm = num.querySelector('small'), cs = getComputedStyle(card), range = document.createRange(); range.selectNodeContents(sm);
+          const inner = card.getBoundingClientRect().right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+          return { text: num.innerText.replace(/\s+/g, ' '), overflow: num.scrollWidth - num.clientWidth, gap: Math.round(inner - Math.max(...[...range.getClientRects()].map((r) => r.right))), page: document.documentElement.scrollWidth };
+        });
+        check(`reg-7: "2.5 working days" stays inside the account card at ${w}px`, !!sid && !!m && m.text === '2.5 working days' && m.overflow <= 0 && m.gap >= 0 && m.page <= w, JSON.stringify(m));
         await c2.close();
       }
     }

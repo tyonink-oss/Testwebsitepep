@@ -55,9 +55,11 @@ All state is in the Docker volume `labdata`: the SQLite database, the certificat
 Update to a new version: `git pull && docker compose up -d --build`.
 
 Without Docker: install Node.js 22.13 or newer, `npm ci --omit=dev`, set the variables from `.env.example`
-in the environment and run `npm start` behind any reverse proxy that terminates TLS. Secure cookies and HSTS
-switch on when `DOMAIN` or `BASE_URL` is an https address; `NODE_ENV=production` is still recommended (it
-turns on static-file caching and stops serving the design mockups under `/preview`).
+in the environment and run `npm start` behind any reverse proxy that terminates TLS. Install the fonts the
+PDF uses for Greek, signs and CJK text as well (`apt install fonts-dejavu-core fonts-wqy-zenhei`, see
+section 9). Secure cookies and HSTS switch on when `DOMAIN` or `BASE_URL` is an https address;
+`NODE_ENV=production` is still recommended (it turns on static-file caching and stops serving the design
+mockups under `/preview`).
 
 The proxy in front must:
 - pass the original `Host` header, or `DOMAIN` / `BASE_URL` must name the public address. Every form is
@@ -123,7 +125,8 @@ Replace the test keys with live keys when you are ready.
    amount, then *Mark payment received*. The customer now sees the shipping instructions and sample codes.
 2. **Sample in transit.** The customer can mark the order as shipped (tracking number optional).
 3. **Sample received.** When the parcel arrives, match the code on the vial to the order and set
-   *Sample received*. The date goes on the tracking page and, later, on the report.
+   *Sample received*. The date goes on the tracking page and, later, on the report. Each sample now gets its
+   laboratory number (`S-XXXXXX`), shown next to its code on the order page; the report prints it as "Sample no.".
 4. **In analysis / Analysis complete.** Set these as the work progresses.
 5. **Report.** On the order, choose *Write report* for the sample. The editor is prefilled from the order
    and shows the finished sheet next to the form while you type. Fill in the result rows (test, method,
@@ -168,22 +171,25 @@ Accounts are optional. A guest orders with nothing but the order ID; an email ad
 - Anyone can repeat the check: `/verify/<ID>.json` returns the signed bytes and the signature,
   `/verify/public-key.pem` the public key.
 - A report never shows the order ID, because the order ID opens the order. The sample is identified on the
-  report by a random laboratory number (`S-XXXXXX`, kept with the sample), printed as "Sample no." on the
-  page and in the PDF. It is taken from the signed sample record, so the editor cannot change it; the
-  editor's Task field starts with the same number and is printed only when it says something else.
-  Publishing refuses an order ID in any field and in any spelling `/track` accepts (`ORD-7VYK7`,
-  `ORD 7VYK7`, `ORD7VYK7`, or the five characters alone when they name an existing order). Reports issued
-  before this rule keep what they were signed with; revoke and reissue them if needed.
+  report by a random laboratory number (`S-XXXXXX`, kept with the sample from the moment the order is marked
+  received, and shown next to the sample code in the admin), printed as "Sample no." on the page and in the
+  PDF. It is taken from the signed sample record, so the editor cannot change it; the editor's Task field
+  starts with the same number and is printed only when it says something else.
+  Publishing refuses an order ID in any field and in any spelling `/track` accepts: `ORD-7VYK7` or `ORD 7VYK7`
+  always, `ORD7VYK7` or the five characters alone when they name an existing order. Ordinary words ("ordinary",
+  "ordering", "Ordnance") are not taken for one. Reports issued before this rule keep what they were signed with;
+  revoke and reissue them if needed.
 - The editor fills in the content specification from the declared amount, in its unit: `10 mg` gives
   `9.0 – 11.0 mg`, `100 mg/mL` gives `90.0 – 110.0 mg/mL`. Other declarations leave it empty.
 - The chromatogram is drawn from the exported instrument trace when one is attached, and otherwise from the
   integrated peak table. The report states which of the two it is.
-- The PDF is set in Geist. Greek letters and arrows are written out (`alpha`, `->`); other characters the
-  Geist subsets lack come from the other Geist Mono subsets in `node_modules` (Latin Extended, Cyrillic,
-  Vietnamese) and then from fonts the server has (DejaVu Sans, Noto Sans CJK or WenQuanYi Zen Hei). A
-  character no font has is printed as its code (`[U+6F22]`) with a note in the footer, never as "?". The
-  Docker image has no system fonts; add the Debian packages `fonts-dejavu-core` and `fonts-wqy-zenhei` to it
-  if reports may contain mathematical signs or Chinese, Japanese or Korean text.
+- The PDF is set in Geist. For the scripts Geist lacks it uses system fonts: characters missing from the Geist
+  subsets come from the other Geist Mono subsets in `node_modules` (Latin Extended, Cyrillic, Vietnamese), then
+  from DejaVu Sans (Greek, arrows, mathematical signs) and Noto Sans CJK or WenQuanYi Zen Hei (Chinese, Japanese,
+  Korean). The Docker image installs the Debian packages `fonts-dejavu-core` and `fonts-wqy-zenhei` for this;
+  without Docker, install the same packages on the server. Only a character that no installed font has is
+  replaced: Greek letters and arrows are written out (`alpha`, `->`), anything else is printed as its code
+  (`[U+6F22]`) with a note in the footer, never as "?".
 
 A signature proves that a record has not changed since it was issued and that it was issued by the holder of
 the key. **It does not make a measurement true.** The values on a report are whatever was entered.
@@ -197,6 +203,12 @@ Public figures on the site leave all sample data out. Remove it before opening t
 Dashboard > *Remove* under Sample reports. That deletes the sample reports and the example order with its
 history and emails, and never changes a real order. Start without sample data by setting
 `SEED_SAMPLE_CERTIFICATES=false`.
+
+Sample data created by an older version carries older numbers: the seeded sample reports print only their Task
+number (`#S-0001`; their old sample code `SAMPLE-01` is not printed), and the example order's report prints a Task
+`#00001` next to its Sample no. To bring the sample data of an existing install up to date, remove it (Admin >
+Dashboard > *Remove*) and create it again with `npm run seed` (Docker: `docker compose exec app npm run seed`),
+which adds only what is missing. Real reports are not affected.
 
 ## 10. Tests
 

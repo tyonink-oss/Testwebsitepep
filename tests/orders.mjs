@@ -373,6 +373,21 @@ try {
   const replacement = await issue(revNo, 0);
   html = await rev.text(`/order/${revNo}`);
   check('after a replacement report the history says so and the step is no longer void', /Replacement report issued and signed/.test(words(html)) && words(html).includes(replacement) && /<div class="sp cur"[^>]*><i>[\s\S]*?<\/i>Report</.test(html) && !/class="sp void"/.test(html));
+  // reg-4: a report revoked before the order completes is not listed as issued at completion, and its replacement
+  // is named once
+  const early = new Jar();
+  const earlyNo = await placeOrder(early, [{ slug: 'semaglutide' }, { slug: 'bpc-157' }]);
+  await advance(earlyNo, ['paid', 'in_transit', 'received', 'in_analysis']);
+  const e1 = await issue(earlyNo, 0);
+  await adm.post(`/admin/certificates/${e1}/revoke`, { _csrf: csrf, reason: 'Vial mix-up at intake' });
+  const e1b = await issue(earlyNo, 0), e2 = await issue(earlyNo, 1);
+  html = await early.text(`/order/${earlyNo}`);
+  const entries = [...html.matchAll(/<div class="tl"><i><\/i><div>([\s\S]*?)<\/div><small>/g)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  const done = entries.find((t) => t.startsWith('Report issued and signed')) || '';
+  check('reg-4: the completion entry lists only the reports valid at completion', (await one('SELECT status FROM orders WHERE order_no = ?', earlyNo)).status === 'certificate_issued'
+    && done === `Report issued and signed ${e1b}, ${e2}`, JSON.stringify(entries));
+  check('reg-4: the revoked report appears only in its own entry, and no report is listed twice', entries.filter((t) => t.includes(e1)).length === 1 && entries.some((t) => t.startsWith(`Report revoked ${e1}`))
+    && entries.filter((t) => t.includes(e1b)).length === 1 && !entries.some((t) => t.startsWith('Replacement report issued and signed')), JSON.stringify(entries));
 
   // 14. a cancelled or refunded order marks only what happened (rv-design-12)
   const stepsOf = (h) => [...h.matchAll(/<div class="sp ([a-z]*)"[^>]*><i>[\s\S]*?<\/i>([^<]*)<small>([^<]*)<\/small>/g)].map((m) => `${m[2]}:${m[1] || '-'}:${m[3]}`);

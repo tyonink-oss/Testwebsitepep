@@ -356,7 +356,7 @@ main.inner { padding-bottom: 80px; }
 button.menu { cursor: pointer; font: inherit; color: inherit; }
 .mnav { display: grid; gap: 2px; padding: 8px var(--gut) 16px; background: var(--bg); } .mnav[hidden] { display: none; } .mnav a { padding: 13px 12px; border-radius: 12px; font-weight: 600; letter-spacing: -.015em; } .mnav a:hover { background: #fff; }
 @media (min-width: 1141px) { .mnav { display: none !important; } }
-.mnav { max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); overflow-y: auto; }
+.mnav { max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); overflow-y: auto; overscroll-behavior: contain; }   /* a scroll that reaches its end stays in the menu */
 .flash { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 90; background: var(--ink); color: #fff; border-radius: 14px; padding: 13px 18px; font-weight: 500; box-shadow: var(--shadow-lg); max-width: calc(100vw - 32px); } .flash.error { background: var(--red); }
 :focus-visible { outline: 2px solid var(--ring, var(--ink)); outline-offset: 3px; } .btn.lime:focus-visible { outline-color: var(--ring, var(--ink)); }
 input, select, textarea, button { font: inherit; }
@@ -411,6 +411,9 @@ button.swi { padding: 0; } .tog form { margin: 0; flex: none; display: flex; }
 /* home */
 a.stageid:hover span { color: var(--ink); } .stageid span { transition: color .2s; }
 @media (min-width: 901px) { .readout.n3 { grid-template-columns: 1.2fr repeat(3, 1fr); } .readout.n2 { grid-template-columns: 1.2fr repeat(2, 1fr); } }
+/* a unit that wraps below its figure ("1.7 / working days") makes its cell taller: the figures stay at the top of
+   the row and every caption sits at its foot, so the captions line up */
+.readout > div:not(.ttl) { display: flex; flex-direction: column; justify-content: space-between; }
 @media (max-width: 900px) { .readout.n3 > div:last-child { grid-column: 1 / -1; } .readout.n2 > div { border-bottom: 0 !important; } }
 a.tilel { display: block; transition: border-color .2s; } a.tilel:hover { border-color: var(--ink); }
 .doc-foot a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .doc .qr svg { width: 100%; height: 100%; }

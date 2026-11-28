@@ -453,6 +453,17 @@ try {
   check('40 attachment misses also block the connection', a1s.every((s) => s === 404) && r.status === 429, `${JSON.stringify(tally(a1s))} then ${r.status}`);
   r = await fetch(`${BASE}/verify/VD-DEMO-2025/qr.png`, { headers: { 'x-forwarded-for': newIp() } });
   check('a real QR image still opens from another connection', r.status === 200 && r.headers.get('content-type') === 'image/png');
+  // reg-3: QR images of real reports have a budget of their own (an order page shows one per report): they never use up
+  // the look-ups that open the reports
+  const qviewer = newIp();
+  const vget = (url) => fetch(BASE + url, { headers: { 'x-forwarded-for': qviewer } });
+  const qr1 = [];
+  for (let i = 0; i < 320; i++) qr1.push((await vget('/verify/VD-DEMO-2025/qr.png')).status);
+  const qrAfter = { page: (await vget('/verify/VD-DEMO-2025')).status, json: (await vget('/verify/VD-DEMO-2025.json')).status };
+  check('reg-3: 320 real QR images from one connection are all served, and the report page and JSON still open', qr1.every((s) => s === 200) && qrAfter.page === 200 && qrAfter.json === 200, `${JSON.stringify(tally(qr1))} ${JSON.stringify(qrAfter)}`);
+  for (let i = 0; i < 280; i++) qr1.push((await vget('/verify/VD-DEMO-2025/qr.png')).status);
+  const over = (await vget('/verify/VD-DEMO-2025/qr.png')).status;
+  check('reg-3: the QR budget is 600 per 10 minutes; past it only the QR images answer 429', qr1.every((s) => s === 200) && over === 429 && (await vget('/verify/VD-DEMO-2025')).status === 200, `${JSON.stringify(tally(qr1))} then ${over}`);
 
   // 14. the design mockups (content-06): never served through /static, however the path is spelled
   const spellings = ['/static/preview/index.html', '/static//preview/index.html', '/static/preview%2Findex.html', '/static/%70review/index.html', '/static/css/..%2Fpreview/index.html', '/static/PREVIEW/index.html', '/static/preview/'];

@@ -274,8 +274,9 @@ router.get('/', (req, res) => {
       AND EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'revoked') AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active')) AS n_revoked
       FROM orders o ORDER BY o.id DESC LIMIT 8`),
     latestCerts: store.certificateRows({ limit: 6 }),
-    // every real report ever issued (revoked ones included, and said so), and how many of them are listed publicly
-    realCerts: get(`SELECT COUNT(*) AS issued, COALESCE(SUM(status = 'revoked'), 0) AS revoked, COALESCE(SUM(status = 'active' AND is_public = 1), 0) AS listed FROM certificates WHERE is_demo = 0`),
+    // every real report ever issued (revoked ones included, and said so), how many of them are listed publicly, and
+    // the samples they are for: the home page's "Samples analysed" (a revoked report and its replacement are one sample)
+    realCerts: { ...get(`SELECT COUNT(*) AS issued, COALESCE(SUM(status = 'revoked'), 0) AS revoked, COALESCE(SUM(status = 'active' AND is_public = 1), 0) AS listed FROM certificates WHERE is_demo = 0`), samples: live.analysed },
     check, todoCount: check.items.filter((i) => !i.ok).length,
   });
 });
@@ -422,6 +423,10 @@ const activeCertOf = (sampleId) => get("SELECT public_id FROM certificates WHERE
 // A report can be written while the sample is in the laboratory, or to replace a revoked one.
 const canCertify = (order, sampleId) => !activeCertOf(sampleId) && (LAB_STATUSES.includes(order.status) || order.status === 'certificate_issued');
 const allCertified = (orderId) => get(`SELECT COUNT(*) AS n FROM order_samples s WHERE s.order_id = ? AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active')`, orderId).n === 0;
+// An order that completed and then lost a report: some sample has a revoked report and no active one. The order
+// page, the report page, the dashboard and the orders list all call such an order "Report revoked".
+const revokedOpen = (orderId) => !!get(`SELECT 1 AS x FROM order_samples s WHERE s.order_id = ? AND EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'revoked')
+  AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active') LIMIT 1`, orderId);
 const shortDay = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
 
 // The box at the top of an order: the one thing to do now.
@@ -445,8 +450,11 @@ router.get('/orders/:no', (req, res) => {
   const order = orderByNo(req.params.no);
   if (!order) return notFound(res, 'That order');
   if (order.order_no !== req.params.no) return res.redirect(`/admin/orders/${order.order_no}`);
+  // the laboratory number goes with the sample from its receipt on (an order received before that rule gets it here)
+  const received = orders.RECEIVED.includes(order.status);
   const samples = orders.samplesOf(order.id).map((s) => ({
     ...s, canCertify: canCertify(order, s.id), activeCert: s.cert && s.cert.status === 'active' ? s.cert.public_id : '', hasDraft: !!certs.drafts.load(draftKeyOf(s.id)),
+    lab_no: s.lab_no || (received ? orders.labNumber(s.id) : ''),
   }));
   const events = orders.eventsOf(order.id);
   const reached = orders.FLOW.indexOf(order.status);
@@ -460,7 +468,7 @@ router.get('/orders/:no', (req, res) => {
   const moves = orders.allowed(order.status).filter((s) => s !== 'paid' || order.status !== 'awaiting_payment');
   res.render('admin/order', {
     title: `Order ${order.order_no}`, order, samples, events: events.slice().reverse(), steps, closed,
-    revoked: order.status === 'certificate_issued' && samples.some((s) => !s.activeCert && s.cert && s.cert.status === 'revoked'),
+    revoked: order.status === 'certificate_issued' && revokedOpen(order.id),
     next: (() => { const n = nextBox(order, samples); if (n.move) n.moveLabel = MOVE_LABELS[n.move]; return n; })(),
     moves: moves.map((s) => ({ status: s, label: MOVE_LABELS[s], danger: s === 'refunded' || s === 'cancelled', blocked: s === 'certificate_issued' && !allCertified(order.id) })),
     canPay: order.status === 'awaiting_payment',
@@ -970,6 +978,7 @@ function draftCtx(draft) {
     if (existing) return { fatal: `Sample ${out.sample.sample_code} already has report ${existing.public_id}. To change it, revise that report.`, to: `/admin/certificates/${existing.public_id}`, stale: true };
     if (!canCertify(out.order, out.sample.id)) return { fatal: `Order ${out.order.order_no} is "${LABELS[out.order.status]}". A report can be written once the sample has been received.`, to: out.back };
     out.facts = certs.sampleFromOrder(out.sample.id);
+    out.sample.lab_no = out.facts.sample_code;                    // the laboratory number, given out by now
     out.addons = parseAddons(out.sample.addons);
     out.isDemo = !!draft.generated || !!out.order.is_demo;          // the example order only ever holds sample reports
     out.allowPublic = !!out.order.allow_public || out.isDemo;
@@ -1136,9 +1145,9 @@ router.get('/certificates', (req, res) => {
   const { rows, total, f } = certList(req.query, per, offset);
   const drafts = certs.drafts.list();
   const drafted = new Set(drafts.filter((d) => d.mode === 'order').map((d) => d.sample_id));
-  const waiting = all(`SELECT s.id, s.sample_code, s.test_name, s.declared_amount, o.order_no, o.status FROM order_samples s JOIN orders o ON o.id = s.order_id
+  const waiting = all(`SELECT s.id, s.sample_code, s.lab_no, s.test_name, s.declared_amount, o.order_no, o.status FROM order_samples s JOIN orders o ON o.id = s.order_id
     WHERE o.status IN ('received','in_analysis','analysis_complete','certificate_issued') AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active') ORDER BY o.id, s.id`)
-    .map((s) => ({ ...s, hasDraft: drafted.has(s.id) }));
+    .map((s) => ({ ...s, lab_no: s.lab_no || orders.labNumber(s.id), hasDraft: drafted.has(s.id) }));
   res.render('admin/certificates', {
     title: 'Reports', rows, f, waiting, pg: pager(req, total, p, per), demo: get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n, exampleNo: orders.exampleOrderNo(),
     drafts: drafts.filter((d) => d.mode !== 'order').map((d) => ({ key: d.key, mode: d.mode, title: d.form.title, public_id: d.public_id, updated_at: d.updated_at, href: editorUrl(d) })),
@@ -1373,7 +1382,7 @@ router.get('/certificates/:id', (req, res) => {
   if (!loaded) return notFound(res, 'That report');
   const cur = loaded.current;
   const sample = loaded.cert.sample_id ? get('SELECT s.*, o.order_no, o.status AS order_status, o.allow_public, o.email FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.id = ?', loaded.cert.sample_id) : null;
-  if (sample) sample.revoked = sample.order_status === 'certificate_issued' && loaded.cert.status === 'revoked' && !activeCertOf(sample.id);
+  if (sample) sample.revoked = sample.order_status === 'certificate_issued' && revokedOpen(sample.order_id);
   res.render('admin/cert_detail', {
     title: id, cert: loaded.cert, revisions: loaded.revisions.slice().reverse(), cur, data: cur ? cur.data : null,
     report: cur && cur.data ? certs.sheetView(cur.data, { cert: loaded.cert, rev: cur, latest: cur.rev, open: true }) : null,

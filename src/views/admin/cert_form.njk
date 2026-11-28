@@ -30,7 +30,7 @@
     <section class="sec">
       <header><h2><i>1</i>Order and sample</h2><small>{% if d.mode == 'order' %}Picked from the order, edit if needed{% else %}Shown in the head of the report{% endif %}</small></header>
       {% if sample and order %}
-      <div class="pick"><img src="/static/img/site/n-vial.jpg" alt="" width="44" height="44"><div><b>{{ sample.test_name }} · sample {{ sampleIndex }} of {{ sampleCount }}</b><small>{{ sample.sample_code }}{% if receivedAt %} · received {{ receivedAt | date }}{% endif %}{% if addons.length %} · add-ons: {% for a in addons %}{{ a.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</small></div><a class="btn sm ghost" href="/admin/orders/{{ order.order_no }}">Open order</a></div>
+      <div class="pick"><img src="/static/img/site/n-vial.jpg" alt="" width="44" height="44"><div><b>{{ sample.test_name }} · sample {{ sampleIndex }} of {{ sampleCount }}</b><small>{{ sample.sample_code }}{% if sample.lab_no %} · lab no. {{ sample.lab_no }}{% endif %}{% if receivedAt %} · received {{ receivedAt | date }}{% endif %}{% if addons.length %} · add-ons: {% for a in addons %}{{ a.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</small></div><a class="btn sm ghost" href="/admin/orders/{{ order.order_no }}">Open order</a></div>
       {% elif test %}
       <div class="pick"><img src="/static/img/site/n-vial.jpg" alt="" width="44" height="44"><div><b>{{ test.name }} · sample report</b><small>{{ d.sample_code }} · not tied to an order</small></div></div>
       {% endif %}

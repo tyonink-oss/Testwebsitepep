@@ -8,7 +8,7 @@
     <div class="kp"><div><b class="money">{{ revenue.today.cents | money }}</b><span>Revenue today</span><small>{{ revenue.today.n }} paid · UTC day</small></div></div>
     <div class="kp"><div><b class="money">{{ revenue.month.cents | money }}</b><span>Revenue, 30 days</span><small>{{ revenue.month.n }} paid orders</small></div></div>
     <div class="kp"><div><b class="money">{{ revenue.all.cents | money }}</b><span>Revenue, all time</span><small>{{ revenue.all.n }} paid orders, refunds excluded</small></div></div>
-    <div class="kp"><div><b>{% if turnaround != null %}{% if turnaround < 1 %}&lt; 1<small>working day</small>{% else %}{{ turnaround | fixed(1) }}<small>working day{{ '' if turnaround == 1 else 's' }}</small>{% endif %}{% else %}—{% endif %}</b><span>Average turnaround</span><small>Received to report · target {{ target }}</small></div></div>
+    <div class="kp"><div><b>{% if turnaround != null %}{% if turnaround < 1 %}&lt; 1<small>working day</small>{% else %}{{ turnaround }}<small>working day{{ '' if turnaround == 1 else 's' }}</small>{% endif %}{% else %}—{% endif %}</b><span>Average turnaround</span><small>Received to report · target {{ target }} working day{{ '' if target == 1 else 's' }}</small></div></div>
   </div>
 
   <nav class="pipe" aria-label="Orders per stage">
@@ -72,7 +72,8 @@
       <section class="sec">
         <header><h2>Reports issued</h2></header>
         <dl class="kv">
-          <dt>Real reports</dt><dd>{{ realCerts.issued }}{% if realCerts.revoked %} <small>{{ realCerts.revoked }} revoked</small>{% endif %}</dd>
+          <dt>Real reports</dt><dd>{{ realCerts.issued }}{% if realCerts.revoked %} <small>{{ realCerts.issued - realCerts.revoked }} active, {{ realCerts.revoked }} revoked</small>{% endif %}</dd>
+          <dt>Samples analysed</dt><dd>{{ realCerts.samples }} <small>Same figure as on the home page</small></dd>
           <dt>Listed publicly</dt><dd>{{ realCerts.listed }}</dd>
           <dt>Sample reports</dt><dd>{{ check.demo }}</dd>
         </dl>

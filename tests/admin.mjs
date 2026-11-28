@@ -135,7 +135,9 @@ try {
   stats = JSON.parse(await lab(`console.log(JSON.stringify(require('./src/store').liveStats()));`));
   check('the average turnaround leaves out the example order and orders with a sample report', stats.turnaround === 3, JSON.stringify(stats));
   check('the home page shows that figure', (await home()).includes('<div class="v">3 <small>working days</small></div><div class="k">Average turnaround</div>'));
-  check('the dashboard shows the same figure', (await adm.text('/admin')).includes('3.0<small>working days</small>'));
+  const dash3 = await adm.text('/admin');
+  check('content-n4 / reg-5: the dashboard shows the same figure, written as on the home page', dash3.includes('<b>3<small>working days</small></b><span>Average turnaround</span>') && !dash3.includes('3.0<small>'));
+  check('reg-10: the turnaround tile names the unit of its target', dash3.includes('<small>Received to report · target 5 working days</small>'));
   const realCert = await one("SELECT c.public_id FROM certificates c JOIN order_samples s ON s.id = c.sample_id JOIN orders o ON o.id = s.order_id WHERE o.order_no = ?", turnReal);
   await fetch(`${BASE}/verify/${realCert.public_id}`);
   stats = JSON.parse(await lab(`console.log(JSON.stringify(require('./src/store').liveStats()));`));
@@ -306,7 +308,11 @@ try {
   check('rv-design-11: the revoked report names its order as "Report revoked"', (await adm.text(`/admin/certificates/${pub.id}`)).includes(`${mailed}</a><small>Report revoked</small>`));
   const counts = await one("SELECT COUNT(*) AS issued, SUM(status = 'revoked') AS revoked, SUM(status = 'active' AND is_public = 1) AS listed FROM certificates WHERE is_demo = 0");
   check('rv-design-11: the reports card is "Reports issued" and counts what its lines say', dash.includes('<h2>Reports issued</h2>') && !dash.includes('Published results')
-    && dash.includes(`<dt>Real reports</dt><dd>${counts.issued} <small>${counts.revoked} revoked</small></dd>`) && dash.includes(`<dt>Listed publicly</dt><dd>${counts.listed}</dd>`) && counts.revoked >= 1, JSON.stringify(counts));
+    && dash.includes(`<dt>Real reports</dt><dd>${counts.issued} <small>${counts.issued - counts.revoked} active, ${counts.revoked} revoked</small></dd>`) && dash.includes(`<dt>Listed publicly</dt><dd>${counts.listed}</dd>`) && counts.revoked >= 1, JSON.stringify(counts));
+  // reg-6: the card counts reports as reports, and names the samples figure the home page shows
+  const analysed = JSON.parse(await lab(`console.log(JSON.stringify(require('./src/store').liveStats().analysed));`));
+  check('reg-6: the reports card adds "Samples analysed", the figure of the home page, next to the reports', dash.includes(`<dt>Samples analysed</dt><dd>${analysed} <small>Same figure as on the home page</small></dd>`)
+    && (await home()).includes(`<div class="v">${analysed}</div><div class="k">Sample${analysed === 1 ? '' : 's'} analysed</div>`), `${analysed} / ${counts.issued}`);
   // rv-design-14: "Report ID" in the admin, and the turnaround formatted as on the account page
   const again = await startReport(sMailed);
   check('rv-design-14: the editor calls the number "Report ID", never "Verification key" or "Report no."', again.html.includes('<span>Report ID</span>') && again.html.includes('<span>Report ID <small>(made automatically)</small></span>')
@@ -382,7 +388,53 @@ try {
       }
     } finally { await browser.close(); }
   }
-  check('the admin stylesheet carries the version of this round', ver >= 51, String(ver));
+  check('the admin stylesheet carries the version of this round', ver >= 52, String(ver));
+
+  // ==== third round ====
+  // reg-12: a two-sample order whose reports were both published, then one revoked, has one label on every admin page
+  const pair = await newOrder('', 2);
+  await moves(pair, 'paid', 'received', 'in_analysis');
+  const pairIds = JSON.parse(await lab(`const certs = require('./src/certs'); const o = require('./src/orders'); const { get } = require('./src/db');
+    const order = get('SELECT id FROM orders WHERE order_no = ?', ${q(pair)});
+    const ids = o.samplesOf(order.id).map((s) => certs.issueCertificate({ sampleId: s.id, input: { hplc_purity_pct: 99.2, peaks: [{ rt: 9.1, area_pct: 99.2, name: 'Retatrutide' }] } }));
+    await o.syncCertificateStatus(order.id, 'test');
+    console.log(JSON.stringify(ids));`));
+  await adm.post(`/admin/certificates/${pairIds[0]}/revoke`, { _csrf: csrf, reason: 'The vial was mislabelled at intake.' });
+  const orderLine = async (id) => ((await adm.text(`/admin/certificates/${id}`)).match(new RegExp(`${pair}</a><small>[^<]*</small>`)) || [''])[0];
+  check('reg-12: the page of the active report of that order reads "Report revoked", like its revoked report', (await orderLine(pairIds[1])) === `${pair}</a><small>Report revoked</small>` && (await orderLine(pairIds[0])) === `${pair}</a><small>Report revoked</small>`, `${await orderLine(pairIds[1])} | ${await orderLine(pairIds[0])}`);
+  check('reg-12: and so does the order page', (await adm.text(`/admin/orders/${pair}`)).includes('<span class="stt bad" style="font-size:.8rem">Report revoked</span>'));
+  // reg-6: a replacement is one more report, but no more samples
+  const before6 = JSON.parse(await lab(`const s = require('./src/store').liveStats(); console.log(JSON.stringify({ analysed: s.analysed, reports: s.reports }));`));
+  await lab(`const certs = require('./src/certs'); const { get } = require('./src/db');
+    certs.issueCertificate({ sampleId: get('SELECT sample_id FROM certificates WHERE public_id = ?', ${q(pairIds[0])}).sample_id, input: { hplc_purity_pct: 99.2, peaks: [{ rt: 9.1, area_pct: 99.2, name: 'Retatrutide' }] } });`);
+  const c6 = await one("SELECT COUNT(*) AS issued, SUM(status = 'revoked') AS revoked FROM certificates WHERE is_demo = 0");
+  const dash6 = await adm.text('/admin');
+  check('reg-6: after a replacement "Real reports" counts one more report and "Samples analysed" stays, as on the home page', c6.issued === before6.reports + 1
+    && dash6.includes(`<dt>Real reports</dt><dd>${c6.issued} <small>${c6.issued - c6.revoked} active, ${c6.revoked} revoked</small></dd>`) && dash6.includes(`<dt>Samples analysed</dt><dd>${before6.analysed} <small>`)
+    && (await home()).includes(`<div class="v">${before6.analysed}</div><div class="k">Samples analysed</div>`), JSON.stringify({ before6, c6 }));
+  // rv-j-01: the laboratory number next to the sample code where the lab handles the sample
+  const intake = await newOrder('', 2);
+  await move(intake, 'paid');
+  let pageI = await adm.text(`/admin/orders/${intake}`);
+  check('rv-j-01: before receipt the order page shows no laboratory number', !/lab no\. S-/.test(pageI));
+  await move(intake, 'received');
+  const labNos = JSON.parse(await lab(`const { all } = require('./src/db'); console.log(JSON.stringify(all('SELECT s.id, s.sample_code, s.lab_no FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.order_no = ? ORDER BY s.id', ${q(intake)})));`));
+  pageI = await adm.text(`/admin/orders/${intake}`);
+  check('rv-j-01: marking it received gives each sample its number, shown next to its code on the order page', labNos.every((x) => /^S-[2-9A-HJKMNP-Z]{6}$/.test(x.lab_no)) && labNos.every((x) => pageI.includes(`${x.sample_code} · <span title="Laboratory number, printed on the report as Sample no.">lab no. ${x.lab_no}</span>`)), JSON.stringify(labNos));
+  const startPage = await adm.text(`/admin/certificates/new?sample=${labNos[1].id}`);
+  check('rv-j-01: the report-start page shows the sample code and the laboratory number', startPage.includes(`<dt>Sample code</dt><dd class="mono">${labNos[1].sample_code}<small>`) && startPage.includes(`<dt>Lab no.</dt><dd class="mono">${labNos[1].lab_no}<small>`));
+  check('rv-j-01: the samples waiting for a report show it too', (await adm.text('/admin/certificates')).includes(`${labNos[0].sample_code}<div class="sub" title="Laboratory number, printed on the report as Sample no.">lab no. ${labNos[0].lab_no}</div>`));
+  const begun = await startReport(labNos[0].id);
+  check('rv-j-01: the editor names it in its header, and its Task field starts with it', begun.html.includes(`${labNos[0].sample_code} · lab no. ${labNos[0].lab_no}`) && new RegExp(`name="task_no"[^>]*value="${labNos[0].lab_no}"|value="${labNos[0].lab_no}"[^>]*name="task_no"`).test(begun.html));
+  // an order received before this version has no number yet: the order page gives it one
+  const older = await newOrder('', 1);
+  await moves(older, 'paid', 'received');
+  await lab(`require('./src/db').run("UPDATE order_samples SET lab_no = '' WHERE order_id = (SELECT id FROM orders WHERE order_no = ?)", ${q(older)});`);
+  pageI = await adm.text(`/admin/orders/${older}`);
+  const olderNo = (await one('SELECT s.lab_no FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.order_no = ?', older)).lab_no;
+  check('rv-j-01: an order received before numbers were given out gets one when its page is opened', /^S-[2-9A-HJKMNP-Z]{6}$/.test(olderNo) && pageI.includes(`lab no. ${olderNo}`), olderNo);
+  // content-11: the editor speaks of the Report ID only
+  check('content-11: the editor help text and its read-only field say "Report ID"', begun.html.includes('Anyone can verify the report with its Report ID.') && begun.html.includes('<span>Report ID <small>(made automatically)</small></span>') && !/Verification key/i.test(begun.html));
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
 } finally {

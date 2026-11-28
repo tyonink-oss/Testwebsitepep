@@ -15,17 +15,21 @@ const { limiter } = require('../accounts');
 const lookupLimit = rateLimiter(40, 10 * 60 * 1000);
 // Every route that takes a report ID (the page, its JSON, PDF, QR image and attachment) is limited per connection:
 // strictly for IDs that match no report (40 per 10 minutes, counted together with the form above), generously for
-// real reports. Only a miss under the limit is logged.
+// real reports. Only a miss under the limit is logged. The QR images have a budget of their own: an order page
+// shows one per report, so loading them never uses up the look-ups that open the reports themselves.
 const verifyMisses = limiter(40, 10 * 60 * 1000);
 const verifyLookups = rateLimiter(300, 10 * 60 * 1000);
+const qrLookups = rateLimiter(600, 10 * 60 * 1000);
 const TOO_MANY = 'Too many lookups from this connection. Wait a few minutes and try again.';
-function verifyGate(req, res, next) {
-  if (!verifyMisses.blocked(req.ip) && verifyLookups(req.ip)) return next();
+const gate = (lookups) => (req, res, next) => {
+  if (!verifyMisses.blocked(req.ip) && lookups(req.ip)) return next();
   res.set('Retry-After', '600');
   if (req.path.endsWith('.json')) return res.status(429).json({ error: 'rate_limited' });
   if (req.path.endsWith('.png')) return res.status(429).end();
   res.status(429).render('verify', { title: 'Verify a report', prefix: prefix(), recent: [], query: String(req.params.id || '').slice(0, 40), error: TOO_MANY });
-}
+};
+const verifyGate = gate(verifyLookups);
+const qrGate = gate(qrLookups);
 // A look-up is counted at most once per connection, report and day, so reloading the page does not raise its
 // "Looked up N times". Kept in memory only: after a restart one more reload can count.
 const counted = new Set();
@@ -81,7 +85,7 @@ router.get('/verify/:id.json', verifyGate, (req, res) => {
   });
 });
 
-router.get('/verify/:id/qr.png', verifyGate, async (req, res, next) => {
+router.get('/verify/:id/qr.png', qrGate, async (req, res, next) => {
   try {
     const c = get('SELECT public_id FROM certificates WHERE public_id = ?', req.params.id.toUpperCase());
     noindex(res);

@@ -3,7 +3,7 @@
 // modules and checks them over HTTP. The PDF checks use poppler (pdftotext, pdfinfo) and the layout checks use
 // Playwright with Chromium; each group is skipped, and says so, when its tool is not installed.
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
@@ -38,6 +38,8 @@ function lab(code) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const has = (tool) => !spawnSync(tool, ['-v']).error;
 const HAS_POPPLER = has('pdftotext') && has('pdfinfo');
+// The PDF sets Greek, arrows and signs from DejaVu Sans when the system has it (the Docker image installs it).
+const DEJAVU = existsSync('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
 let fileNo = 0;
 async function pdfOf(url) {
   const buf = Buffer.from(await (await fetch(BASE + url)).arrayBuffer());
@@ -191,8 +193,9 @@ try {
       check(`the Order / Task / Issued line of the ${k} PDF stays left of the result strip`, !!issued && !!strip && issued.x1 < strip.x0, JSON.stringify({ issued, strip }));
     }
     const uni = pdfText(await pdfOf(`/verify/${ids.uni}/certificate.pdf`));
-    check('characters missing from the PDF fonts are written out, never shown as "?"', uni.includes('LC-MS (ESI+)') && uni.includes('[M+2H]²+') && uni.includes('Omega-3 (omega-3)') && uni.includes('12 % kappa') && uni.includes('sigma < 1') && !uni.includes('?'));
-    check('an arrow stays an arrow in the PDF', uni.includes('10 µg -> 9.8 µg') && !uni.includes('10 µg > 9.8'));
+    if (DEJAVU) check('report-11: Greek letters and signs a system font has are drawn as typed, never "?"', uni.includes('LC-MS (ESI⁺)') && uni.includes('[M+2H]²⁺') && uni.includes('Omega-3 (ω-3)') && uni.includes('12 % κ') && uni.includes('σ < 1') && !uni.includes('?'), uni.slice(0, 900));
+    else check('characters missing from the PDF fonts are written out, never shown as "?"', uni.includes('LC-MS (ESI+)') && uni.includes('[M+2H]²+') && uni.includes('Omega-3 (omega-3)') && uni.includes('12 % kappa') && uni.includes('sigma < 1') && !uni.includes('?'));
+    check('an arrow stays an arrow in the PDF', uni.includes('10 µg → 9.8 µg') && !uni.includes('10 µg > 9.8'));
     const rv = pdfText(await pdfOf(`/verify/${ids.revoked}/certificate.pdf`)).replace(/\s+/g, ' ');
     check('the PDF of a revoked report states the reason once, with one full stop', rv.includes('Reason: The vial does not belong to this batch. It must not be relied on.') && !rv.includes('batch..'));
     check('the PDF of a sample report stays marked when is_demo is cleared', /Sample report/.test(pdfText(await pdfOf(`/verify/${ids.demo}/certificate.pdf`))));
@@ -383,7 +386,8 @@ try {
     text = pdfText(await pdfOf(`/verify/${ids2.longtile2}/certificate.pdf`));
     check('report-n10: the PDF keeps the Content tile when both headline values are long', /PURITY/.test(text) && /CONTENT/.test(text) && text.includes('Approximately'), text.slice(0, 300));
     text = pdfText(await pdfOf(`/verify/${ids2.uni2}/certificate.pdf`));
-    check('report-11: Greek capitals and a double arrow are written out, never "?"', text.includes('Gamma Theta Pi') && text.includes('A => B') && !text.includes('?'), text.slice(0, 600));
+    if (DEJAVU) check('report-11: Greek capitals and a double arrow are drawn from the system font, never "?"', text.includes('Γ Θ Π Λ Ω') && text.includes('A ⇒ B, x ≡ y') && !text.includes('?'), text.slice(0, 600));
+    else check('report-11: Greek capitals and a double arrow are written out, never "?"', text.includes('Gamma Theta Pi') && text.includes('A => B') && !text.includes('?'), text.slice(0, 600));
     check('report-11: Cyrillic is set from a bundled Geist subset', text.includes('Пептид'));
     check('report-11: a character no font has is written as its code with a note, and CJK is drawn or coded', text.includes('[U+13000]') && /written as their Unicode code/.test(text.replace(/\s+/g, ' ')) && (text.includes('漢字') || text.includes('[U+6F22]')));
   }
@@ -420,7 +424,7 @@ try {
         check(`report-n13: the verdict is large text where it is below 4.5:1 at ${w} px`, t.pass >= 4.5 || t.passPx >= 24 || (t.passPx >= 18.66 && t.passBold), JSON.stringify(t));
       }
       const html = await (await fetch(`${BASE}/verify/${ids2.r14text}`)).text();
-      check('the report page loads the new doc.css', /doc\.css\?v=51/.test(html));
+      check('the report page loads the new doc.css', /doc\.css\?v=52/.test(html));
       if (HAS_POPPLER) {
         // report-08: the browser print of a 14-row report with a longer description and comment is one A4 page
         const printed = await browser.newPage();
@@ -435,6 +439,96 @@ try {
         }
       }
     } finally { await browser.close(); }
+  }
+
+  // ==== third round: ordinary words, old sample data, the laboratory number on receipt, fonts in the PDF ====
+  const ids3 = JSON.parse(await lab(`
+    const certs = require('./src/certs'); const orders = require('./src/orders'); const { get } = require('./src/db');
+    const R = (test, method, result, specification, outcome = 'INFO') => ({ test, method, result, specification, outcome });
+    const facts = { substance: 'Test', test: 'Test', mol_weight: null, declared_amount: '10 mg', lot: 'L-1', manufacturer: '', sample_code: 'S-TEST03', received_on: '2026-11-10', analysed_on: '2026-11-12' };
+    const base = (over = {}) => ({ title: 'Test (10 mg)', order_no: '', task_no: '', d_ordered: '2026-11-05', d_received: '2026-11-10', d_analysed: '2026-11-12', d_issued: '2026-11-13', client: 'Private customer',
+      substance: 'Test', declared_amount: '10 mg', sample: 'Test (10 mg)', manufacturer: '', batch: 'B-1', description: '', requested: 'Identity.', comments: '', analyst: 'Analyst', analyst_role: 'Lab', hplc: null,
+      rows: [R('Identity', 'LC-MS', 'Confirmed', 'Report')], ...over });
+    const out = {};
+    // reg-1: words that start with "ord" are not order IDs; real spellings still are
+    const test = get("SELECT * FROM tests WHERE slug = 'retatrutide'");
+    const place = (orderNo = '') => orders.createOrder({ email: '', notes: '', subtotal: test.price_cents, orderNo, pay: { method: 'crypto', asset: 'USDT', amount: (test.price_cents / 100 - Math.random()).toFixed(2), address: 'T-test', network: 'TRC-20' },
+      lines: [{ test, addons: [], declared_amount: '10 mg', lot: '', manufacturer: '', line_cents: test.price_cents }, { test, addons: [], declared_amount: '10 mg', lot: '', manufacturer: '', line_cents: test.price_cents }] });
+    const order = place();
+    const sfx = order.order_no.slice(4);
+    const words = ['ordinary', 'ordering', 'Ordnance', 'Ordnung', 'Stored in the ordinary way before analysis.', 'Ordering of peaks follows retention time.', 'Ordinary saline control (10 mg)', 'ORDINAL', 'Ordered by retention time'];
+    out.words = words.map((w) => certs.holdsOrderId(w));
+    const sample = get('SELECT * FROM order_samples WHERE order_id = ? ORDER BY id', order.id);
+    const defaults = certs.reportDefaults(sample.id);
+    const refusals = (over) => certs.validateReport({ ...defaults, rows: [R('Identity', 'LC-MS', 'Confirmed', 'Report')], analyst: 'A', d_ordered: '', d_received: '', d_analysed: '2026-11-12', d_issued: '2026-11-13', ...over }).filter((e) => /order ID/.test(e)).length;
+    out.publishWords = [{ comments: 'Stored in the ordinary way before analysis.' }, { comments: 'Ordering of peaks follows retention time.' }, { title: 'Ordinary saline control (10 mg)' }, { task_no: 'Ordnance batch 4' }, { order_no: 'Ordnung 12' }].map(refusals);
+    // with a separator always; written together only when the order exists (so "Ordnance" is refused once ORD-NANCE exists)
+    out.spellings = { separated: certs.holdsOrderId('ORD-7VYK7'), spaced: certs.holdsOrderId('ORD 7VYK7'), togetherUnknown: certs.holdsOrderId('ORD7VYK7'), togetherKnown: certs.holdsOrderId('ORD' + sfx), bareKnown: certs.holdsOrderId(sfx) };
+    place('ORD-NANCE');
+    out.ordnanceWhenOrderExists = certs.holdsOrderId('Ordnance');
+    // reg-2: sample data seeded by an older version (sample code SAMPLE-01, Task #S-0001)
+    out.legacy = certs.issueCertificate({ sample: { ...facts, sample_code: 'SAMPLE-01' }, report: base({ task_no: '#S-0001' }), isDemo: true, isPublic: false });
+    out.legacyModel = (({ sample_no, task_no }) => ({ sample_no, task_no }))(certs.sheetModel(JSON.parse(get('SELECT r.payload FROM cert_revisions r JOIN certificates c ON c.id = r.certificate_id WHERE c.public_id = ?', out.legacy).payload)));
+    // rv-j-01: every sample gets its laboratory number when the order is marked received, also when that step is skipped
+    const lab = (o) => get("SELECT GROUP_CONCAT(lab_no, ',') AS l FROM order_samples WHERE order_id = ?", o.id).l.split(',');
+    const o1 = place();
+    orders.applyStatus(o1.id, 'paid', { actor: 'test' });
+    out.labPaid = lab(o1);
+    orders.applyStatus(o1.id, 'received', { actor: 'test' });
+    out.labReceived = lab(o1);
+    out.labKept = (orders.applyStatus(o1.id, 'in_analysis', { actor: 'test' }), lab(o1));
+    out.labReport = certs.reportDefaults(get('SELECT id FROM order_samples WHERE order_id = ? ORDER BY id', o1.id).id).task_no;
+    const o2 = place();
+    orders.applyStatus(o2.id, 'paid', { actor: 'test' }); orders.applyStatus(o2.id, 'in_analysis', { actor: 'test' });
+    out.labSkipped = lab(o2);
+    // report-11: Greek words, set in one face or written out throughout
+    out.greek = certs.issueCertificate({ sample: facts, report: base({ title: 'Ψ-peptide α/β (10 mg)', sample: 'Ελληνικά δείγμα (10 mg)', comments: 'Ελληνικά: λευκή σκόνη.',
+      rows: [R('Identity', 'LC-MS (ESI⁺)', '[M+2H]²⁺ 356.7 m/z', 'Report'), R('Omega-3 (ω-3)', 'GC', '12 % κ', 'σ < 1'), R('Signs', 'Sym', 'A ⇒ B, x ≡ y', 'Report'), R('CJK', 'Sym', '漢字', 'Report')] }), isPublic: false });
+    console.log(JSON.stringify(out));`));
+
+  check('reg-1: "ordinary", "ordering", "Ordnance", "Ordnung" and other words are not taken for an order ID', ids3.words.every((x) => x === false), JSON.stringify(ids3.words));
+  check('reg-1: comments, a title and Task / Order values with such words publish', ids3.publishWords.every((n) => n === 0), JSON.stringify(ids3.publishWords));
+  check('reg-1: ORD with a separator is refused always, written together or bare only when the order exists', ids3.spellings.separated && ids3.spellings.spaced && !ids3.spellings.togetherUnknown && ids3.spellings.togetherKnown && ids3.spellings.bareKnown, JSON.stringify(ids3.spellings));
+  check('reg-1: a word that spells an existing order ID (ORD-NANCE) is refused', ids3.ordnanceWhenOrderExists === true);
+  check('reg-2: an old sample code SAMPLE-01 is not printed as the sample number; its Task is', ids3.legacyModel.sample_no === '' && ids3.legacyModel.task_no === '#S-0001', JSON.stringify(ids3.legacyModel));
+  page = await (await fetch(`${BASE}/verify/${ids3.legacy}`)).text();
+  const idsLine = (page.match(/<p class="ids">[\s\S]*?<\/p>/) || [''])[0];
+  check('reg-2: the page of an old sample report shows one identifier: its Task', !page.includes('SAMPLE-01') && idsLine.includes('data-b="task_no">#S-0001</b>') && !idsLine.includes('Sample no.'), idsLine);
+  check('rv-j-01: no laboratory number before the sample is received', ids3.labPaid.every((x) => x === ''), JSON.stringify(ids3.labPaid));
+  check('rv-j-01: marking the order received gives every sample its laboratory number', ids3.labReceived.length === 2 && ids3.labReceived.every((x) => /^S-[2-9A-HJKMNP-Z]{6}$/.test(x)) && ids3.labReceived[0] !== ids3.labReceived[1], JSON.stringify(ids3.labReceived));
+  check('rv-j-01: the number stays with the sample and starts the report', JSON.stringify(ids3.labKept) === JSON.stringify(ids3.labReceived) && ids3.labReport === ids3.labReceived[0], `${ids3.labKept} / ${ids3.labReport}`);
+  check('rv-j-01: an order moved from paid straight to in analysis gets its numbers too', /^S-[2-9A-HJKMNP-Z]{6}$/.test(ids3.labSkipped[0]), JSON.stringify(ids3.labSkipped));
+  const dockerfile = readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8'), readme = readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  check('report-11: the Docker image installs DejaVu and WenQuanYi for the PDF and cleans the apt lists', /apt-get install -y --no-install-recommends fonts-dejavu-core fonts-wqy-zenhei && rm -rf \/var\/lib\/apt\/lists\/\*/.test(dockerfile)
+    && dockerfile.indexOf('fonts-dejavu-core') < dockerfile.indexOf('USER node'));
+  check('report-11 / reg-2: the README names the system fonts of the PDF and how to renew old sample data', /The PDF is set in Geist\. For the scripts Geist lacks it uses system fonts/.test(readme) && /SAMPLE-01/.test(readme) && /npm run seed/.test(readme));
+  if (!HAS_POPPLER) skip('third-round PDF checks (pdftotext / pdfinfo are not installed)');
+  else {
+    let text = pdfText(await pdfOf(`/verify/${ids3.legacy}/certificate.pdf`));
+    check('reg-2: the PDF of an old sample report prints its Task and no SAMPLE-01', text.includes('Task #S-0001') && !text.includes('SAMPLE-01') && !text.includes('Sample no.'), text.slice(0, 300));
+    // the same report as a server without system fonts draws it (the Docker image before this version)
+    const bare = async (id) => {
+      const file = path.join(DATA, `bare-${fileNo++}.pdf`);
+      await lab(`const fs = require('fs'); const real = fs.existsSync; fs.existsSync = (p) => !String(p).startsWith('/usr/share/fonts') && real(p);
+        const certs = require('./src/certs'); const pdf = require('./src/pdf'); const c = certs.loadCertificate(${JSON.stringify(id)});
+        const doc = pdf.certificatePdf({ rev: c.current, cert: c.cert, latest: c.current.rev }); const chunks = []; doc.on('data', (d) => chunks.push(d));
+        await new Promise((r) => doc.on('end', r)); fs.writeFileSync(${JSON.stringify(file)}, Buffer.concat(chunks));`);
+      return file;
+    };
+    const noFonts = pdfText(await bare(ids3.greek)).replace(/[ \t]+/g, ' ');
+    check('report-11: without system fonts a Greek word is written out letter by letter, never half Greek', noFonts.includes('Epsilonlambdalambdaetanuiotakappaalpha') && noFonts.includes('deltaepsiloniotagammaµalpha') && noFonts.includes('Psi-peptide alpha/beta') && !/eta[Ͱ-Ͽ]|[Ͱ-Ͽ]eta/.test(noFonts) && !noFonts.includes('[U+03'), noFonts.slice(0, 900));
+    check('report-11: without system fonts signs are written out or coded with the footer note, never "?"', noFonts.includes('A => B, x [U+2261] y') && noFonts.includes('[U+6F22][U+5B57]') && /written as their Unicode code/.test(noFonts.replace(/\s+/g, ' ')) && !noFonts.includes('?'));
+    if (DEJAVU) {
+      const file = await pdfOf(`/verify/${ids3.greek}/certificate.pdf`);
+      text = pdfText(file);
+      check('report-11: with the system fonts a Greek word is set in Greek letters throughout', text.includes('Ελληνικά δείγμα (10 mg)') && text.includes('Ελληνικά: λευκή σκόνη.') && text.includes('Ψ-peptide α/β (10 mg)') && !/Ελλeta|etanu|kappa/.test(text), text.slice(0, 900));
+      check('report-11: with the system fonts ≡ and CJK are drawn, and no character needs a code', text.includes('A ⇒ B, x ≡ y') && text.includes('漢字') && !text.includes('[U+') && !/written as their Unicode code/.test(text.replace(/\s+/g, ' ')));
+      check('report-11: the PDF of that report is one A4 page', pdfPages(file) === 1);
+      if (has('pdffonts')) {
+        const fonts = execFileSync('pdffonts', [file]).toString();
+        check('report-11: Greek in the bold title is set in DejaVu Sans Bold, the rest in DejaVu Sans', /DejaVuSans-Bold/.test(fonts) && /DejaVuSans\s/.test(fonts), fonts);
+      }
+    } else skip('report-11 checks with DejaVu Sans (the system has no /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf)');
   }
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));

@@ -37,6 +37,8 @@
 .stat3.ac-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* "working days" stays together; on a narrow card it moves below the figure as a whole */
 .statc .num small { display: inline-block; white-space: nowrap; margin-left: 0; }
+/* three cards in a row on a 320 to 360 px phone leave about 60 px: the unit wraps there ("working / days") */
+@media (max-width: 360px) { .statc .num small { white-space: normal; line-height: 1.15; } }
 .ac-notes { display: grid; gap: 10px; margin-bottom: 26px; } .stat3 + .shead { margin-top: 26px; }
 .shead .link { min-height: 44px; }
 .oitem > div { min-width: 0; } .oitem b { overflow-wrap: anywhere; } .ac-more { font-weight: 500; font-size: .9rem; color: var(--muted); white-space: nowrap; }

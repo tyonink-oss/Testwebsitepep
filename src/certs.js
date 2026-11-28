@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const config = require('./config');
 const { get, all, run, tx, now, setting, settings, audit } = require('./db');
-const { canonicalJson, newCertId, sha256, mulberry32, seedFrom, randomChars } = require('./util');
+const { canonicalJson, newCertId, sha256, mulberry32, seedFrom } = require('./util');
 const qr = require('./qr');
 const { sheetTrace } = require('./chromatogram');
 
@@ -198,9 +198,11 @@ const titleFor = (facts) => `${facts.substance || facts.test || 'Sample'}${facts
 // not as the order number, not as a sample code derived from it (ORD-XXXXX-1). Reports issued before
 // this rule keep what they were signed with.
 // /track reads an order ID in any spelling ("ORD-7VYK7", "ORD 7VYK7", "ord7vyk7", "7VYK7"), so the check does
-// too: "ORD" followed by five ID characters is refused always, five ID characters alone (with or without
-// separators) when they name an existing order.
-const ORDER_ID = /\bORD[^0-9A-Z]{0,3}[0-9A-Z]{5}\b/i;
+// too. The five characters come from the order-ID alphabet (no 0, 1, I, L or O), so a word such as "ordinary"
+// or "ordering" never looks like one. "ORD", a separator and five such characters is refused always; written
+// together ("ORD7VYK7", but also the word "Ordnance") or as five characters alone (with or without separators)
+// only when they name an existing order.
+const ORDER_ID = /\bORD[^0-9A-Z]{1,3}[2-9A-HJKMNP-Z]{5}\b/i;
 const ID_CHARS = /^[2-9A-HJKMNP-Z]{5}$/;
 function holdsOrderId(value) {
   const s = String(value ?? '');
@@ -305,17 +307,9 @@ function appendRevision(certId, payloadObj, note) {
   return hash;
 }
 
-// The laboratory's own number for an order sample (S-XXXXXX): what a report prints as its sample code.
-// Random, so nothing leads from it back to the order. Given out the first time it is asked for.
-function labNumber(sampleId) {
-  const s = get('SELECT lab_no FROM order_samples WHERE id = ?', sampleId);
-  if (!s) return '';
-  if (s.lab_no) return s.lab_no;
-  let no;
-  do { no = `S-${randomChars(6)}`; } while (get('SELECT 1 AS x FROM order_samples WHERE lab_no = ?', no));
-  run("UPDATE order_samples SET lab_no = ? WHERE id = ? AND lab_no = ''", no, sampleId);
-  return get('SELECT lab_no FROM order_samples WHERE id = ?', sampleId).lab_no;
-}
+// The laboratory's own number for an order sample (S-XXXXXX), what a report prints as "Sample no.": given out when
+// the order is marked received (src/orders.js), or the first time it is asked for on an older order.
+const { labNumber } = require('./orders');
 
 // Sample facts for a report, taken from the order sample and its test.
 function sampleFromOrder(sampleId, dates = {}) {
@@ -415,6 +409,7 @@ function verdictText(s, rows = []) {
 // A sentence as typed, ending in exactly one full stop (or its own ! or ?).
 const sentence = (v) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return !t || /[.!?…]["'”’)\]]?$/.test(t) ? t : `${t}.`; };
 
+const LEGACY_SAMPLE_CODE = /^SAMPLE-\d{1,3}$/i;
 // Everything the report sheet prints, as one flat object, for any stored payload or an unsaved draft.
 // The web page, the editor preview and the PDF all draw from this and nothing else.
 function sheetModel(data, { isSample } = {}) {
@@ -426,7 +421,9 @@ function sheetModel(data, { isSample } = {}) {
   const released = data.schema === SCHEMA ? data.released_by : { name: '', role: '' };
   // The laboratory number kept with the sample (S-XXXXXX) identifies it on the report. It comes from the signed
   // sample record, so the editor cannot change it; a Task that only repeats it is not printed twice.
-  const sampleNo = (data.sample && data.sample.sample_code && !ORDER_ID.test(data.sample.sample_code) && line(data.sample.sample_code, 40)) || '';
+  // Sample data seeded by an older version carries "SAMPLE-01" there next to its Task "#S-0001": only the Task is printed.
+  const code = data.sample && data.sample.sample_code;
+  const sampleNo = (code && !ORDER_ID.test(code) && !/^ORD/i.test(code) && !LEGACY_SAMPLE_CODE.test(code) && line(code, 40)) || '';
   return {
     schema: data.schema || '', id: data.id || '', revision: data.revision || 1,
     isSample: isSample !== undefined ? !!isSample : !!data.sample_record,
