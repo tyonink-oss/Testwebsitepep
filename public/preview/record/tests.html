@@ -1,0 +1,1869 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests: 89 analyses · Daltonproof</title>
+<meta name="description" content="Find an analysis by substance name, alias or CAS number. 89 analyses in 11 classes.">
+<link rel="preload" href="fonts/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/IBMPlexSans-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/tests.css">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<script src="js/first.js"></script>
+<script type="module" src="js/tests.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html" aria-label="Daltonproof, home">Daltonproof<span class="qed" aria-hidden="true"></span></a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="tests.html" aria-current="page">Tests</a>
+      <a href="index.html#how">How it works</a>
+      <a href="index.html#verify">Verify</a>
+      <a href="index.html#track">Track order</a>
+    </nav>
+    <a class="order-ind" href="not-built.html?page=order" aria-label="Your order, 0 samples">Order <span class="count">0</span></a>
+  </div>
+</header>
+<main id="main" class="wrap tests">
+  <header class="tests-head">
+    <h1>Find an analysis</h1>
+    <form class="tests-search" action="tests.html" method="get" role="search">
+      <div class="field q">
+        <label for="q">Substance name, alias or CAS number</label>
+        <div class="field-row">
+          <input class="input" id="q" name="q" type="search" placeholder="For example tirzepatide, TB4 or 137525-51-0" autocomplete="off" spellcheck="false">
+          <button class="btn btn-primary" type="submit">Search</button>
+        </div>
+      </div>
+      <div class="field cat">
+        <label for="category">Class</label>
+        <select class="select" id="category" name="category">
+          <option value="">All classes (89)</option>
+          <option value="glp-1">GLP-1 &amp; Incretins (8)</option>
+          <option value="healing-recovery">Healing &amp; Recovery (12)</option>
+          <option value="growth-hormone-axis">Growth Hormone Axis (12)</option>
+          <option value="cognition">Cognition &amp; Neuro (8)</option>
+          <option value="bioregulators">Bioregulators (8)</option>
+          <option value="skin-sexual-health">Skin &amp; Melanocortins (6)</option>
+          <option value="metabolic-longevity">Metabolic &amp; Longevity (8)</option>
+          <option value="sarms">SARMs &amp; Related (6)</option>
+          <option value="pharmaceutical">Pharmaceutical Actives (10)</option>
+          <option value="anabolic-steroids">Anabolic Steroids (3)</option>
+          <option value="blind-screening">Blind Screenings (8)</option>
+        </select>
+      </div>
+      <div class="field sort">
+        <label for="sort">Order</label>
+        <select class="select" id="sort" name="sort">
+          <option value="">By class</option>
+          <option value="name">Name, A to Z</option>
+          <option value="price">Price, lowest first</option>
+          <option value="price-desc">Price, highest first</option>
+        </select>
+      </div>
+    </form>
+  </header>
+
+  <div class="tests-body">
+    <nav class="tclasses" aria-label="Substance class">
+      <ul>
+        <li><a href="tests.html" data-cat="" aria-current="true"><b>All classes</b><span>89</span></a></li>
+        <li><a href="tests.html?category=glp-1" data-cat="glp-1"><b>GLP-1 &amp; Incretins</b><span>8</span></a></li>
+        <li><a href="tests.html?category=healing-recovery" data-cat="healing-recovery"><b>Healing &amp; Recovery</b><span>12</span></a></li>
+        <li><a href="tests.html?category=growth-hormone-axis" data-cat="growth-hormone-axis"><b>Growth Hormone Axis</b><span>12</span></a></li>
+        <li><a href="tests.html?category=cognition" data-cat="cognition"><b>Cognition &amp; Neuro</b><span>8</span></a></li>
+        <li><a href="tests.html?category=bioregulators" data-cat="bioregulators"><b>Bioregulators</b><span>8</span></a></li>
+        <li><a href="tests.html?category=skin-sexual-health" data-cat="skin-sexual-health"><b>Skin &amp; Melanocortins</b><span>6</span></a></li>
+        <li><a href="tests.html?category=metabolic-longevity" data-cat="metabolic-longevity"><b>Metabolic &amp; Longevity</b><span>8</span></a></li>
+        <li><a href="tests.html?category=sarms" data-cat="sarms"><b>SARMs &amp; Related</b><span>6</span></a></li>
+        <li><a href="tests.html?category=pharmaceutical" data-cat="pharmaceutical"><b>Pharmaceutical Actives</b><span>10</span></a></li>
+        <li><a href="tests.html?category=anabolic-steroids" data-cat="anabolic-steroids"><b>Anabolic Steroids</b><span>3</span></a></li>
+        <li class="blind"><a href="tests.html?category=blind-screening" data-cat="blind-screening"><b>Blind Screenings</b><span>8</span></a></li>
+      </ul>
+      <p class="note">Not sure what the vial contains? The 8 <a href="tests.html?category=blind-screening" data-cat="blind-screening">blind screenings</a> identify it first and quantify it afterwards.</p>
+    </nav>
+
+    <div class="tlist">
+      <p class="tcount" role="status" aria-live="polite" data-count>89 analyses</p>
+      <div class="thead" aria-hidden="true"><span>Analysis and what is measured</span><span>CAS number</span><span class="r">Expected mass</span><span class="r">Turnaround</span><span class="r">Price</span><span></span></div>
+      <div data-groups>
+      <section class="tgroup" data-group="glp-1" aria-labelledby="g-glp-1">
+        <header><h2 id="g-glp-1">GLP-1 &amp; Incretins</h2><p>Single, dual and triple incretin-receptor agonists: identity, purity and content per vial.</p></header>
+        <details class="trow" id="semaglutide" data-cat="glp-1" data-name="semaglutide" data-price="175" data-hay="semaglutide  910463-68-2 semaglutide">
+          <summary>
+            <span class="c-name"><span class="nm">Semaglutide</span><span class="sum">Acylated GLP-1(7–37) analogue with a C18 diacid side chain.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>910463-68-2</span>
+            <span class="c-mass num"><span class="u">4113.58 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$175.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">187</span>H<span class="sub">291</span>N<span class="sub">45</span>O<span class="sub">59</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=semaglutide">Configure and add to order</a><span class="note">$175.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="tirzepatide" data-cat="glp-1" data-name="tirzepatide" data-price="175" data-hay="tirzepatide  2023788-19-2 tirzepatide">
+          <summary>
+            <span class="c-name"><span class="nm">Tirzepatide</span><span class="sum">Dual GIP and GLP-1 receptor agonist, 39 residues, C20 diacid side chain.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>2023788-19-2</span>
+            <span class="c-mass num"><span class="u">4813.45 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$175.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">225</span>H<span class="sub">348</span>N<span class="sub">48</span>O<span class="sub">68</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=tirzepatide">Configure and add to order</a><span class="note">$175.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="retatrutide" data-cat="glp-1" data-name="retatrutide" data-price="175" data-hay="retatrutide  2381089-83-2 retatrutide">
+          <summary>
+            <span class="c-name"><span class="nm">Retatrutide</span><span class="sum">Triple GIP, GLP-1 and glucagon receptor agonist.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>2381089-83-2</span>
+            <span class="c-mass num"><span class="u">4731.33 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$175.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">221</span>H<span class="sub">342</span>N<span class="sub">46</span>O<span class="sub">68</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=retatrutide">Configure and add to order</a><span class="note">$175.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="cagrilintide" data-cat="glp-1" data-name="cagrilintide" data-price="175" data-hay="cagrilintide  1415456-99-3 cagrilintide">
+          <summary>
+            <span class="c-name"><span class="nm">Cagrilintide</span><span class="sum">Long-acting acylated amylin analogue.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>1415456-99-3</span>
+            <span class="c-mass num"><span class="u">4409.01 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$175.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">194</span>H<span class="sub">312</span>N<span class="sub">54</span>O<span class="sub">59</span>S<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=cagrilintide">Configure and add to order</a><span class="note">$175.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="cagrilintide-plus-semaglutide" data-cat="glp-1" data-name="cagrilintide + semaglutide" data-price="260" data-hay="cagrilintide + semaglutide cagrisema  cagrilintide-plus-semaglutide">
+          <summary>
+            <span class="c-name"><span class="nm">Cagrilintide + Semaglutide</span> <span class="aka">CagriSema</span> <span class="tag tag-plain">Blend</span><span class="sum">CagriSema blend: both peptides identified and quantified separately.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$260.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=cagrilintide-plus-semaglutide">Configure and add to order</a><span class="note">$260.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="survodutide" data-cat="glp-1" data-name="survodutide" data-price="185" data-hay="survodutide   survodutide">
+          <summary>
+            <span class="c-name"><span class="nm">Survodutide</span><span class="sum">Dual glucagon and GLP-1 receptor agonist (BI 456906).</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">4231.63 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$185.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">192</span>H<span class="sub">289</span>N<span class="sub">47</span>O<span class="sub">61</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=survodutide">Configure and add to order</a><span class="note">$185.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="mazdutide" data-cat="glp-1" data-name="mazdutide" data-price="185" data-hay="mazdutide   mazdutide">
+          <summary>
+            <span class="c-name"><span class="nm">Mazdutide</span><span class="sum">Oxyntomodulin analogue, dual GLP-1 and glucagon receptor agonist.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">4563.06 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$185.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=mazdutide">Configure and add to order</a><span class="note">$185.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="liraglutide" data-cat="glp-1" data-name="liraglutide" data-price="165" data-hay="liraglutide  204656-20-2 liraglutide">
+          <summary>
+            <span class="c-name"><span class="nm">Liraglutide</span><span class="sum">Palmitoylated GLP-1(7–37) analogue.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>204656-20-2</span>
+            <span class="c-mass num"><span class="u">3751.20 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$165.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">172</span>H<span class="sub">265</span>N<span class="sub">43</span>O<span class="sub">51</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=liraglutide">Configure and add to order</a><span class="note">$165.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      <section class="tgroup" data-group="healing-recovery" aria-labelledby="g-healing-recovery">
+        <header><h2 id="g-healing-recovery">Healing &amp; Recovery</h2><p>Repair and immune-modulating peptides, including the common multi-peptide blends.</p></header>
+        <details class="trow" id="bpc-157" data-cat="healing-recovery" data-name="bpc-157" data-price="115" data-hay="bpc-157  137525-51-0 bpc-157">
+          <summary>
+            <span class="c-name"><span class="nm">BPC-157</span><span class="sum">Synthetic pentadecapeptide, acetate salt.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>137525-51-0</span>
+            <span class="c-mass num"><span class="u">1419.53 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">62</span>H<span class="sub">98</span>N<span class="sub">16</span>O<span class="sub">22</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=bpc-157">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="bpc-157-arginate" data-cat="healing-recovery" data-name="bpc-157 arginate" data-price="125" data-hay="bpc-157 arginate arg-bpc-157  bpc-157-arginate">
+          <summary>
+            <span class="c-name"><span class="nm">BPC-157 Arginate</span> <span class="aka">Arg-BPC-157</span><span class="sum">Arginine salt form of BPC-157; counter-ion confirmed.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">1419.53 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$125.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">62</span>H<span class="sub">98</span>N<span class="sub">16</span>O<span class="sub">22</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=bpc-157-arginate">Configure and add to order</a><span class="note">$125.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="tb-500" data-cat="healing-recovery" data-name="tb-500" data-price="145" data-hay="tb-500 thymosin beta-4, tb4 77591-33-4 tb-500">
+          <summary>
+            <span class="c-name"><span class="nm">TB-500</span> <span class="aka">Thymosin beta-4, TB4</span><span class="sum">Thymosin β4, 43 residues; the 17–23 fragment is reported if that is what the vial contains.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>77591-33-4</span>
+            <span class="c-mass num"><span class="u">4963.44 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$145.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">212</span>H<span class="sub">350</span>N<span class="sub">56</span>O<span class="sub">78</span>S</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=tb-500">Configure and add to order</a><span class="note">$145.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="bpc-157-plus-tb-500" data-cat="healing-recovery" data-name="bpc-157 + tb-500" data-price="215" data-hay="bpc-157 + tb-500   bpc-157-plus-tb-500">
+          <summary>
+            <span class="c-name"><span class="nm">BPC-157 + TB-500</span> <span class="tag tag-plain">Blend</span><span class="sum">Two-peptide blend: each component identified and quantified.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$215.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=bpc-157-plus-tb-500">Configure and add to order</a><span class="note">$215.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="glow-blend" data-cat="healing-recovery" data-name="glow blend" data-price="265" data-hay="glow blend ghk-cu + tb-500 + bpc-157  glow-blend">
+          <summary>
+            <span class="c-name"><span class="nm">Glow Blend</span> <span class="aka">GHK-Cu + TB-500 + BPC-157</span> <span class="tag tag-plain">Blend</span><span class="sum">GHK-Cu, TB-500 and BPC-157 in one vial, quantified individually.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$265.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=glow-blend">Configure and add to order</a><span class="note">$265.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="klow-blend" data-cat="healing-recovery" data-name="klow blend" data-price="295" data-hay="klow blend ghk-cu + tb-500 + bpc-157 + kpv  klow-blend">
+          <summary>
+            <span class="c-name"><span class="nm">Klow Blend</span> <span class="aka">GHK-Cu + TB-500 + BPC-157 + KPV</span> <span class="tag tag-plain">Blend</span><span class="sum">GHK-Cu, TB-500, BPC-157 and KPV in one vial, quantified individually.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$295.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=klow-blend">Configure and add to order</a><span class="note">$295.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="kpv" data-cat="healing-recovery" data-name="kpv" data-price="105" data-hay="kpv  67727-97-3 kpv">
+          <summary>
+            <span class="c-name"><span class="nm">KPV</span><span class="sum">C-terminal tripeptide of α-MSH.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>67727-97-3</span>
+            <span class="c-mass num"><span class="u">342.43 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$105.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">16</span>H<span class="sub">30</span>N<span class="sub">4</span>O<span class="sub">4</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=kpv">Configure and add to order</a><span class="note">$105.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="ll-37" data-cat="healing-recovery" data-name="ll-37" data-price="150" data-hay="ll-37  154947-66-7 ll-37">
+          <summary>
+            <span class="c-name"><span class="nm">LL-37</span><span class="sum">Human cathelicidin antimicrobial peptide, 37 residues.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>154947-66-7</span>
+            <span class="c-mass num"><span class="u">4493.33 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$150.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">205</span>H<span class="sub">340</span>N<span class="sub">60</span>O<span class="sub">53</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=ll-37">Configure and add to order</a><span class="note">$150.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="thymosin-alpha-1" data-cat="healing-recovery" data-name="thymosin alpha-1" data-price="140" data-hay="thymosin alpha-1  62304-98-7 thymosin-alpha-1">
+          <summary>
+            <span class="c-name"><span class="nm">Thymosin Alpha-1</span><span class="sum">N-acetylated 28-residue thymic peptide.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>62304-98-7</span>
+            <span class="c-mass num"><span class="u">3108.28 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$140.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">129</span>H<span class="sub">215</span>N<span class="sub">33</span>O<span class="sub">55</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=thymosin-alpha-1">Configure and add to order</a><span class="note">$140.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="thymosin-alpha-1-thymalin-thymulin" data-cat="healing-recovery" data-name="thymosin alpha-1 / thymalin / thymulin" data-price="280" data-hay="thymosin alpha-1 / thymalin / thymulin   thymosin-alpha-1-thymalin-thymulin">
+          <summary>
+            <span class="c-name"><span class="nm">Thymosin Alpha-1 / Thymalin / Thymulin</span> <span class="tag tag-plain">Blend</span><span class="sum">Thymic peptide blend: components identified and quantified.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$280.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=thymosin-alpha-1-thymalin-thymulin">Configure and add to order</a><span class="note">$280.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="ara-290" data-cat="healing-recovery" data-name="ara-290" data-price="125" data-hay="ara-290  1208243-50-8 ara-290">
+          <summary>
+            <span class="c-name"><span class="nm">ARA-290</span><span class="sum">Erythropoietin-derived undecapeptide (cibinetide).</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>1208243-50-8</span>
+            <span class="c-mass num"><span class="u">1257.31 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$125.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">51</span>H<span class="sub">84</span>N<span class="sub">16</span>O<span class="sub">21</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=ara-290">Configure and add to order</a><span class="note">$125.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="vip" data-cat="healing-recovery" data-name="vip" data-price="145" data-hay="vip aviptadil 40077-57-4 vip">
+          <summary>
+            <span class="c-name"><span class="nm">VIP</span> <span class="aka">Aviptadil</span><span class="sum">Vasoactive intestinal peptide, 28 residues.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>40077-57-4</span>
+            <span class="c-mass num"><span class="u">3325.80 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$145.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">147</span>H<span class="sub">238</span>N<span class="sub">44</span>O<span class="sub">42</span>S</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=vip">Configure and add to order</a><span class="note">$145.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      <section class="tgroup" data-group="growth-hormone-axis" aria-labelledby="g-growth-hormone-axis">
+        <header><h2 id="g-growth-hormone-axis">Growth Hormone Axis</h2><p>GHRH analogues, secretagogues, growth-hormone fragments and recombinant proteins.</p></header>
+        <details class="trow" id="ipamorelin" data-cat="growth-hormone-axis" data-name="ipamorelin" data-price="105" data-hay="ipamorelin  170851-70-4 ipamorelin">
+          <summary>
+            <span class="c-name"><span class="nm">Ipamorelin</span><span class="sum">Selective pentapeptide ghrelin-receptor agonist.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>170851-70-4</span>
+            <span class="c-mass num"><span class="u">711.85 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$105.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">38</span>H<span class="sub">49</span>N<span class="sub">9</span>O<span class="sub">5</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=ipamorelin">Configure and add to order</a><span class="note">$105.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="cjc-1295-with-dac" data-cat="growth-hormone-axis" data-name="cjc-1295 with dac" data-price="145" data-hay="cjc-1295 with dac  863288-34-0 cjc-1295-with-dac">
+          <summary>
+            <span class="c-name"><span class="nm">CJC-1295 with DAC</span><span class="sum">Tetrasubstituted GHRH(1–29) with a maleimido drug-affinity complex.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>863288-34-0</span>
+            <span class="c-mass num"><span class="u">3647.19 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$145.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">165</span>H<span class="sub">269</span>N<span class="sub">47</span>O<span class="sub">46</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=cjc-1295-with-dac">Configure and add to order</a><span class="note">$145.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="cjc-1295-without-dac" data-cat="growth-hormone-axis" data-name="cjc-1295 without dac" data-price="135" data-hay="cjc-1295 without dac mod grf 1-29  cjc-1295-without-dac">
+          <summary>
+            <span class="c-name"><span class="nm">CJC-1295 without DAC</span> <span class="aka">Mod GRF 1-29</span><span class="sum">Mod GRF 1-29, tetrasubstituted GHRH(1–29).</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">3367.90 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$135.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">152</span>H<span class="sub">252</span>N<span class="sub">44</span>O<span class="sub">42</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=cjc-1295-without-dac">Configure and add to order</a><span class="note">$135.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="cjc-1295-dac-plus-ipamorelin" data-cat="growth-hormone-axis" data-name="cjc-1295 dac + ipamorelin" data-price="225" data-hay="cjc-1295 dac + ipamorelin   cjc-1295-dac-plus-ipamorelin">
+          <summary>
+            <span class="c-name"><span class="nm">CJC-1295 DAC + Ipamorelin</span> <span class="tag tag-plain">Blend</span><span class="sum">Two-peptide blend: each component identified and quantified.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$225.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=cjc-1295-dac-plus-ipamorelin">Configure and add to order</a><span class="note">$225.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="cjc-1295-no-dac-plus-ipamorelin" data-cat="growth-hormone-axis" data-name="cjc-1295 no dac + ipamorelin" data-price="215" data-hay="cjc-1295 no dac + ipamorelin   cjc-1295-no-dac-plus-ipamorelin">
+          <summary>
+            <span class="c-name"><span class="nm">CJC-1295 no DAC + Ipamorelin</span> <span class="tag tag-plain">Blend</span><span class="sum">Two-peptide blend: each component identified and quantified.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$215.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=cjc-1295-no-dac-plus-ipamorelin">Configure and add to order</a><span class="note">$215.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="tesamorelin" data-cat="growth-hormone-axis" data-name="tesamorelin" data-price="155" data-hay="tesamorelin  218949-48-5 tesamorelin">
+          <summary>
+            <span class="c-name"><span class="nm">Tesamorelin</span><span class="sum">trans-3-Hexenoyl GHRH(1–44) amide.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>218949-48-5</span>
+            <span class="c-mass num"><span class="u">5135.86 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$155.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">221</span>H<span class="sub">366</span>N<span class="sub">72</span>O<span class="sub">67</span>S</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=tesamorelin">Configure and add to order</a><span class="note">$155.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="tesamorelin-plus-ipamorelin" data-cat="growth-hormone-axis" data-name="tesamorelin + ipamorelin" data-price="235" data-hay="tesamorelin + ipamorelin   tesamorelin-plus-ipamorelin">
+          <summary>
+            <span class="c-name"><span class="nm">Tesamorelin + Ipamorelin</span> <span class="tag tag-plain">Blend</span><span class="sum">Two-peptide blend: each component identified and quantified.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$235.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=tesamorelin-plus-ipamorelin">Configure and add to order</a><span class="note">$235.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="sermorelin" data-cat="growth-hormone-axis" data-name="sermorelin" data-price="135" data-hay="sermorelin  86168-78-7 sermorelin">
+          <summary>
+            <span class="c-name"><span class="nm">Sermorelin</span><span class="sum">GHRH(1–29) amide.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>86168-78-7</span>
+            <span class="c-mass num"><span class="u">3357.88 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$135.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">149</span>H<span class="sub">246</span>N<span class="sub">44</span>O<span class="sub">42</span>S</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=sermorelin">Configure and add to order</a><span class="note">$135.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="aod-9604" data-cat="growth-hormone-axis" data-name="aod-9604" data-price="120" data-hay="aod-9604 rhgh fragment 176-191 221231-10-3 aod-9604">
+          <summary>
+            <span class="c-name"><span class="nm">AOD-9604</span> <span class="aka">rHGH fragment 176-191</span><span class="sum">Modified hGH fragment 177–191; the unmodified 176–191 fragment is distinguished by mass.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>221231-10-3</span>
+            <span class="c-mass num"><span class="u">1815.08 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$120.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">78</span>H<span class="sub">123</span>N<span class="sub">23</span>O<span class="sub">23</span>S<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=aod-9604">Configure and add to order</a><span class="note">$120.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="mgf" data-cat="growth-hormone-axis" data-name="mgf" data-price="140" data-hay="mgf   mgf">
+          <summary>
+            <span class="c-name"><span class="nm">MGF</span><span class="sum">Mechano growth factor E-domain peptide, 24 residues.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">2867.14 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$140.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">121</span>H<span class="sub">200</span>N<span class="sub">42</span>O<span class="sub">39</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=mgf">Configure and add to order</a><span class="note">$140.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="human-growth-hormone" data-cat="growth-hormone-axis" data-name="human growth hormone" data-price="240" data-hay="human growth hormone hgh, somatropin 12629-01-5 human-growth-hormone">
+          <summary>
+            <span class="c-name"><span class="nm">Human Growth Hormone</span> <span class="aka">HGH, Somatropin</span><span class="sum">Recombinant somatropin, 191 residues: intact mass, dimer and aggregate content, IU per vial.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>12629-01-5</span>
+            <span class="c-mass num"><span class="u">22124.00 Da</span></span>
+            <span class="c-days num">7 days</span>
+            <span class="c-price num">$240.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>RP-HPLC and size-exclusion HPLC; LC-MS intact mass; immunoassay where activity is reported</dd></div>
+              <div><dt>Limits</dt><dd>Dimer and high-molecular-weight aggregates quantified from 0.1 %.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial. Ship cold where possible; do not reconstitute.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">990</span>H<span class="sub">1528</span>N<span class="sub">262</span>O<span class="sub">300</span>S<span class="sub">7</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=human-growth-hormone">Configure and add to order</a><span class="note">$240.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="mk-677" data-cat="growth-hormone-axis" data-name="mk-677" data-price="110" data-hay="mk-677 ibutamoren 159634-47-6 mk-677">
+          <summary>
+            <span class="c-name"><span class="nm">MK-677</span> <span class="aka">Ibutamoren</span><span class="sum">Ibutamoren, non-peptide ghrelin-receptor agonist.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>159634-47-6</span>
+            <span class="c-mass num"><span class="u">528.66 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$110.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">27</span>H<span class="sub">36</span>N<span class="sub">4</span>O<span class="sub">5</span>S</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=mk-677">Configure and add to order</a><span class="note">$110.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      <section class="tgroup" data-group="cognition" aria-labelledby="g-cognition">
+        <header><h2 id="g-cognition">Cognition &amp; Neuro</h2><p>Neuropeptide analogues and their acetylated and amidated variants.</p></header>
+        <details class="trow" id="semax" data-cat="cognition" data-name="semax" data-price="105" data-hay="semax  80714-61-0 semax">
+          <summary>
+            <span class="c-name"><span class="nm">Semax</span><span class="sum">Heptapeptide analogue of ACTH(4–10).</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>80714-61-0</span>
+            <span class="c-mass num"><span class="u">813.92 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$105.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">37</span>H<span class="sub">51</span>N<span class="sub">9</span>O<span class="sub">10</span>S</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=semax">Configure and add to order</a><span class="note">$105.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="n-acetyl-semax-amidate" data-cat="cognition" data-name="n-acetyl semax amidate" data-price="115" data-hay="n-acetyl semax amidate   n-acetyl-semax-amidate">
+          <summary>
+            <span class="c-name"><span class="nm">N-Acetyl Semax Amidate</span><span class="sum">Terminally capped Semax; capping confirmed by mass.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">854.97 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">39</span>H<span class="sub">54</span>N<span class="sub">10</span>O<span class="sub">10</span>S</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=n-acetyl-semax-amidate">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="selank" data-cat="cognition" data-name="selank" data-price="105" data-hay="selank  129954-34-3 selank">
+          <summary>
+            <span class="c-name"><span class="nm">Selank</span><span class="sum">Heptapeptide analogue of tuftsin.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>129954-34-3</span>
+            <span class="c-mass num"><span class="u">751.87 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$105.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">33</span>H<span class="sub">57</span>N<span class="sub">11</span>O<span class="sub">9</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=selank">Configure and add to order</a><span class="note">$105.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="n-acetyl-selank-amidate" data-cat="cognition" data-name="n-acetyl selank amidate" data-price="115" data-hay="n-acetyl selank amidate   n-acetyl-selank-amidate">
+          <summary>
+            <span class="c-name"><span class="nm">N-Acetyl Selank Amidate</span><span class="sum">Terminally capped Selank; capping confirmed by mass.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">792.92 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">35</span>H<span class="sub">60</span>N<span class="sub">12</span>O<span class="sub">9</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=n-acetyl-selank-amidate">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="p-21" data-cat="cognition" data-name="p-21" data-price="135" data-hay="p-21 p021  p-21">
+          <summary>
+            <span class="c-name"><span class="nm">P-21</span> <span class="aka">P021</span><span class="sum">Adamantane-modified CNTF-derived tetrapeptide (P021).</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$135.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=p-21">Configure and add to order</a><span class="note">$135.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="dsip" data-cat="cognition" data-name="dsip" data-price="105" data-hay="dsip  62568-57-4 dsip">
+          <summary>
+            <span class="c-name"><span class="nm">DSIP</span><span class="sum">Delta sleep-inducing nonapeptide.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>62568-57-4</span>
+            <span class="c-mass num"><span class="u">848.81 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$105.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">35</span>H<span class="sub">48</span>N<span class="sub">10</span>O<span class="sub">15</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=dsip">Configure and add to order</a><span class="note">$105.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="pe-22-28" data-cat="cognition" data-name="pe-22-28" data-price="115" data-hay="pe-22-28   pe-22-28">
+          <summary>
+            <span class="c-name"><span class="nm">PE-22-28</span><span class="sum">Seven-residue spadin analogue.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">773.89 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">35</span>H<span class="sub">55</span>N<span class="sub">11</span>O<span class="sub">9</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=pe-22-28">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="dihexa" data-cat="cognition" data-name="dihexa" data-price="115" data-hay="dihexa  1401708-83-5 dihexa">
+          <summary>
+            <span class="c-name"><span class="nm">Dihexa</span><span class="sum">Angiotensin IV-derived oligopeptide.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>1401708-83-5</span>
+            <span class="c-mass num"><span class="u">504.66 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">27</span>H<span class="sub">44</span>N<span class="sub">4</span>O<span class="sub">5</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=dihexa">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      <section class="tgroup" data-group="bioregulators" aria-labelledby="g-bioregulators">
+        <header><h2 id="g-bioregulators">Bioregulators</h2><p>Short di-, tri- and tetrapeptides of the Khavinson series.</p></header>
+        <details class="trow" id="epithalon" data-cat="bioregulators" data-name="epithalon" data-price="100" data-hay="epithalon epitalon 307297-39-8 epithalon">
+          <summary>
+            <span class="c-name"><span class="nm">Epithalon</span> <span class="aka">Epitalon</span><span class="sum">Tetrapeptide Ala-Glu-Asp-Gly.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>307297-39-8</span>
+            <span class="c-mass num"><span class="u">390.35 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$100.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">14</span>H<span class="sub">22</span>N<span class="sub">4</span>O<span class="sub">9</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=epithalon">Configure and add to order</a><span class="note">$100.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="n-acetyl-epithalon-amidate" data-cat="bioregulators" data-name="n-acetyl epithalon amidate" data-price="110" data-hay="n-acetyl epithalon amidate   n-acetyl-epithalon-amidate">
+          <summary>
+            <span class="c-name"><span class="nm">N-Acetyl Epithalon Amidate</span><span class="sum">Terminally capped Epithalon; capping confirmed by mass.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">431.40 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$110.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">16</span>H<span class="sub">25</span>N<span class="sub">5</span>O<span class="sub">9</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=n-acetyl-epithalon-amidate">Configure and add to order</a><span class="note">$110.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="pinealon" data-cat="bioregulators" data-name="pinealon" data-price="100" data-hay="pinealon   pinealon">
+          <summary>
+            <span class="c-name"><span class="nm">Pinealon</span><span class="sum">Tripeptide Glu-Asp-Arg.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">418.40 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$100.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">15</span>H<span class="sub">26</span>N<span class="sub">6</span>O<span class="sub">8</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=pinealon">Configure and add to order</a><span class="note">$100.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="cortagen" data-cat="bioregulators" data-name="cortagen" data-price="100" data-hay="cortagen   cortagen">
+          <summary>
+            <span class="c-name"><span class="nm">Cortagen</span><span class="sum">Tetrapeptide Ala-Glu-Asp-Pro.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">430.41 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$100.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">17</span>H<span class="sub">26</span>N<span class="sub">4</span>O<span class="sub">9</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=cortagen">Configure and add to order</a><span class="note">$100.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="crystagen" data-cat="bioregulators" data-name="crystagen" data-price="100" data-hay="crystagen   crystagen">
+          <summary>
+            <span class="c-name"><span class="nm">Crystagen</span><span class="sum">Tripeptide Glu-Asp-Pro.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">359.33 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$100.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">14</span>H<span class="sub">21</span>N<span class="sub">3</span>O<span class="sub">8</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=crystagen">Configure and add to order</a><span class="note">$100.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="chonluten" data-cat="bioregulators" data-name="chonluten" data-price="100" data-hay="chonluten   chonluten">
+          <summary>
+            <span class="c-name"><span class="nm">Chonluten</span><span class="sum">Tripeptide Glu-Asp-Gly.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">319.27 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$100.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">11</span>H<span class="sub">17</span>N<span class="sub">3</span>O<span class="sub">8</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=chonluten">Configure and add to order</a><span class="note">$100.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="pancragen" data-cat="bioregulators" data-name="pancragen" data-price="100" data-hay="pancragen   pancragen">
+          <summary>
+            <span class="c-name"><span class="nm">Pancragen</span><span class="sum">Tetrapeptide Lys-Glu-Asp-Trp.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">576.60 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$100.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">26</span>H<span class="sub">36</span>N<span class="sub">6</span>O<span class="sub">9</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=pancragen">Configure and add to order</a><span class="note">$100.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="testagen" data-cat="bioregulators" data-name="testagen" data-price="100" data-hay="testagen   testagen">
+          <summary>
+            <span class="c-name"><span class="nm">Testagen</span><span class="sum">Tetrapeptide Lys-Glu-Asp-Gly.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">447.44 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$100.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">17</span>H<span class="sub">29</span>N<span class="sub">5</span>O<span class="sub">9</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=testagen">Configure and add to order</a><span class="note">$100.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      <section class="tgroup" data-group="skin-sexual-health" aria-labelledby="g-skin-sexual-health">
+        <header><h2 id="g-skin-sexual-health">Skin &amp; Melanocortins</h2><p>Copper peptides, melanocortin agonists, kisspeptin and oxytocin.</p></header>
+        <details class="trow" id="ghk-cu" data-cat="skin-sexual-health" data-name="ghk-cu" data-price="110" data-hay="ghk-cu  89030-95-5 ghk-cu">
+          <summary>
+            <span class="c-name"><span class="nm">GHK-Cu</span><span class="sum">Copper(II) complex of Gly-His-Lys; peptide and copper content reported.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>89030-95-5</span>
+            <span class="c-mass num"><span class="u">401.91 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$110.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">14</span>H<span class="sub">22</span>CuN<span class="sub">6</span>O<span class="sub">4</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=ghk-cu">Configure and add to order</a><span class="note">$110.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="melanotan-i" data-cat="skin-sexual-health" data-name="melanotan i" data-price="120" data-hay="melanotan i melanotan-1, afamelanotide 75921-69-6 melanotan-i">
+          <summary>
+            <span class="c-name"><span class="nm">Melanotan I</span> <span class="aka">Melanotan-1, Afamelanotide</span><span class="sum">Linear α-MSH analogue (afamelanotide).</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>75921-69-6</span>
+            <span class="c-mass num"><span class="u">1646.85 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$120.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">78</span>H<span class="sub">111</span>N<span class="sub">21</span>O<span class="sub">19</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=melanotan-i">Configure and add to order</a><span class="note">$120.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="melanotan-ii" data-cat="skin-sexual-health" data-name="melanotan ii" data-price="115" data-hay="melanotan ii melanotan-2 121062-08-6 melanotan-ii">
+          <summary>
+            <span class="c-name"><span class="nm">Melanotan II</span> <span class="aka">Melanotan-2</span><span class="sum">Cyclic melanocortin agonist.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>121062-08-6</span>
+            <span class="c-mass num"><span class="u">1024.18 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">50</span>H<span class="sub">69</span>N<span class="sub">15</span>O<span class="sub">9</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=melanotan-ii">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="pt-141" data-cat="skin-sexual-health" data-name="pt-141" data-price="115" data-hay="pt-141 bremelanotide 189691-06-3 pt-141">
+          <summary>
+            <span class="c-name"><span class="nm">PT-141</span> <span class="aka">Bremelanotide</span><span class="sum">Bremelanotide; distinguished from Melanotan II by 1 Da and retention time.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>189691-06-3</span>
+            <span class="c-mass num"><span class="u">1025.18 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">50</span>H<span class="sub">68</span>N<span class="sub">14</span>O<span class="sub">10</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=pt-141">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="kisspeptin-10" data-cat="skin-sexual-health" data-name="kisspeptin-10" data-price="120" data-hay="kisspeptin-10 kisspeptin 374675-21-5 kisspeptin-10">
+          <summary>
+            <span class="c-name"><span class="nm">Kisspeptin-10</span> <span class="aka">Kisspeptin</span><span class="sum">C-terminal decapeptide of kisspeptin.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>374675-21-5</span>
+            <span class="c-mass num"><span class="u">1302.44 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$120.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">63</span>H<span class="sub">83</span>N<span class="sub">17</span>O<span class="sub">14</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=kisspeptin-10">Configure and add to order</a><span class="note">$120.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="oxytocin" data-cat="skin-sexual-health" data-name="oxytocin" data-price="110" data-hay="oxytocin  50-56-6 oxytocin">
+          <summary>
+            <span class="c-name"><span class="nm">Oxytocin</span><span class="sum">Cyclic nonapeptide; reduced and dimeric forms are reported if present.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>50-56-6</span>
+            <span class="c-mass num"><span class="u">1007.19 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$110.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">43</span>H<span class="sub">66</span>N<span class="sub">12</span>O<span class="sub">12</span>S<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=oxytocin">Configure and add to order</a><span class="note">$110.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      <section class="tgroup" data-group="metabolic-longevity" aria-labelledby="g-metabolic-longevity">
+        <header><h2 id="g-metabolic-longevity">Metabolic &amp; Longevity</h2><p>Mitochondrial peptides, cofactors and small-molecule metabolic research compounds.</p></header>
+        <details class="trow" id="mots-c" data-cat="metabolic-longevity" data-name="mots-c" data-price="135" data-hay="mots-c  1627580-64-6 mots-c">
+          <summary>
+            <span class="c-name"><span class="nm">MOTS-c</span><span class="sum">Mitochondrial-derived 16-residue peptide.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>1627580-64-6</span>
+            <span class="c-mass num"><span class="u">2174.62 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$135.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">101</span>H<span class="sub">152</span>N<span class="sub">28</span>O<span class="sub">22</span>S<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=mots-c">Configure and add to order</a><span class="note">$135.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="nad-plus" data-cat="metabolic-longevity" data-name="nad+" data-price="105" data-hay="nad+  53-84-9 nad-plus">
+          <summary>
+            <span class="c-name"><span class="nm">NAD+</span><span class="sum">β-Nicotinamide adenine dinucleotide; NADH and nicotinamide reported as degradation products.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>53-84-9</span>
+            <span class="c-mass num"><span class="u">663.43 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$105.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">21</span>H<span class="sub">27</span>N<span class="sub">7</span>O<span class="sub">14</span>P<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=nad-plus">Configure and add to order</a><span class="note">$105.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="glutathione" data-cat="metabolic-longevity" data-name="glutathione" data-price="100" data-hay="glutathione  70-18-8 glutathione">
+          <summary>
+            <span class="c-name"><span class="nm">Glutathione</span><span class="sum">Reduced L-glutathione; oxidised GSSG content reported.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>70-18-8</span>
+            <span class="c-mass num"><span class="u">307.32 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$100.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">10</span>H<span class="sub">17</span>N<span class="sub">3</span>O<span class="sub">6</span>S</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=glutathione">Configure and add to order</a><span class="note">$100.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="l-carnitine" data-cat="metabolic-longevity" data-name="l-carnitine" data-price="95" data-hay="l-carnitine  541-15-1 l-carnitine">
+          <summary>
+            <span class="c-name"><span class="nm">L-Carnitine</span><span class="sum">Quaternary ammonium compound; concentration in mg/mL for liquids.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>541-15-1</span>
+            <span class="c-mass num"><span class="u">161.20 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$95.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">7</span>H<span class="sub">15</span>NO<span class="sub">3</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=l-carnitine">Configure and add to order</a><span class="note">$95.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="5-amino-1mq" data-cat="metabolic-longevity" data-name="5-amino-1mq" data-price="110" data-hay="5-amino-1mq  42464-96-0 5-amino-1mq">
+          <summary>
+            <span class="c-name"><span class="nm">5-Amino-1MQ</span><span class="sum">5-Amino-1-methylquinolinium, NNMT inhibitor; counter-ion stated.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>42464-96-0</span>
+            <span class="c-mass num"><span class="u">159.21 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$110.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">10</span>H<span class="sub">11</span>N<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=5-amino-1mq">Configure and add to order</a><span class="note">$110.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="slu-pp-332" data-cat="metabolic-longevity" data-name="slu-pp-332" data-price="115" data-hay="slu-pp-332  303760-60-3 slu-pp-332">
+          <summary>
+            <span class="c-name"><span class="nm">SLU-PP-332</span><span class="sum">Pan-ERR agonist research compound.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>303760-60-3</span>
+            <span class="c-mass num"><span class="u">290.32 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">18</span>H<span class="sub">14</span>N<span class="sub">2</span>O<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=slu-pp-332">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="bam-15" data-cat="metabolic-longevity" data-name="bam-15" data-price="115" data-hay="bam-15  210302-17-3 bam-15">
+          <summary>
+            <span class="c-name"><span class="nm">BAM-15</span><span class="sum">Mitochondrial protonophore uncoupler.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>210302-17-3</span>
+            <span class="c-mass num"><span class="u">340.29 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">16</span>H<span class="sub">10</span>F<span class="sub">2</span>N<span class="sub">6</span>O</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=bam-15">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="o-304" data-cat="metabolic-longevity" data-name="o-304" data-price="125" data-hay="o-304   o-304">
+          <summary>
+            <span class="c-name"><span class="nm">O-304</span><span class="sum">Pan-AMPK activator research compound.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$125.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=o-304">Configure and add to order</a><span class="note">$125.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      <section class="tgroup" data-group="sarms" aria-labelledby="g-sarms">
+        <header><h2 id="g-sarms">SARMs &amp; Related</h2><p>Selective androgen receptor modulators, PPAR agonists and related research compounds.</p></header>
+        <details class="trow" id="gw-501516" data-cat="sarms" data-name="gw-501516" data-price="110" data-hay="gw-501516 cardarine 317318-70-0 gw-501516">
+          <summary>
+            <span class="c-name"><span class="nm">GW-501516</span> <span class="aka">Cardarine</span><span class="sum">Cardarine, PPARδ agonist.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>317318-70-0</span>
+            <span class="c-mass num"><span class="u">453.50 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$110.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">21</span>H<span class="sub">18</span>F<span class="sub">3</span>NO<span class="sub">3</span>S<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=gw-501516">Configure and add to order</a><span class="note">$110.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="gw-0742" data-cat="sarms" data-name="gw-0742" data-price="115" data-hay="gw-0742  317318-84-6 gw-0742">
+          <summary>
+            <span class="c-name"><span class="nm">GW-0742</span><span class="sum">Fluorinated PPARδ agonist related to GW-501516.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>317318-84-6</span>
+            <span class="c-mass num"><span class="u">471.49 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">21</span>H<span class="sub">17</span>F<span class="sub">4</span>NO<span class="sub">3</span>S<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=gw-0742">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="lgd-3033" data-cat="sarms" data-name="lgd-3033" data-price="120" data-hay="lgd-3033   lgd-3033">
+          <summary>
+            <span class="c-name"><span class="nm">LGD-3033</span><span class="sum">Non-steroidal selective androgen receptor modulator.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$120.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=lgd-3033">Configure and add to order</a><span class="note">$120.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="rad-150" data-cat="sarms" data-name="rad-150" data-price="120" data-hay="rad-150 tlb-150  rad-150">
+          <summary>
+            <span class="c-name"><span class="nm">RAD-150</span> <span class="aka">TLB-150</span><span class="sum">Benzoate ester of RAD-140 (TLB-150); free RAD-140 reported if present.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">497.93 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$120.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">27</span>H<span class="sub">20</span>ClN<span class="sub">5</span>O<span class="sub">3</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=rad-150">Configure and add to order</a><span class="note">$120.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="sr-9011" data-cat="sarms" data-name="sr-9011" data-price="115" data-hay="sr-9011  1379686-29-9 sr-9011">
+          <summary>
+            <span class="c-name"><span class="nm">SR-9011</span><span class="sum">Synthetic REV-ERB agonist.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>1379686-29-9</span>
+            <span class="c-mass num"><span class="u">479.04 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">23</span>H<span class="sub">31</span>ClN<span class="sub">4</span>O<span class="sub">3</span>S</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=sr-9011">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="ru-58841" data-cat="sarms" data-name="ru-58841" data-price="110" data-hay="ru-58841  154992-24-2 ru-58841">
+          <summary>
+            <span class="c-name"><span class="nm">RU-58841</span><span class="sum">Non-steroidal topical antiandrogen.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>154992-24-2</span>
+            <span class="c-mass num"><span class="u">369.34 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$110.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">17</span>H<span class="sub">18</span>F<span class="sub">3</span>N<span class="sub">3</span>O<span class="sub">3</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=ru-58841">Configure and add to order</a><span class="note">$110.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      <section class="tgroup" data-group="pharmaceutical" aria-labelledby="g-pharmaceutical">
+        <header><h2 id="g-pharmaceutical">Pharmaceutical Actives</h2><p>PDE5 inhibitors, SERMs, dopamine agonists, thyroid hormones and gonadotropins.</p></header>
+        <details class="trow" id="tadalafil" data-cat="pharmaceutical" data-name="tadalafil" data-price="100" data-hay="tadalafil  171596-29-5 tadalafil">
+          <summary>
+            <span class="c-name"><span class="nm">Tadalafil</span><span class="sum">PDE5 inhibitor; mg per tablet, capsule or mL.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>171596-29-5</span>
+            <span class="c-mass num"><span class="u">389.40 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$100.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">22</span>H<span class="sub">19</span>N<span class="sub">3</span>O<span class="sub">4</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=tadalafil">Configure and add to order</a><span class="note">$100.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="sildenafil" data-cat="pharmaceutical" data-name="sildenafil" data-price="100" data-hay="sildenafil  139755-83-2 sildenafil">
+          <summary>
+            <span class="c-name"><span class="nm">Sildenafil</span><span class="sum">PDE5 inhibitor; reported as base, citrate stated.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>139755-83-2</span>
+            <span class="c-mass num"><span class="u">474.58 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$100.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">22</span>H<span class="sub">30</span>N<span class="sub">6</span>O<span class="sub">4</span>S</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=sildenafil">Configure and add to order</a><span class="note">$100.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="sildenafil-plus-tadalafil" data-cat="pharmaceutical" data-name="sildenafil + tadalafil" data-price="150" data-hay="sildenafil + tadalafil   sildenafil-plus-tadalafil">
+          <summary>
+            <span class="c-name"><span class="nm">Sildenafil + Tadalafil</span> <span class="tag tag-plain">Blend</span><span class="sum">Combination product: both actives quantified.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$150.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=sildenafil-plus-tadalafil">Configure and add to order</a><span class="note">$150.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="cabergoline" data-cat="pharmaceutical" data-name="cabergoline" data-price="115" data-hay="cabergoline  81409-90-7 cabergoline">
+          <summary>
+            <span class="c-name"><span class="nm">Cabergoline</span><span class="sum">Ergoline dopamine D2 agonist; low-dose tablets quantified by LC-MS.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>81409-90-7</span>
+            <span class="c-mass num"><span class="u">451.60 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">26</span>H<span class="sub">37</span>N<span class="sub">5</span>O<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=cabergoline">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="clomiphene" data-cat="pharmaceutical" data-name="clomiphene" data-price="105" data-hay="clomiphene  911-45-5 clomiphene">
+          <summary>
+            <span class="c-name"><span class="nm">Clomiphene</span><span class="sum">SERM; ratio of zuclomiphene to enclomiphene reported.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>911-45-5</span>
+            <span class="c-mass num"><span class="u">405.96 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$105.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">26</span>H<span class="sub">28</span>ClNO</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=clomiphene">Configure and add to order</a><span class="note">$105.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="enclomiphene" data-cat="pharmaceutical" data-name="enclomiphene" data-price="115" data-hay="enclomiphene  15690-57-0 enclomiphene">
+          <summary>
+            <span class="c-name"><span class="nm">Enclomiphene</span><span class="sum">trans-Isomer of clomiphene; isomeric purity reported.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>15690-57-0</span>
+            <span class="c-mass num"><span class="u">405.96 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">26</span>H<span class="sub">28</span>ClNO</dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=enclomiphene">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="dutasteride" data-cat="pharmaceutical" data-name="dutasteride" data-price="110" data-hay="dutasteride  164656-23-9 dutasteride">
+          <summary>
+            <span class="c-name"><span class="nm">Dutasteride</span><span class="sum">Dual 5α-reductase inhibitor.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>164656-23-9</span>
+            <span class="c-mass num"><span class="u">528.53 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$110.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">27</span>H<span class="sub">30</span>F<span class="sub">6</span>N<span class="sub">2</span>O<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=dutasteride">Configure and add to order</a><span class="note">$110.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="t3-liothyronine" data-cat="pharmaceutical" data-name="t3 (liothyronine)" data-price="120" data-hay="t3 (liothyronine)  6893-02-3 t3-liothyronine">
+          <summary>
+            <span class="c-name"><span class="nm">T3 (Liothyronine)</span><span class="sum">Triiodothyronine; microgram-level quantification by LC-MS.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>6893-02-3</span>
+            <span class="c-mass num"><span class="u">650.97 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$120.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">15</span>H<span class="sub">12</span>I<span class="sub">3</span>NO<span class="sub">4</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=t3-liothyronine">Configure and add to order</a><span class="note">$120.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="t4-levothyroxine" data-cat="pharmaceutical" data-name="t4 (levothyroxine)" data-price="120" data-hay="t4 (levothyroxine)  51-48-9 t4-levothyroxine">
+          <summary>
+            <span class="c-name"><span class="nm">T4 (Levothyroxine)</span><span class="sum">Thyroxine; microgram-level quantification by LC-MS.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>51-48-9</span>
+            <span class="c-mass num"><span class="u">776.87 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$120.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">15</span>H<span class="sub">11</span>I<span class="sub">4</span>NO<span class="sub">4</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=t4-levothyroxine">Configure and add to order</a><span class="note">$120.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="hmg" data-cat="pharmaceutical" data-name="hmg" data-price="260" data-hay="hmg menotropin 61489-71-2 hmg">
+          <summary>
+            <span class="c-name"><span class="nm">HMG</span> <span class="aka">Menotropin</span><span class="sum">Human menopausal gonadotropin: FSH and LH activity by immunoassay.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>61489-71-2</span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">7 days</span>
+            <span class="c-price num">$260.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>RP-HPLC and size-exclusion HPLC; LC-MS intact mass; immunoassay where activity is reported</dd></div>
+              <div><dt>Limits</dt><dd>Dimer and high-molecular-weight aggregates quantified from 0.1 %.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial. Ship cold where possible; do not reconstitute.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=hmg">Configure and add to order</a><span class="note">$260.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      <section class="tgroup" data-group="anabolic-steroids" aria-labelledby="g-anabolic-steroids">
+        <header><h2 id="g-anabolic-steroids">Anabolic Steroids</h2><p>Identity and concentration of androgenic-anabolic steroids in oils, tablets and raw powders.</p></header>
+        <details class="trow" id="trestolone-enanthate" data-cat="anabolic-steroids" data-name="trestolone enanthate" data-price="110" data-hay="trestolone enanthate ment enanthate  trestolone-enanthate">
+          <summary>
+            <span class="c-name"><span class="nm">Trestolone Enanthate</span> <span class="aka">MENT enanthate</span><span class="sum">MENT enanthate: identity and mg/mL in oil.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">400.59 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$110.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV against certified reference standards; GC-MS or LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Concentration reported to ±2 % relative; secondary steroids reported from 0.1 mg/mL.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 mL of oil, 2 tablets or capsules, or 30 mg of raw powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">26</span>H<span class="sub">40</span>O<span class="sub">3</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=trestolone-enanthate">Configure and add to order</a><span class="note">$110.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="trestolone-decanoate" data-cat="anabolic-steroids" data-name="trestolone decanoate" data-price="110" data-hay="trestolone decanoate ment decanoate  trestolone-decanoate">
+          <summary>
+            <span class="c-name"><span class="nm">Trestolone Decanoate</span> <span class="aka">MENT decanoate</span><span class="sum">MENT decanoate: identity and mg/mL in oil.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"><span class="u">442.67 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$110.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV against certified reference standards; GC-MS or LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Concentration reported to ±2 % relative; secondary steroids reported from 0.1 mg/mL.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 mL of oil, 2 tablets or capsules, or 30 mg of raw powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">29</span>H<span class="sub">46</span>O<span class="sub">3</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=trestolone-decanoate">Configure and add to order</a><span class="note">$110.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="mibolerone" data-cat="anabolic-steroids" data-name="mibolerone" data-price="115" data-hay="mibolerone  3704-09-4 mibolerone">
+          <summary>
+            <span class="c-name"><span class="nm">Mibolerone</span><span class="sum">7α,17α-Dimethyl-19-nortestosterone; low-dose quantification.</span></span>
+            <span class="c-cas mono"><span class="k">CAS </span>3704-09-4</span>
+            <span class="c-mass num"><span class="u">302.45 Da</span></span>
+            <span class="c-days num">5 days</span>
+            <span class="c-price num">$115.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV against certified reference standards; GC-MS or LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Concentration reported to ±2 % relative; secondary steroids reported from 0.1 mg/mL.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 mL of oil, 2 tablets or capsules, or 30 mg of raw powder.</dd></div>
+              <div><dt>Formula</dt><dd>C<span class="sub">20</span>H<span class="sub">30</span>O<span class="sub">2</span></dd></div>
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=mibolerone">Configure and add to order</a><span class="note">$115.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      <section class="tgroup" data-group="blind-screening" aria-labelledby="g-blind-screening">
+        <header><h2 id="g-blind-screening">Blind Screenings</h2><p>Unknown or unlabelled material: we identify what is in the sample before quantifying it.</p></header>
+        <details class="trow" id="glp-1-blind-test" data-cat="blind-screening" data-name="glp-1 blind test" data-price="190" data-hay="glp-1 blind test   glp-1-blind-test">
+          <summary>
+            <span class="c-name"><span class="nm">GLP-1 Blind Test</span> <span class="tag tag-plain">Blind screening</span><span class="sum">Identifies whether a vial contains semaglutide, tirzepatide or retatrutide, then quantifies it.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">7 days</span>
+            <span class="c-price num">$190.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=glp-1-blind-test">Configure and add to order</a><span class="note">$190.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="blind-peptide-screening" data-cat="blind-screening" data-name="blind peptide screening" data-price="350" data-hay="blind peptide screening   blind-peptide-screening">
+          <summary>
+            <span class="c-name"><span class="nm">Blind Peptide Screening</span> <span class="tag tag-plain">Blind screening</span><span class="sum">Unknown peptide: intact mass matched against the library of all peptides in this catalog.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">7 days</span>
+            <span class="c-price num">$350.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV at 220 nm for purity and content; LC-MS (ESI+) for intact-mass identity</dd></div>
+              <div><dt>Limits</dt><dd>Related impurities quantified from 0.05 % area. Mass accuracy ±1 Da on the deconvoluted average mass.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 unopened vial, or at least 5 mg of lyophilised powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=blind-peptide-screening">Configure and add to order</a><span class="note">$350.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="blind-steroid-screening-oil" data-cat="blind-screening" data-name="blind steroid screening: oil" data-price="180" data-hay="blind steroid screening: oil   blind-steroid-screening-oil">
+          <summary>
+            <span class="c-name"><span class="nm">Blind Steroid Screening: Oil</span> <span class="tag tag-plain">Blind screening</span><span class="sum">Unlabelled injectable oil: every steroid ester identified and quantified in mg/mL.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">7 days</span>
+            <span class="c-price num">$180.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV against certified reference standards; GC-MS or LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Concentration reported to ±2 % relative; secondary steroids reported from 0.1 mg/mL.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 mL of oil, 2 tablets or capsules, or 30 mg of raw powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=blind-steroid-screening-oil">Configure and add to order</a><span class="note">$180.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="blind-steroid-screening-oral" data-cat="blind-screening" data-name="blind steroid screening: oral" data-price="165" data-hay="blind steroid screening: oral   blind-steroid-screening-oral">
+          <summary>
+            <span class="c-name"><span class="nm">Blind Steroid Screening: Oral</span> <span class="tag tag-plain">Blind screening</span><span class="sum">Unlabelled tablet or capsule: active identified and quantified per unit.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">7 days</span>
+            <span class="c-price num">$165.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV against certified reference standards; GC-MS or LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Concentration reported to ±2 % relative; secondary steroids reported from 0.1 mg/mL.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 mL of oil, 2 tablets or capsules, or 30 mg of raw powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=blind-steroid-screening-oral">Configure and add to order</a><span class="note">$165.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="blind-steroid-screening-raw" data-cat="blind-screening" data-name="blind steroid screening: raw" data-price="165" data-hay="blind steroid screening: raw   blind-steroid-screening-raw">
+          <summary>
+            <span class="c-name"><span class="nm">Blind Steroid Screening: Raw</span> <span class="tag tag-plain">Blind screening</span><span class="sum">Unlabelled raw powder: identity and purity by HPLC against reference standards.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">7 days</span>
+            <span class="c-price num">$165.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV against certified reference standards; GC-MS or LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Concentration reported to ±2 % relative; secondary steroids reported from 0.1 mg/mL.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 mL of oil, 2 tablets or capsules, or 30 mg of raw powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=blind-steroid-screening-raw">Configure and add to order</a><span class="note">$165.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="blind-steroid-screening-id-only" data-cat="blind-screening" data-name="blind steroid screening: id only" data-price="95" data-hay="blind steroid screening: id only   blind-steroid-screening-id-only">
+          <summary>
+            <span class="c-name"><span class="nm">Blind Steroid Screening: ID Only</span> <span class="tag tag-plain">Blind screening</span><span class="sum">Qualitative identification of the steroid present, without quantification.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">7 days</span>
+            <span class="c-price num">$95.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV against certified reference standards; GC-MS or LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Concentration reported to ±2 % relative; secondary steroids reported from 0.1 mg/mL.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 mL of oil, 2 tablets or capsules, or 30 mg of raw powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=blind-steroid-screening-id-only">Configure and add to order</a><span class="note">$95.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="blind-sarms-screening" data-cat="blind-screening" data-name="blind sarms screening" data-price="220" data-hay="blind sarms screening   blind-sarms-screening">
+          <summary>
+            <span class="c-name"><span class="nm">Blind SARMs Screening</span> <span class="tag tag-plain">Blind screening</span><span class="sum">Unknown SARM product: compounds identified by LC-MS and quantified.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">7 days</span>
+            <span class="c-price num">$220.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV with diode-array detection for purity and content; LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Impurities quantified from 0.05 % area. Content reported to ±2 % relative.</dd></div>
+              <div><dt>Sample needed</dt><dd>30 mg of powder, 2 tablets or capsules, or 1 mL of solution.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=blind-sarms-screening">Configure and add to order</a><span class="note">$220.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+        <details class="trow" id="estradiol-blind-screening" data-cat="blind-screening" data-name="estradiol blind screening" data-price="140" data-hay="estradiol blind screening   estradiol-blind-screening">
+          <summary>
+            <span class="c-name"><span class="nm">Estradiol Blind Screening</span> <span class="tag tag-plain">Blind screening</span><span class="sum">Identifies the estradiol ester present and its concentration.</span></span>
+            <span class="c-cas mono"></span>
+            <span class="c-mass num"></span>
+            <span class="c-days num">7 days</span>
+            <span class="c-price num">$140.00</span>
+            <span class="c-more" aria-hidden="true"></span>
+          </summary>
+          <div class="unfold more">
+            <dl>
+              <div><dt>Method</dt><dd>HPLC-UV against certified reference standards; GC-MS or LC-MS for identity</dd></div>
+              <div><dt>Limits</dt><dd>Concentration reported to ±2 % relative; secondary steroids reported from 0.1 mg/mL.</dd></div>
+              <div><dt>Sample needed</dt><dd>1 mL of oil, 2 tablets or capsules, or 30 mg of raw powder.</dd></div>
+              
+            </dl>
+            <p class="go"><a class="btn btn-primary" href="not-built.html?page=test&amp;slug=estradiol-blind-screening">Configure and add to order</a><span class="note">$140.00 per sample. Additional tests are chosen on the next page.</span></p>
+          </div>
+        </details>
+      </section>
+      </div>
+      <div class="tflat" data-flat hidden></div>
+      <div class="tempty" data-empty hidden>
+        <h2>No analysis matches <span data-empty-q></span></h2>
+        <p>Check the spelling, or search by CAS number. If you do not know what the sample contains, a <a class="act" href="tests.html?category=blind-screening" data-cat="blind-screening">blind screening</a> identifies it first.</p>
+        <p><button class="btn" type="button" data-reset>Show all 89 analyses</button></p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="cols">
+      <div class="about">
+        <span class="wordmark ">Daltonproof<span class="qed" aria-hidden="true"></span></span>
+        <p>Analytical testing of peptides and research compounds. The laboratory sells analyses and nothing else.</p>
+      </div>
+      <nav aria-label="Ordering">
+        <h2>Ordering</h2>
+        <ul>
+          <li><a href="tests.html">All 89 tests</a></li>
+          <li><a href="index.html#how">How it works</a></li>
+          <li><a href="not-built.html?page=send-sample">Send your sample</a></li>
+          <li><a href="index.html#track">Track an order</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Certificates">
+        <h2>Certificates</h2>
+        <ul>
+          <li><a href="index.html#verify">Verify a certificate</a></li>
+          <li><a href="not-built.html?page=results">Published results</a></li>
+          <li><a href="not-built.html?page=method">Method</a></li>
+          <li><a href="data/public-key.pem">Signing key</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Laboratory">
+        <h2>Laboratory</h2>
+        <ul>
+          <li><a href="not-built.html?page=about">About</a></li>
+          <li><a href="not-built.html?page=faq">Questions</a></li>
+          <li><a href="not-built.html?page=contact">Contact</a></li>
+          <li><a href="not-built.html?page=terms">Terms</a></li>
+          <li><a href="not-built.html?page=privacy">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+    <p class="legal"><span>© 2026 Daltonproof</span><span>Company details coming soon</span></p>
+  </div>
+</footer>
+</body>
+</html>

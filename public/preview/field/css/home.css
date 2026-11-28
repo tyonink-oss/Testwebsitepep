@@ -1,0 +1,231 @@
+/* Home: routes three visitors. Each section takes the form of its content. */
+
+/* ---------- 1. The field: one sentence and the vial ---------- */
+.first { overflow: hidden; }
+.first-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); padding-top: 48px; padding-bottom: 48px; align-items: end; }
+.first-text { grid-column: 1 / span 6; align-self: start; padding-top: 4px; }
+.first-text .t-poster { margin-left: -.045em; }
+.first-text .t-lead { margin-top: var(--s-6); max-width: 24.5em; }
+.t-poster .ln { display: block; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }
+.t-poster .ln > span { display: block; }
+/* headline entrance: CSS only and from the first paint, so no script can hide painted text */
+.intro .t-poster .ln > span { animation: line-rise var(--t-4) var(--e-enter) both; animation-delay: calc(var(--i) * var(--stagger)); }
+@keyframes line-rise { from { transform: translateY(.42em); opacity: 0; } }
+
+.specimen { grid-column: 7 / -1; display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); column-gap: var(--gut); align-items: end; }
+.specimen-vial { position: relative; height: 500px; }
+.specimen-vial canvas, .art-vial canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+.specimen-vial canvas { cursor: grab; }
+.specimen-vial canvas.is-dragging { cursor: grabbing; }
+.vial-static { position: absolute; inset: 0; }
+.vial-static svg { width: 100%; height: 100%; }
+.is-live > .vial-static { display: none; }
+/* on a first visit the vial is constructed by the script; if the script never arrives the drawing appears anyway */
+.intro .specimen-vial .vial-static { animation: appear var(--t-1) calc(var(--intro-end) + var(--t-3)) both; }
+.specimen-out { min-width: 0; display: flex; flex-direction: column; }
+/* desktop: the caption stands above the chart, and the chart's time axis shares the line the vial stands on */
+.specimen figcaption { order: -1; margin-bottom: var(--s-5); color: var(--on-ultra-2); }
+.specimen-cap { display: block; }
+.specimen-cap .mono { color: #fff; }
+.specimen-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-5); color: #fff; margin-top: 2px; }
+.specimen-links .link { display: inline-flex; align-items: center; min-height: 44px; }
+.intro .specimen figcaption { animation: appear var(--t-2) linear var(--intro-end) both; }
+.specimen.is-read figcaption { animation: appear var(--t-2) linear both; }
+@keyframes appear { from { opacity: 0; } }
+/* in the field the chart speaks at the size of the caption, so the first screen keeps to four type sizes */
+.chart--strip[data-strip] .chart-svg { font-size: var(--fs-2); }
+/* the strip chart is drawn by the scan; --pen is set by the script */
+.intro .chart--strip[data-strip] { --pen: 0; }
+.intro .chart--strip[data-strip] .c-mainlabel { opacity: 0; }
+.chart--strip[data-strip].is-read .c-mainlabel { opacity: 1; transition: opacity var(--t-2); }
+
+/* ---------- 2. Three doors ---------- */
+.doors { padding: 26px 0 30px; }
+.doors-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gut); row-gap: var(--s-5); }
+.door { grid-column: span 3; border-top: 2px solid var(--ink); padding-top: 12px; }
+.door--find { grid-column: span 6; }
+.door-title { font-weight: 600; margin-bottom: 10px; }
+.door-hint a, .doors-common a { color: var(--ink); }
+.doors-common, .cap-less { display: none; }
+
+/* ---------- 3. How an order runs: a line with four stations ---------- */
+.run { padding: var(--s-9) 0 var(--s-9); }
+.run-head h2 { grid-column: 1 / span 5; }
+.run-head p { grid-column: 7 / -1; max-width: 26em; }
+.seq { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gut); margin-top: var(--s-8); counter-reset: none; }
+.seq-step { position: relative; }
+.art { height: 176px; display: flex; align-items: flex-end; margin-bottom: var(--s-5); }
+.seq-mark { position: relative; height: 32px; margin-bottom: var(--s-5); }
+.seq-step:not(:last-of-type) .seq-mark::before { content: ""; position: absolute; left: 0; top: 15px; width: calc(100% + var(--gut)); height: 2px; background: var(--rule); }
+.seq-fill { position: absolute; left: 0; top: 0; height: 2px; background: var(--ultra); transform-origin: 0 0; transform: scaleX(var(--p, 0)); pointer-events: none; }
+.seq-n { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--ultra); background: #fff; color: var(--ultra); font-size: var(--fs-2); font-weight: 700; line-height: 1; transition: background-color var(--t-2), color var(--t-2); }
+.seq:not(.is-armed) .seq-n, .seq-step.is-on .seq-n { background: var(--ultra); color: #fff; }
+.seq-between { position: absolute; left: 44px; top: -9px; padding: 0 8px 0 0; color: var(--ink-2); background: #fff; white-space: nowrap; }
+.seq-step h3 { margin-bottom: var(--s-2); }
+.seq-step p { max-width: 18.5em; color: var(--ink); }
+.run-more { margin-top: var(--s-7); }
+
+/* the four artefacts */
+.art-slip { display: inline-grid; place-items: center; height: 64px; padding: 0 22px; background: var(--ultra); color: #fff; font-size: var(--fs-4); }
+.art-vial { position: relative; width: 134px; }
+.art-vial .vial-static { position: absolute; inset: 0; }
+.art-chart { flex-direction: column; align-items: flex-start; justify-content: flex-end; }
+.art-chart .chart { width: 208px; }
+.art-chart .chart .c-mainlabel { display: none; }
+.art-note { margin-top: 2px; }
+.art-doc { display: grid; align-content: start; gap: 6px; width: 190px; height: 132px; padding: 14px 14px 12px; border: 2px solid var(--ink); background: #fff; font-size: var(--fs-2); }
+.art-doc .status { margin-top: auto; align-self: end; }
+.art-doc { grid-template-rows: auto auto 1fr; }
+/* each artefact plays once when the line reaches its station. Start states exist only when the script has armed the sequence. */
+.seq.is-armed .art-slip { clip-path: inset(0 100% 0 0); }
+.seq.is-armed .is-on .art-slip { clip-path: inset(0); transition: clip-path var(--t-4) var(--e-enter); }
+.seq.is-armed .art-doc .status { opacity: 0; }
+.seq.is-armed .art-doc .status::before { transform: scaleY(0); transform-origin: 50% 100%; }
+.seq.is-armed .is-on .art-doc .status { opacity: 1; transition: opacity var(--t-2) linear var(--t-2); }
+.seq.is-armed .is-on .art-doc .status::before { transform: none; transition: transform var(--t-3) var(--e-enter) var(--t-2); }
+.seq.is-armed .chart--mini { --pen: 0; }
+.seq.is-armed .chart--mini .c-mainlabel { opacity: 0; }
+.seq.is-armed .is-on .chart--mini { --pen: 1; }
+.seq.is-armed .is-on .chart--mini .c-pen { transition: clip-path var(--t-4) linear; }
+.seq.is-armed .is-on .chart--mini .c-mainlabel { opacity: 1; transition: opacity var(--t-2) linear var(--t-4); }
+.seq.is-skipped * { transition: none !important; }
+
+/* ---------- 4. What you receive: a white sheet on the field ---------- */
+.receive { padding-top: var(--s-9); margin-bottom: var(--s-8); }
+.receive-text { grid-column: 1 / span 4; padding-bottom: var(--s-9); }
+.receive-text .t-lead { margin-top: var(--s-5); }
+.receive-text p + p { margin-top: var(--s-4); }
+.receive-text p:last-child { margin-top: var(--s-6); }
+.receive-text p:not(.t-lead) { color: var(--on-ultra-2); max-width: 24em; }
+.cert-mini { grid-column: 6 / -1; margin-bottom: calc(-1 * var(--s-8)); align-self: start; }
+.cert-mini .notice { padding: 12px var(--s-6); }
+.cert-mini-body { padding: var(--s-5) var(--s-6) var(--s-5); }
+.cert-mini-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--s-5); padding-bottom: var(--s-3); border-bottom: 2px solid var(--ink); margin-bottom: var(--s-5); }
+.cert-mini-head p:first-child { font-weight: 600; }
+.cert-mini h3 { margin-bottom: 6px; }
+.keys { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; column-gap: var(--s-7); row-gap: var(--s-3); margin: var(--s-5) 0 var(--s-6); }
+.keys dt { font-size: var(--fs-2); color: var(--ink-2); }
+.keys dd { font-size: var(--fs-2); line-height: 1.3; }
+.keys dd .t-head { display: block; white-space: nowrap; }
+.cert-mini-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 var(--s-5); margin-top: var(--s-3); padding-top: var(--s-2); border-top: 1px solid var(--rule); }
+.cert-mini-foot .link { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* ---------- 5. The catalog: an index and a price list ---------- */
+.catalog { padding: var(--s-9) 0 var(--s-9); }
+.catalog-grid { align-items: start; }
+.catalog-classes { grid-column: 1 / span 5; }
+.catalog-classes .t-lead { margin: var(--s-5) 0 var(--s-7); max-width: 22em; }
+/* the classes as a plain two-column index, no rules */
+.class-index { columns: 2; column-gap: var(--gut); padding-top: var(--s-3); border-top: 2px solid var(--ink); }
+.class-index li { break-inside: avoid; }
+.class-index a { display: flex; align-items: baseline; gap: 10px; min-height: 44px; padding: 9px 0; text-decoration: none; }
+@media (hover: hover) { .class-index a:hover .row-title { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; } }
+.catalog-common { grid-column: 7 / -1; padding-top: 10px; }
+.catalog-sub { font-weight: 600; margin-bottom: var(--s-3); }
+.row--test { grid-template-columns: 9.5em minmax(0, 1fr) auto; }
+.catalog-blind { margin-top: var(--s-7); }
+.catalog-blind .link { white-space: nowrap; }
+.catalog-all { margin-top: var(--s-6); }
+
+/* ---------- 6. Independence: one statement on sulphur ---------- */
+.indep { padding: var(--s-9) 0; }
+.indep h2 { grid-column: 1 / -1; }
+.indep h2 .br { display: block; }
+.indep-text { grid-column: 7 / -1; margin-top: var(--s-8); }
+.indep-text p + p { margin-top: var(--s-4); }
+.indep-links { display: flex; flex-wrap: wrap; gap: 0 var(--s-6); }
+.indep-links .link { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* ---------- 7. Latest published results ---------- */
+.latest { padding: var(--s-9) 0 var(--s-9); }
+.latest-head { grid-column: 1 / span 4; }
+.latest-head p { max-width: 22em; color: var(--ink-2); margin-top: var(--s-5); font-size: var(--fs-2); line-height: 1.6; }
+.latest-head .tag { color: var(--ink); }
+.latest-table { grid-column: 6 / -1; align-self: start; margin-top: 14px; }
+.latest-table td { padding-top: 16px; padding-bottom: 16px; }
+.latest-table .mono { font-size: var(--fs-2); }
+.latest-table td.num, .latest-table th.num { padding-right: var(--s-6); }
+.latest-head .latest-more { margin-top: var(--s-3); }
+.latest-more .link, .run-more .link { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* ---------- Tablet ---------- */
+/* between 1200 and 1359 px the vial stands a little smaller so the chart keeps its width */
+@media (max-width: 1359px) {
+  .specimen { grid-template-columns: minmax(0, 270px) minmax(0, 1fr); }
+  .specimen-vial { height: 420px; }
+}
+/* below 1200 px: sentence and chart on the left, the vial full height on the right */
+@media (max-width: 1199px) {
+  .first-grid { grid-template-columns: minmax(0, 1fr) 250px; grid-template-areas: "text vial" "out vial"; column-gap: var(--s-6); row-gap: var(--s-6); padding-top: 40px; padding-bottom: 36px; }
+  .specimen { display: contents; }
+  .first-text { grid-area: text; grid-column: auto; }
+  .specimen-vial { grid-area: vial; height: 390px; align-self: end; }
+  .specimen-out { grid-area: out; max-width: 400px; }
+  .first-text .t-poster { font-size: clamp(60px, 8.6vw, 96px); }
+}
+@media (max-width: 1099px) {
+  .door, .door--find { grid-column: span 6; }
+  .door--find { grid-column: 1 / -1; }
+  .run-head h2 { grid-column: 1 / -1; }
+  .run-head p { grid-column: 1 / -1; margin-top: var(--s-4); }
+  .latest-head, .latest-table { grid-column: 1 / -1; }
+  .latest-table { margin-top: var(--s-6); }
+  .receive-text { grid-column: 1 / -1; padding-bottom: var(--s-7); }
+  .cert-mini { grid-column: 1 / -1; }
+  .catalog-classes { grid-column: 1 / span 5; }
+  .indep h2 .br { display: inline; }
+  .indep-text { grid-column: 4 / -1; }
+}
+/* ---------- The sequence turns vertical ---------- */
+@media (max-width: 899px) {
+  .seq { display: block; margin-top: var(--s-7); }
+  .seq-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: var(--s-4); padding-bottom: var(--s-6); }
+  .seq-step > * { grid-column: 2; }
+  .seq-step .seq-mark { grid-column: 1; grid-row: 1 / span 4; height: auto; margin: 0; }
+  .seq-step:not(:last-of-type) .seq-mark::before { left: 15px; top: 0; width: 2px; height: calc(100% + var(--s-6)); }
+  .seq-fill { left: 15px; width: 2px; height: auto; transform: scaleY(var(--p, 0)); }
+  .seq-between { display: none; }
+  .seq-step h3 { margin-top: 1px; }
+  .seq-step p { max-width: 30em; }
+  .art { order: 3; height: auto; margin: var(--s-4) 0 0; }
+  .art-vial { height: 176px; }
+  .catalog-classes, .catalog-common { grid-column: 1 / -1; }
+  .catalog-common { margin-top: var(--s-7); }
+  .indep-text { grid-column: 1 / -1; margin-top: var(--s-7); }
+}
+/* ---------- Phone ---------- */
+@media (max-width: 699px) {
+  .first-grid { display: block; padding-top: 16px; padding-bottom: 12px; }
+  .specimen { display: grid; }
+  .specimen-vial, .specimen-out { grid-area: auto; }
+  .specimen-out { max-width: none; }
+  .chart--strip[data-strip] .chart-svg { font-size: var(--fs-1); }
+  .first-text .t-poster { font-size: min(13.6vw, 60px); }
+  .first-text .t-lead { margin-top: var(--s-3); font-size: var(--fs-3); line-height: 1.42; }
+  .specimen { margin-top: var(--s-3); grid-template-columns: 112px minmax(0, 1fr); column-gap: var(--s-4); align-items: start; }
+  .specimen-vial { height: 172px; }
+  .specimen figcaption { order: 0; margin: 2px 0 0; }
+  .cap-more { display: none; }
+  .cap-less { display: inline; }
+  .specimen-links { margin-top: 0; }
+  .doors { padding: 14px 0 28px; }
+  .doors-grid { row-gap: 12px; }
+  .door, .door--find { grid-column: 1 / -1; padding-top: 8px; }
+  .door-title { margin-bottom: 6px; }
+  .door:not(.door--find) .door-title { font-size: var(--fs-2); margin-bottom: 4px; }
+  .door .input, .door .combo .btn { height: 48px; min-height: 48px; }
+  .door .input { padding: 0 12px; }
+  .door .combo .btn { padding: 0 16px; }
+  .door .door-hint { display: none; }
+  .doors-common { display: block; grid-column: 1 / -1; margin-top: 0; line-height: 2.1; }
+  .latest-table td { padding-top: 2px; padding-bottom: 2px; }
+  .latest-table td.num { padding-right: 0; }
+  .cert-mini { margin-inline: calc(-1 * var(--m) + 8px); }
+  .cert-mini .notice { padding: 12px var(--s-4); }
+  .cert-mini-body { padding: var(--s-4); }
+  .keys { grid-template-columns: 1fr 1fr; column-gap: var(--s-5); }
+  .row--test { grid-template-columns: minmax(0, 1fr) auto; }
+  .row--test .row-what { grid-column: 1 / -1; grid-row: 2; }
+  .row--test { min-height: 48px; }
+  .class-index { columns: 1; }
+}

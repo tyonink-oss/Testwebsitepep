@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daltonproof: analytical testing of peptides and research compounds</title>
+<meta name="description" content="Purity, identity and content of your sample on a signed certificate that anyone can check. No account needed.">
+<link rel="preload" href="fonts/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/IBMPlexSans-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/document.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<script src="js/first.js"></script>
+<script type="module" src="js/home.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html" aria-label="Daltonproof, home">Daltonproof<span class="qed" aria-hidden="true"></span></a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="tests.html">Tests</a>
+      <a href="index.html#how">How it works</a>
+      <a href="index.html#verify">Verify</a>
+      <a href="index.html#track">Track order</a>
+    </nav>
+    <a class="order-ind" href="not-built.html?page=order" aria-label="Your order, 0 samples">Order <span class="count">0</span></a>
+  </div>
+</header>
+<main id="main">
+
+<section class="hero wrap" aria-labelledby="hero-h">
+  <div class="hero-text">
+    <h1 id="hero-h">Purity, identity and content of your sample, on a certificate anyone can check.</h1>
+    <p class="lede">Daltonproof is an analytical laboratory for peptides and research compounds. Choose a test, post one vial and follow it with an order ID. There are no accounts, and your name is not needed anywhere.</p>
+
+    <div class="doors">
+      <form class="door door-main" id="find" action="tests.html" method="get" role="search" data-once>
+        <label for="q">Find an analysis</label>
+        <div class="field-row">
+          <input class="input" id="q" name="q" type="search" placeholder="Substance, alias or CAS number" autocomplete="off" spellcheck="false">
+          <button class="btn btn-primary" type="submit">Search 89 tests</button>
+        </div>
+        <p class="hint">For example <a href="tests.html?q=retatrutide">retatrutide</a>, <a href="tests.html?q=BPC-157">BPC-157</a> or <a href="tests.html?q=910463-68-2" class="mono">910463-68-2</a>. If you do not know what the vial contains, choose a <a href="tests.html?category=blind-screening">blind screening</a>.</p>
+      </form>
+      <form class="door" id="verify" action="certificate.html" method="get" data-once>
+        <label for="cert-id">Verify a certificate</label>
+        <div class="field-row">
+          <input class="input mono" id="cert-id" name="id" type="text" placeholder="DP-XXXXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+          <button class="btn" type="submit">Verify</button>
+        </div>
+        <p class="hint">The ID is printed on every certificate and is in its QR code. To see one, open the <a href="certificate.html">sample record <span class="mono">DP-DEMO-2025</span></a>.</p>
+      </form>
+      <form class="door" id="track" action="not-built.html" method="get" data-once>
+        <label for="order-id">Track an order</label>
+        <div class="field-row">
+          <input type="hidden" name="page" value="order-tracking">
+          <input class="input mono" id="order-id" name="id" type="text" placeholder="ORD-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+          <button class="btn" type="submit">Track</button>
+        </div>
+        <p class="hint">You receive the order ID when you place an order. It is the only key to your order page.</p>
+      </form>
+    </div>
+  </div>
+
+  <figure class="hood" data-hood>
+    <div class="hood-head">
+      <p class="rec"><span class="tag tag-sample">Sample record</span> <a class="mono" href="certificate.html">DP-DEMO-2025</a></p>
+      <button class="vial-toggle" type="button" data-vial-toggle aria-pressed="false" aria-label="Pause or resume the rotation of the vial"><i aria-hidden="true"></i>Pause</button>
+    </div>
+    <div class="hood-body">
+      <div class="vial-stage">
+        <svg class="vial-still" viewBox="0 0 300 440" role="img" aria-label="A crimped glass vial with a paper label that reads SAMPLE-01">
+    <path class="cake" d="M60.0 394.9A90.0 17.9 0 0 0 240.0 394.9L240.0 360.3A90.0 17.9 0 0 1 60.0 360.3Z"/>
+    <path class="lab" d="M52.8 341.2A97.2 19.3 0 0 0 247.2 341.2L247.2 217.7A97.2 19.3 0 0 1 52.8 217.7Z"/>
+    <text x="150" y="273.6" text-anchor="middle">SAMPLE-01</text>
+    <path class="g2" d="M51.0 389.7A99.0 19.7 0 0 0 249.0 389.7M51.0 179.5A99.0 19.7 0 0 0 249.0 179.5M96.0 126.6A54.0 10.7 0 0 0 204.0 126.6"/>
+    <path class="g" d="M60.0 400.0L51.0 389.7L51.0 179.5L58.5 153.0L96.0 126.6L105.0 117.7L105.0 100.1M240.0 400.0L249.0 389.7L249.0 179.5L241.5 153.0L204.0 126.6L195.0 117.7L195.0 100.1M60.0 400.0A90.0 17.9 0 0 0 240.0 400.0"/>
+    <path class="crimp" d="M88.5 99.4A61.5 12.2 0 0 0 211.5 99.4L211.5 64.8A61.5 12.2 0 0 1 88.5 64.8Z"/>
+    <path class="cap" d="M82.5 64.8A67.5 13.4 0 0 0 217.5 64.8L217.5 41.3A67.5 13.4 0 0 1 82.5 41.3ZM82.5 41.3A67.5 13.4 0 0 0 217.5 41.3A67.5 13.4 0 0 0 82.5 41.3"/>
+  </svg>
+        <canvas data-vial aria-hidden="true" data-brand="Daltonproof" data-kind="Sample for analysis" data-code="SAMPLE-01" data-line="Retatrutide, declared 10 mg"></canvas>
+      </div>
+      <dl class="hood-results">
+        <div><dt>Purity</dt><dd class="big">99.70<span class="pct"> %</span></dd><dd class="by">HPLC-UV at 220 nm, area of the main peak</dd></div>
+        <div><dt>Identity</dt><dd class="mid">Retatrutide</dd><dd class="by"><span class="u">4731.43 Da</span> found by LC-MS, <span class="u">4731.33 Da</span> expected</dd></div>
+        <div><dt>Content</dt><dd class="mid"><span class="u">9.56 mg</span></dd><dd class="by">in a vial declared as 10 mg</dd></div>
+      </dl>
+    </div>
+    <div class="strip">
+      <div class="chrom"><div class="chrom-plot"><svg class="chrom-static" viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Chromatogram, 0 to 20 minutes, 0 to 1500 mAU: one main peak at 12.79 minutes"><line x1="0" y1="200" x2="1000" y2="200"/><line x1="0" y1="0" x2="0" y2="200"/><polyline points="0.0,199.8 4.0,199.8 8.0,199.8 12.0,199.8 16.0,199.8 20.0,199.8 24.0,199.8 28.0,199.8 32.0,199.8 36.0,199.8 40.0,199.9 44.0,199.8 48.0,200.3 52.0,201.2 56.0,197.8 57.0,197.2 58.0,196.9 59.0,197.2 60.0,197.7 64.0,199.6 68.0,199.8 72.0,199.7 76.0,199.8 80.0,199.9 84.0,199.9 88.0,199.8 92.0,199.8 96.0,199.7 100.0,199.8 104.0,199.7 108.0,199.8 112.0,199.9 116.0,199.8 120.0,199.8 124.0,199.8 128.0,199.8 132.0,199.7 136.0,199.7 140.0,199.8 144.0,199.7 148.0,199.8 152.0,199.8 156.0,199.9 160.0,199.8 164.0,199.9 168.0,199.8 172.0,199.8 176.0,199.8 180.0,200.0 184.0,199.9 188.0,199.9 192.0,199.9 196.0,199.8 200.0,199.8 204.0,199.8 208.0,199.9 212.0,199.8 216.0,199.7 220.0,199.7 224.0,199.8 228.0,199.8 232.0,199.9 236.0,199.8 240.0,199.8 244.0,199.8 248.0,199.9 252.0,199.9 256.0,199.9 260.0,199.8 264.0,199.9 268.0,199.8 272.0,199.8 276.0,200.0 280.0,199.9 284.0,199.9 288.0,199.9 292.0,199.9 296.0,199.8 300.0,199.8 304.0,199.8 308.0,199.8 312.0,199.8 316.0,199.8 320.0,199.8 324.0,199.9 328.0,199.8 332.0,199.8 336.0,199.7 340.0,199.8 344.0,199.9 348.0,199.9 352.0,199.9 356.0,199.8 360.0,199.8 364.0,199.8 368.0,199.9 372.0,199.9 376.0,199.9 380.0,199.9 384.0,199.8 388.0,199.9 392.0,199.9 396.0,199.8 400.0,199.8 404.0,199.9 408.0,199.8 412.0,199.7 416.0,199.7 420.0,199.9 424.0,199.8 428.0,199.8 432.0,199.8 436.0,199.8 440.0,199.9 444.0,199.9 448.0,199.8 452.0,199.9 456.0,199.9 460.0,199.8 464.0,199.8 468.0,199.9 472.0,199.7 476.0,199.7 480.0,199.7 484.0,199.7 488.0,199.8 492.0,199.7 496.0,199.9 500.0,199.9 504.0,199.9 508.0,199.8 512.0,199.8 516.0,199.8 520.0,199.7 524.0,199.8 528.0,199.6 532.0,199.5 536.0,199.7 540.0,199.8 544.0,199.8 548.0,199.8 552.0,199.9 556.0,199.9 560.0,199.9 564.0,199.9 568.0,199.8 572.0,199.8 576.0,199.9 580.0,199.9 584.0,199.8 588.0,199.8 592.0,199.6 596.0,199.6 600.0,199.8 604.0,199.9 608.0,199.8 612.0,199.8 616.0,199.8 620.0,199.9 624.0,199.8 628.0,199.1 630.0,195.7 631.0,191.2 632.0,183.1 633.0,169.7 634.0,150.3 635.0,124.7 636.0,95.0 637.0,65.4 638.0,41.0 639.0,27.2 640.0,26.3 641.0,33.5 642.0,47.1 643.0,65.3 644.0,86.3 645.0,108.1 646.0,128.7 647.0,147.0 648.0,162.2 649.0,174.2 650.0,183.0 651.0,189.3 652.0,193.5 653.0,196.2 656.0,199.3 660.0,199.8 664.0,199.9 668.0,199.9 672.0,199.8 676.0,199.7 680.0,199.8 684.0,199.8 688.0,199.8 692.0,199.7 696.0,199.8 700.0,199.9 704.0,199.9 708.0,199.8 712.0,199.9 716.0,199.8 720.0,199.8 724.0,199.7 728.0,199.7 732.0,199.8 736.0,199.8 740.0,199.8 744.0,199.8 748.0,199.7 752.0,199.8 756.0,199.9 760.0,199.9 764.0,199.9 768.0,199.8 772.0,199.9 776.0,199.8 780.0,199.8 784.0,199.8 788.0,199.9 792.0,199.8 796.0,199.8 800.0,199.8 804.0,199.9 808.0,199.9 812.0,199.9 816.0,199.9 820.0,199.9 824.0,199.8 828.0,199.9 832.0,199.9 836.0,199.8 840.0,199.8 844.0,199.9 848.0,199.8 852.0,199.8 856.0,199.7 860.0,199.9 864.0,199.8 868.0,199.8 872.0,199.8 876.0,199.7 880.0,199.7 884.0,199.6 888.0,199.6 892.0,199.4 896.0,199.3 900.0,199.4 904.0,199.3 908.0,199.3 912.0,199.3 916.0,199.2 920.0,199.2 924.0,199.2 928.0,199.2 932.0,199.3 936.0,199.3 940.0,199.3 944.0,199.4 948.0,199.4 952.0,199.6 956.0,199.6 960.0,199.6 964.0,199.7 968.0,199.8 972.0,199.8 976.0,199.8 980.0,199.9 984.0,199.9 988.0,199.9 992.0,199.9 996.0,199.8 1000.0,199.8"/></svg></div></div>
+    </div>
+    <figcaption>What a result consists of, shown with the laboratory’s sample record. <a href="certificate.html">Open its certificate</a></figcaption>
+  </figure>
+</section>
+
+<section class="wrap sec" id="how" aria-labelledby="how-h">
+  <div class="sec-rule run-head">
+    <h2 id="how-h">How an order runs</h2>
+    <p>Four things happen, two of them done by you. The line below shows the seven states your order page goes through, each with its date.</p>
+  </div>
+  <ol class="run">
+    <li style="--n:2">
+      <ol class="states" aria-label="States"><li class="on">Awaiting payment</li><li class="on">Payment confirmed</li></ol>
+      <h3>Choose a test and pay</h3>
+      <p>Pick the substance, or a blind screening if you do not know what you have. Payment gives you an order ID, which is the only key to your order.</p>
+      <p class="hold">You keep <code>ORD-XXXXX</code></p>
+    </li>
+    <li style="--n:2">
+      <ol class="states" aria-label="States"><li class="on">Sample in transit</li><li class="on">Sample received</li></ol>
+      <h3>Label the vial and post it</h3>
+      <p>Your order page shows the laboratory address and a code for each sample. Write the code on the vial and send it by tracked post.</p>
+      <p class="hold">On the vial <code>ORD-XXXXX-1</code></p>
+    </li>
+    <li style="--n:2">
+      <ol class="states" aria-label="States"><li class="on">In analysis</li><li class="on">Analysis complete</li></ol>
+      <h3>We measure</h3>
+      <p>HPLC-UV for purity and content, LC-MS for identity, plus the additional tests you ordered. The target is 5 business days from the day the sample arrives.</p>
+      <p class="hold">On your order page <span>each state with its date</span></p>
+    </li>
+    <li style="--n:2">
+      <ol class="states" aria-label="States"><li class="on">Certificate issued</li></ol>
+      <h3>You get the certificate</h3>
+      <p>A signed record with its own ID, a chromatogram you can read and a PDF. Share the link or the QR code; anyone can check it.</p>
+      <p class="hold">To share <code>DP-XXXXXX-XXXX</code></p>
+    </li>
+  </ol>
+</section>
+
+<section class="wrap sec specimen" aria-labelledby="spec-h">
+  <div class="spec-notes">
+    <h2 id="spec-h">What you receive</h2>
+    <p>One certificate per sample. It is a page served from the laboratory’s records, and a PDF print of the same record. This is the sample record at reading size.</p>
+    <ol class="keys">
+      <li><i class="key">a</i><b>An ID that can be looked up</b>Type it at Verify or scan the QR code on the PDF. A certificate that cannot be found there was not issued by us.</li>
+      <li><i class="key">b</i><b>A signature that is checked again</b>The record is signed when it is issued. Change one digit afterwards and the check fails in front of whoever is looking.</li>
+      <li><i class="key">c</i><b>A chromatogram you can read</b>Move over the trace for retention time, signal and peak area. Switch the scale to see the impurities at the baseline.</li>
+    </ol>
+    <a class="btn" href="certificate.html">Open the full certificate</a>
+  </div>
+
+  <article class="sheet cert" aria-label="Sample certificate DP-DEMO-2025">
+    <p class="banner sample"><strong>Sample record.</strong> Generated example data that shows how a certificate looks and works. It is not an analytical result for any real batch.</p>
+    <div class="doc">
+      <header class="doc-head">
+        <p class="doc-kind"><span class="wordmark ">Daltonproof<span class="qed" aria-hidden="true"></span></span><span class="kind">Certificate of analysis</span></p>
+        <p class="doc-ref"><span class="id-row"><span class="id">DP-DEMO-2025</span><i class="key">a</i></span>Revision 1, issued 23 Nov 2026</p>
+      </header>
+      <div class="doc-title">
+        <div>
+          <h3 class="h1">Retatrutide</h3>
+          <p class="decl">Declared 10 mg · sample code <span class="mono">SAMPLE-01</span></p>
+        </div>
+        <p class="figure-big"><span class="cap">HPLC purity</span><span class="fig">99.70<span class="pct">%</span></span></p>
+      </div>
+      <div class="sig">
+        <p><span class="state"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><path class="tick" d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Signature valid</span><i class="key">b</i> <span class="when">The record is unchanged since it was issued on 23 Nov 2026.</span></p>
+      </div>
+      <section class="doc-sec">
+        <h2>Results against specification</h2>
+        <div class="body field-wide"><table class="tbl tbl-stack">
+  <thead><tr><th scope="col">Test</th><th scope="col">Method</th><th scope="col">Specification</th><th scope="col" class="r">Result</th><th scope="col">Status</th></tr></thead>
+  <tbody>
+    <tr><td class="main">Purity</td><td class="sec" data-th="Method">HPLC-UV, 220 nm, area %</td><td class="sec" data-th="Specification">Report</td><td class="r res num"><span class="u">99.70 %</span></td><td class="st"><span class="status-plain">Reported</span></td></tr>
+    <tr><td class="main">Identity</td><td class="sec" data-th="Method">LC-MS (ESI+), deconvoluted average mass</td><td class="sec" data-th="Specification"><span class="u">4731.33 ± 1 Da</span></td><td class="r res num"><span class="u">4731.43 Da</span></td><td class="st"><span class="status-ok"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><path class="tick" d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Conforms</span></td></tr>
+    <tr><td class="main">Content</td><td class="sec" data-th="Method">HPLC against reference standard</td><td class="sec" data-th="Specification"><span class="u">Declared 10 mg</span></td><td class="r res num"><span class="u">9.56 mg</span></td><td class="st"><span class="status-plain">Reported</span></td></tr>
+    <tr><td class="main">MS purity</td><td class="sec" data-th="Method">LC-MS, TIC area %</td><td class="sec" data-th="Specification">Report</td><td class="r res num"><span class="u">99.48 %</span></td><td class="st"><span class="status-plain">Reported</span></td></tr>
+    <tr><td class="main">Bacterial endotoxin</td><td class="sec" data-th="Method">LAL, kinetic chromogenic</td><td class="sec" data-th="Specification"><span class="u">≤ 5.0 EU/mg</span></td><td class="r res num"><span class="u">0.13 EU/mg</span></td><td class="st"><span class="status-ok"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><path class="tick" d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Conforms</span></td></tr>
+    <tr><td class="main">Appearance</td><td class="sec" data-th="Method">Visual</td><td class="sec" data-th="Specification">Report</td><td class="r res num">White lyophilised powder</td><td class="st"><span class="status-plain">Reported</span></td></tr>
+  </tbody>
+</table></div>
+      </section>
+      <section class="doc-sec">
+        <h2>Chromatogram <i class="key">c</i></h2>
+        <div class="body field-wide">
+        <div class="chrom" data-chrom>
+  <div class="chrom-head">
+    <dl class="chrom-read" aria-live="off">
+      <div><dt>Retention time</dt><dd class="idle" data-read="rt" data-idle="Move over the trace">Move over the trace</dd></div>
+      <div><dt>Signal</dt><dd data-read="sig"></dd></div>
+      <div><dt>Nearest peak</dt><dd data-read="peak"></dd></div>
+    </dl>
+    <div class="seg no-print" role="group" aria-label="Vertical scale">
+      <button type="button" aria-pressed="true" data-zoom="1">Full scale</button><button type="button" aria-pressed="false" data-zoom="25">Baseline ×25</button>
+    </div>
+  </div>
+  <div class="chrom-plot" id="chrom-home"><svg class="chrom-static" viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Chromatogram, 0 to 20 minutes, 0 to 1500 mAU: one main peak at 12.79 minutes"><line x1="0" y1="200" x2="1000" y2="200"/><line x1="0" y1="0" x2="0" y2="200"/><polyline points="0.0,199.8 4.0,199.8 8.0,199.8 12.0,199.8 16.0,199.8 20.0,199.8 24.0,199.8 28.0,199.8 32.0,199.8 36.0,199.8 40.0,199.9 44.0,199.8 48.0,200.3 52.0,201.2 56.0,197.8 57.0,197.2 58.0,196.9 59.0,197.2 60.0,197.7 64.0,199.6 68.0,199.8 72.0,199.7 76.0,199.8 80.0,199.9 84.0,199.9 88.0,199.8 92.0,199.8 96.0,199.7 100.0,199.8 104.0,199.7 108.0,199.8 112.0,199.9 116.0,199.8 120.0,199.8 124.0,199.8 128.0,199.8 132.0,199.7 136.0,199.7 140.0,199.8 144.0,199.7 148.0,199.8 152.0,199.8 156.0,199.9 160.0,199.8 164.0,199.9 168.0,199.8 172.0,199.8 176.0,199.8 180.0,200.0 184.0,199.9 188.0,199.9 192.0,199.9 196.0,199.8 200.0,199.8 204.0,199.8 208.0,199.9 212.0,199.8 216.0,199.7 220.0,199.7 224.0,199.8 228.0,199.8 232.0,199.9 236.0,199.8 240.0,199.8 244.0,199.8 248.0,199.9 252.0,199.9 256.0,199.9 260.0,199.8 264.0,199.9 268.0,199.8 272.0,199.8 276.0,200.0 280.0,199.9 284.0,199.9 288.0,199.9 292.0,199.9 296.0,199.8 300.0,199.8 304.0,199.8 308.0,199.8 312.0,199.8 316.0,199.8 320.0,199.8 324.0,199.9 328.0,199.8 332.0,199.8 336.0,199.7 340.0,199.8 344.0,199.9 348.0,199.9 352.0,199.9 356.0,199.8 360.0,199.8 364.0,199.8 368.0,199.9 372.0,199.9 376.0,199.9 380.0,199.9 384.0,199.8 388.0,199.9 392.0,199.9 396.0,199.8 400.0,199.8 404.0,199.9 408.0,199.8 412.0,199.7 416.0,199.7 420.0,199.9 424.0,199.8 428.0,199.8 432.0,199.8 436.0,199.8 440.0,199.9 444.0,199.9 448.0,199.8 452.0,199.9 456.0,199.9 460.0,199.8 464.0,199.8 468.0,199.9 472.0,199.7 476.0,199.7 480.0,199.7 484.0,199.7 488.0,199.8 492.0,199.7 496.0,199.9 500.0,199.9 504.0,199.9 508.0,199.8 512.0,199.8 516.0,199.8 520.0,199.7 524.0,199.8 528.0,199.6 532.0,199.5 536.0,199.7 540.0,199.8 544.0,199.8 548.0,199.8 552.0,199.9 556.0,199.9 560.0,199.9 564.0,199.9 568.0,199.8 572.0,199.8 576.0,199.9 580.0,199.9 584.0,199.8 588.0,199.8 592.0,199.6 596.0,199.6 600.0,199.8 604.0,199.9 608.0,199.8 612.0,199.8 616.0,199.8 620.0,199.9 624.0,199.8 628.0,199.1 630.0,195.7 631.0,191.2 632.0,183.1 633.0,169.7 634.0,150.3 635.0,124.7 636.0,95.0 637.0,65.4 638.0,41.0 639.0,27.2 640.0,26.3 641.0,33.5 642.0,47.1 643.0,65.3 644.0,86.3 645.0,108.1 646.0,128.7 647.0,147.0 648.0,162.2 649.0,174.2 650.0,183.0 651.0,189.3 652.0,193.5 653.0,196.2 656.0,199.3 660.0,199.8 664.0,199.9 668.0,199.9 672.0,199.8 676.0,199.7 680.0,199.8 684.0,199.8 688.0,199.8 692.0,199.7 696.0,199.8 700.0,199.9 704.0,199.9 708.0,199.8 712.0,199.9 716.0,199.8 720.0,199.8 724.0,199.7 728.0,199.7 732.0,199.8 736.0,199.8 740.0,199.8 744.0,199.8 748.0,199.7 752.0,199.8 756.0,199.9 760.0,199.9 764.0,199.9 768.0,199.8 772.0,199.9 776.0,199.8 780.0,199.8 784.0,199.8 788.0,199.9 792.0,199.8 796.0,199.8 800.0,199.8 804.0,199.9 808.0,199.9 812.0,199.9 816.0,199.9 820.0,199.9 824.0,199.8 828.0,199.9 832.0,199.9 836.0,199.8 840.0,199.8 844.0,199.9 848.0,199.8 852.0,199.8 856.0,199.7 860.0,199.9 864.0,199.8 868.0,199.8 872.0,199.8 876.0,199.7 880.0,199.7 884.0,199.6 888.0,199.6 892.0,199.4 896.0,199.3 900.0,199.4 904.0,199.3 908.0,199.3 912.0,199.3 916.0,199.2 920.0,199.2 924.0,199.2 928.0,199.2 932.0,199.3 936.0,199.3 940.0,199.3 944.0,199.4 948.0,199.4 952.0,199.6 956.0,199.6 960.0,199.6 964.0,199.7 968.0,199.8 972.0,199.8 976.0,199.8 980.0,199.9 984.0,199.9 988.0,199.9 992.0,199.9 996.0,199.8 1000.0,199.8"/></svg></div>
+  <p class="chrom-foot"><span>HPLC-UV at 220 nm · C18, 150 × 4.6 mm, 3.5 µm</span><span>Trace reconstructed from the integrated peak table of this record.</span></p>
+</div>
+        </div>
+      </section>
+    </div>
+    <p class="sheet-more">The full certificate continues with the integrated peaks, identity by mass, impurities, the contamination screen and the revision history. <a class="act" href="certificate.html">Continue reading</a></p>
+  </article>
+</section>
+
+<section class="wrap sec" aria-labelledby="find-h">
+  <div class="sec-rule find">
+    <div class="find-side">
+      <h2 id="find-h">Find a test</h2>
+      <p>89 analyses in 11 classes. Each one names what is measured, the method, the sample we need and the price.</p>
+      <ul class="classes">
+        <li><a href="tests.html?category=glp-1"><b>GLP-1 &amp; Incretins</b><span>8</span></a></li>
+        <li><a href="tests.html?category=healing-recovery"><b>Healing &amp; Recovery</b><span>12</span></a></li>
+        <li><a href="tests.html?category=growth-hormone-axis"><b>Growth Hormone Axis</b><span>12</span></a></li>
+        <li><a href="tests.html?category=cognition"><b>Cognition &amp; Neuro</b><span>8</span></a></li>
+        <li><a href="tests.html?category=bioregulators"><b>Bioregulators</b><span>8</span></a></li>
+        <li><a href="tests.html?category=skin-sexual-health"><b>Skin &amp; Melanocortins</b><span>6</span></a></li>
+        <li><a href="tests.html?category=metabolic-longevity"><b>Metabolic &amp; Longevity</b><span>8</span></a></li>
+        <li><a href="tests.html?category=sarms"><b>SARMs &amp; Related</b><span>6</span></a></li>
+        <li><a href="tests.html?category=pharmaceutical"><b>Pharmaceutical Actives</b><span>10</span></a></li>
+        <li><a href="tests.html?category=anabolic-steroids"><b>Anabolic Steroids</b><span>3</span></a></li>
+        <li class="blind"><a href="tests.html?category=blind-screening"><b>Blind Screenings</b><span>8</span></a></li>
+      </ul>
+    </div>
+    <div class="find-main">
+      <table class="tbl tbl-link tbl-cards">
+        <caption>Common analyses</caption>
+        <thead><tr><th scope="col">Analysis</th><th scope="col">CAS number</th><th scope="col" class="r">Expected mass</th><th scope="col" class="r">Turnaround</th><th scope="col" class="r">Price</th></tr></thead>
+        <tbody>
+          <tr><td class="main"><a href="tests.html#retatrutide">Retatrutide</a></td><td class="sec mono" data-th="CAS">2381089-83-2</td><td class="sec r num"><span class="u">4731.33 Da</span></td><td class="sec r num">5 days</td><td class="r lead num">$175.00</td></tr>
+          <tr><td class="main"><a href="tests.html#tirzepatide">Tirzepatide</a></td><td class="sec mono" data-th="CAS">2023788-19-2</td><td class="sec r num"><span class="u">4813.45 Da</span></td><td class="sec r num">5 days</td><td class="r lead num">$175.00</td></tr>
+          <tr><td class="main"><a href="tests.html#semaglutide">Semaglutide</a></td><td class="sec mono" data-th="CAS">910463-68-2</td><td class="sec r num"><span class="u">4113.58 Da</span></td><td class="sec r num">5 days</td><td class="r lead num">$175.00</td></tr>
+          <tr><td class="main"><a href="tests.html#bpc-157">BPC-157</a></td><td class="sec mono" data-th="CAS">137525-51-0</td><td class="sec r num"><span class="u">1419.53 Da</span></td><td class="sec r num">5 days</td><td class="r lead num">$115.00</td></tr>
+          <tr><td class="main"><a href="tests.html#tb-500">TB-500</a></td><td class="sec mono" data-th="CAS">77591-33-4</td><td class="sec r num"><span class="u">4963.44 Da</span></td><td class="sec r num">5 days</td><td class="r lead num">$145.00</td></tr>
+          <tr><td class="main"><a href="tests.html#ghk-cu">GHK-Cu</a></td><td class="sec mono" data-th="CAS">89030-95-5</td><td class="sec r num"><span class="u">401.91 Da</span></td><td class="sec r num">5 days</td><td class="r lead num">$110.00</td></tr>
+          <tr><td class="main"><a href="tests.html#glp-1-blind-test">GLP-1 Blind Test</a></td><td class="sec mono"></td><td class="sec r num"><span class="status-plain">identified first</span></td><td class="sec r num">7 days</td><td class="r lead num">$190.00</td></tr>
+          <tr><td class="main"><a href="tests.html#blind-peptide-screening">Blind Peptide Screening</a></td><td class="sec mono"></td><td class="sec r num"><span class="status-plain">identified first</span></td><td class="sec r num">7 days</td><td class="r lead num">$350.00</td></tr>
+        </tbody>
+      </table>
+      <div class="after">
+        <p><strong>Unknown content.</strong> A blind screening identifies what is in the vial before anything is quantified. There are 8, for peptides, steroids and SARMs. <a class="act" href="tests.html?category=blind-screening">Blind screenings</a></p>
+        <p><strong>Additional tests.</strong> Endotoxin, sterility, heavy metals and 9 more are chosen per sample on the test page, from $25.00 to $180.00 each. <a class="act" href="tests.html">All 89 tests</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap sec" aria-labelledby="lab-h">
+  <div class="sec-rule lab">
+    <h2 id="lab-h">A sample that fails costs us exactly as much as one that passes.</h2>
+    <div class="reading">
+      <p>Daltonproof is an independent laboratory. It sells no peptides, no raw materials and nothing else that passes through its instruments.</p>
+      <p>The only thing we produce is a measurement and the means to check that it has not been altered. Every certificate is signed when it is issued and served from the laboratory’s records; a correction is a new revision, and the earlier one stays visible. <a href="not-built.html?page=method">What is measured, and how</a></p>
+    </div>
+    <aside class="mnotes" aria-label="Notes">
+      <p><em>Signature.</em> Ed25519 over the exact text of the record; its SHA-256 hash is published with it. The <a href="data/public-key.pem">public key</a> is public, so any certificate can be re-checked without us.</p>
+      <p><em>Privacy.</em> An order is an order ID. An email address is optional and is never shown on a page.</p>
+    </aside>
+    <div class="states">
+      <div>
+        <h3>A certificate states</h3>
+        <ul>
+          <li>What was in the vial we received: identity, purity and content.</li>
+          <li>The method and the specification behind every line.</li>
+          <li>Lot and manufacturer as the submitter declared them, marked as declared.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>A certificate does not state</h3>
+        <ul>
+          <li>Anything about other vials of the same lot, unless variance testing was ordered.</li>
+          <li>Whether a substance is safe or suitable for any use.</li>
+          <li>Who ordered the analysis.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap sec latest" aria-labelledby="latest-h">
+  <div class="sec-rule">
+    <div class="latest-head">
+      <h2 id="latest-h">Latest published results</h2>
+      <a class="act" href="not-built.html?page=results">All published results</a>
+    </div>
+    <table class="tbl tbl-link tbl-cards">
+      <thead><tr><th scope="col">Certificate</th><th scope="col">Substance</th><th scope="col" class="r">Declared</th><th scope="col" class="r">Found</th><th scope="col" class="r">HPLC purity</th><th scope="col" class="r">Analysed</th><th scope="col">Record</th></tr></thead>
+      <tbody>
+        <tr><td class="main mono"><a href="not-built.html?page=certificate&amp;id=DP-UAYQ2B-NY8Y">DP-UAYQ2B-NY8Y</a></td><td class="sec">TB-500</td><td class="sec r num" data-th="Declared">10 mg</td><td class="sec r num" data-th="Found"><span class="u">10.54 mg</span></td><td class="r lead num"><span class="u">98.43 %</span></td><td class="sec r num" data-th="Analysed">27 Nov 2026</td><td class="sec"><span class="tag tag-sample">Sample record</span></td></tr>
+        <tr><td class="main mono"><a href="not-built.html?page=certificate&amp;id=DP-SFXMQC-ZQAG">DP-SFXMQC-ZQAG</a></td><td class="sec">Semaglutide</td><td class="sec r num" data-th="Declared">5 mg</td><td class="sec r num" data-th="Found"><span class="u">4.87 mg</span></td><td class="r lead num"><span class="u">98.67 %</span></td><td class="sec r num" data-th="Analysed">27 Nov 2026</td><td class="sec"><span class="status-ok"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><path class="tick" d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Identity conforms</span></td></tr>
+        <tr><td class="main mono"><a href="not-built.html?page=certificate&amp;id=DP-U7M5P2-8EF8">DP-U7M5P2-8EF8</a></td><td class="sec">Semaglutide</td><td class="sec r num" data-th="Declared">5 mg</td><td class="sec r num" data-th="Found"><span class="u">4.87 mg</span></td><td class="r lead num"><span class="u">98.76 %</span></td><td class="sec r num" data-th="Analysed">27 Nov 2026</td><td class="sec"><span class="status-ok"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><path class="tick" d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Identity conforms</span></td></tr>
+        <tr><td class="main mono"><a href="certificate.html">DP-DEMO-2025</a></td><td class="sec">Retatrutide</td><td class="sec r num" data-th="Declared">10 mg</td><td class="sec r num" data-th="Found"><span class="u">9.56 mg</span></td><td class="r lead num"><span class="u">99.70 %</span></td><td class="sec r num" data-th="Analysed">22 Nov 2026</td><td class="sec"><span class="tag tag-sample">Sample record</span></td></tr>
+        <tr><td class="main mono"><a href="not-built.html?page=certificate&amp;id=DP-56NTQ2-9WMR">DP-56NTQ2-9WMR</a></td><td class="sec">BPC-157</td><td class="sec r num" data-th="Declared">10 mg</td><td class="sec r num" data-th="Found"><span class="u">9.24 mg</span></td><td class="r lead num"><span class="u">99.35 %</span></td><td class="sec r num" data-th="Analysed">18 Nov 2026</td><td class="sec"><span class="tag tag-sample">Sample record</span></td></tr>
+      </tbody>
+    </table>
+    <p class="note">Rows marked “Sample record” are generated example data that shows how certificates look. They are not analytical results. A certificate is listed here only when its publication was chosen.</p>
+  </div>
+</section>
+
+</main>
+<script type="application/json" id="chrom-data">{"run_min":20,"y_max":1371.7,"points":[[0,1.7],[0.02,1.3],[0.04,1.3],[0.06,1.8],[0.08,1.6],[0.1,1.1],[0.12,1.3],[0.14,1.4],[0.16,1.4],[0.18,1.2],[0.2,1.1],[0.22,1.1],[0.24,1.2],[0.26,1.3],[0.28,1.2],[0.3,1.5],[0.32,1.8],[0.34,1.6],[0.36,1.8],[0.38,1.6],[0.4,1.7],[0.42,1.8],[0.44,2.1],[0.46,1.8],[0.48,1.8],[0.5,1.5],[0.52,1.9],[0.54,1.5],[0.56,1.8],[0.58,1.9],[0.6,1.4],[0.62,1.5],[0.64,1.8],[0.66,1.4],[0.68,1.5],[0.7,1.7],[0.72,1.6],[0.74,1.4],[0.76,1.1],[0.78,1.2],[0.8,0.9],[0.82,1],[0.84,0.9],[0.86,1.2],[0.88,1.4],[0.9,1.5],[0.92,1.3],[0.94,0.4],[0.96,-2],[0.98,-6.1],[1,-10.8],[1.02,-12.8],[1.04,-9.4],[1.06,-3.1],[1.08,3.9],[1.1,11.1],[1.12,17.6],[1.14,22.5],[1.16,24.4],[1.18,22.2],[1.2,18.1],[1.22,12.6],[1.24,8.1],[1.26,4.9],[1.28,3.5],[1.3,2.8],[1.32,1.9],[1.34,1.3],[1.36,1.5],[1.38,1.7],[1.4,2],[1.42,2.2],[1.44,2.3],[1.46,1.9],[1.48,2.2],[1.5,2],[1.52,1.6],[1.54,1.6],[1.56,1.5],[1.58,1],[1.6,0.7],[1.62,1.2],[1.64,0.8],[1.66,1.1],[1.68,0.9],[1.7,0.7],[1.72,1.1],[1.74,1.5],[1.76,1.7],[1.78,2],[1.8,1.7],[1.82,1.4],[1.84,1.5],[1.86,1.7],[1.88,1.8],[1.9,1.9],[1.92,2.2],[1.94,1.9],[1.96,2],[1.98,1.5],[2,1.8],[2.02,1.7],[2.04,1.8],[2.06,2.2],[2.08,2.1],[2.1,1.7],[2.12,1.4],[2.14,1.1],[2.16,1.5],[2.18,1.9],[2.2,1.7],[2.22,1.4],[2.24,1.1],[2.26,1],[2.28,0.8],[2.3,0.6],[2.32,1.2],[2.34,1.1],[2.36,1.4],[2.38,1],[2.4,1.4],[2.42,1.1],[2.44,1.4],[2.46,1.2],[2.48,1.5],[2.5,1.3],[2.52,1.2],[2.54,1.3],[2.56,1.3],[2.58,1.5],[2.6,1.9],[2.62,2.2],[2.64,2],[2.66,2.1],[2.68,2.1],[2.7,1.9],[2.72,2],[2.74,1.6],[2.76,1.9],[2.78,1.8],[2.8,1.6],[2.82,1.5],[2.84,1.8],[2.86,2],[2.88,2.2],[2.9,1.7],[2.92,1.8],[2.94,1.9],[2.96,1.7],[2.98,1.3],[3,1.2],[3.02,1.5],[3.04,1.6],[3.06,1.6],[3.08,1.5],[3.1,1.2],[3.12,1],[3.14,1.1],[3.16,1],[3.18,1.5],[3.2,1.4],[3.22,1.3],[3.24,1.2],[3.26,1.1],[3.28,0.7],[3.3,1.2],[3.32,1.2],[3.34,1.2],[3.36,1.4],[3.38,1.7],[3.4,1.8],[3.42,2.1],[3.44,1.6],[3.46,1.3],[3.48,1.2],[3.5,1],[3.52,1.2],[3.54,1.1],[3.56,0.8],[3.58,0.6],[3.6,0.3],[3.62,0.6],[3.64,0.3],[3.66,0.5],[3.68,0.9],[3.7,0.9],[3.72,1.2],[3.74,1.1],[3.76,1],[3.78,0.9],[3.8,0.7],[3.82,0.5],[3.84,0.4],[3.86,0.9],[3.88,1.2],[3.9,1.5],[3.92,1.7],[3.94,2],[3.96,1.5],[3.98,1.4],[4,1.8],[4.02,2.1],[4.04,2],[4.06,1.4],[4.08,1.2],[4.1,0.9],[4.12,0.8],[4.14,0.5],[4.16,0.8],[4.18,1],[4.2,1.3],[4.22,1.6],[4.24,1.3],[4.26,1.2],[4.28,1.6],[4.3,1.9],[4.32,2],[4.34,1.9],[4.36,1.7],[4.38,1.9],[4.4,2.1],[4.42,1.7],[4.44,1.8],[4.46,1.5],[4.48,1.4],[4.5,1.6],[4.52,1.2],[4.54,1.3],[4.56,1.4],[4.58,1.3],[4.6,1],[4.62,0.9],[4.64,1],[4.66,0.7],[4.68,0.6],[4.7,0.8],[4.72,1.3],[4.74,1.6],[4.76,2],[4.78,1.6],[4.8,1.7],[4.82,1.4],[4.84,1],[4.86,1.5],[4.88,1.2],[4.9,1.1],[4.92,0.8],[4.94,0.7],[4.96,0.4],[4.98,0.4],[5,0.8],[5.02,1.1],[5.04,0.9],[5.06,1.1],[5.08,1.2],[5.1,0.9],[5.12,0.6],[5.14,1.2],[5.16,1.2],[5.18,1.6],[5.2,1.5],[5.22,1.4],[5.24,1],[5.26,1.1],[5.28,1],[5.3,1.2],[5.32,1.7],[5.34,1.3],[5.36,1.2],[5.38,0.8],[5.4,0.9],[5.42,1.1],[5.44,1.2],[5.46,1],[5.48,0.8],[5.5,0.6],[5.52,0.3],[5.54,0.6],[5.56,1.1],[5.58,0.9],[5.6,1],[5.62,0.9],[5.64,0.8],[5.66,0.7],[5.68,0.8],[5.7,0.8],[5.72,1],[5.74,1.1],[5.76,1.1],[5.78,0.8],[5.8,0.8],[5.82,0.5],[5.84,0.7],[5.86,0.4],[5.88,0.9],[5.9,1],[5.92,1.5],[5.94,1.8],[5.96,1.4],[5.98,1.8],[6,1.5],[6.02,1.7],[6.04,1.4],[6.06,1.8],[6.08,1.6],[6.1,1.8],[6.12,1.8],[6.14,1.9],[6.16,1.6],[6.18,1.7],[6.2,1.7],[6.22,2.1],[6.24,1.9],[6.26,1.6],[6.28,1.8],[6.3,2],[6.32,1.9],[6.34,1.8],[6.36,2],[6.38,1.7],[6.4,1.2],[6.42,1.1],[6.44,0.8],[6.46,0.5],[6.48,0.7],[6.5,0.7],[6.52,1.3],[6.54,1.2],[6.56,1.3],[6.58,1.1],[6.6,1.6],[6.62,1.2],[6.64,1.3],[6.66,1.7],[6.68,1.7],[6.7,1.9],[6.72,2.1],[6.74,2.3],[6.76,1.8],[6.78,2],[6.8,1.5],[6.82,1.1],[6.84,1.1],[6.86,1.1],[6.88,0.7],[6.9,1],[6.92,0.8],[6.94,0.7],[6.96,0.7],[6.98,1.1],[7,1.2],[7.02,1.1],[7.04,1],[7.06,1.1],[7.08,1.2],[7.1,1],[7.12,1.4],[7.14,1.5],[7.16,1.8],[7.18,1.4],[7.2,1.3],[7.22,1.5],[7.24,1.6],[7.26,1.3],[7.28,1.3],[7.3,1.6],[7.32,1.3],[7.34,1.3],[7.36,1],[7.38,1],[7.4,1],[7.42,1.1],[7.44,0.8],[7.46,1.1],[7.48,1.4],[7.5,1.2],[7.52,1.1],[7.54,1],[7.56,0.6],[7.58,1.1],[7.6,1],[7.62,1.5],[7.64,1.5],[7.66,1.2],[7.68,1.3],[7.7,1.1],[7.72,0.7],[7.74,1.1],[7.76,0.7],[7.78,0.5],[7.8,0.7],[7.82,0.7],[7.84,0.6],[7.86,0.4],[7.88,0.7],[7.9,0.8],[7.92,1.3],[7.94,1.6],[7.96,2],[7.98,1.6],[8,1.2],[8.02,1.3],[8.04,1.1],[8.06,0.9],[8.08,1.1],[8.1,1.5],[8.12,1.4],[8.14,1.5],[8.16,1.5],[8.18,1.6],[8.2,1.9],[8.22,2],[8.24,2.3],[8.26,2.3],[8.28,1.7],[8.3,2],[8.32,2.2],[8.34,1.6],[8.36,1.3],[8.38,1.4],[8.4,1],[8.42,1.4],[8.44,1.7],[8.46,1.7],[8.48,1.5],[8.5,1.2],[8.52,1.2],[8.54,1.5],[8.56,1.5],[8.58,1.5],[8.6,1.4],[8.62,1.5],[8.64,1.7],[8.66,1.5],[8.68,1.8],[8.7,1.5],[8.72,1.4],[8.74,1],[8.76,0.6],[8.78,0.8],[8.8,0.6],[8.82,1.2],[8.84,0.9],[8.86,0.6],[8.88,0.8],[8.9,0.9],[8.92,1.4],[8.94,1],[8.96,1.4],[8.98,1.2],[9,0.9],[9.02,1.1],[9.04,0.9],[9.06,1.3],[9.08,1.4],[9.1,1.5],[9.12,1.1],[9.14,1.1],[9.16,0.9],[9.18,1.3],[9.2,1.3],[9.22,1.3],[9.24,1.6],[9.26,1.4],[9.28,1.3],[9.3,1.4],[9.32,1.4],[9.34,1],[9.36,0.8],[9.38,1.2],[9.4,1.6],[9.42,1.9],[9.44,2],[9.46,2.3],[9.48,1.8],[9.5,2.1],[9.52,2.1],[9.54,1.7],[9.56,1.9],[9.58,2.2],[9.6,2],[9.62,1.8],[9.64,1.6],[9.66,1.7],[9.68,2.1],[9.7,1.7],[9.72,1.6],[9.74,1.9],[9.76,1.7],[9.78,1.8],[9.8,1.8],[9.82,1.9],[9.84,2.1],[9.86,1.7],[9.88,1.3],[9.9,1.4],[9.92,1.1],[9.94,0.7],[9.96,1.2],[9.98,0.9],[10,0.9],[10.02,1.2],[10.04,1],[10.06,1.2],[10.08,0.9],[10.1,1.1],[10.12,1.1],[10.14,1.5],[10.16,1.3],[10.18,1.2],[10.2,1.6],[10.22,1.5],[10.24,1.7],[10.26,1.5],[10.28,1.1],[10.3,1.4],[10.32,1.8],[10.34,2.1],[10.36,1.6],[10.38,1.7],[10.4,2],[10.42,2.1],[10.44,1.8],[10.46,1.6],[10.48,1.9],[10.5,1.8],[10.52,2.2],[10.54,2.9],[10.56,2.8],[10.58,3.2],[10.6,3.5],[10.62,3.9],[10.64,3.6],[10.66,2.9],[10.68,2.7],[10.7,2.2],[10.72,2.2],[10.74,1.6],[10.76,1.9],[10.78,1.4],[10.8,1.7],[10.82,1.7],[10.84,1.6],[10.86,1.6],[10.88,1.6],[10.9,1.7],[10.92,1.5],[10.94,1.3],[10.96,1.6],[10.98,1.4],[11,1.4],[11.02,1.1],[11.04,0.7],[11.06,1],[11.08,1],[11.1,1.2],[11.12,1],[11.14,0.7],[11.16,1],[11.18,0.7],[11.2,0.5],[11.22,1],[11.24,1.5],[11.26,1.3],[11.28,1],[11.3,1.4],[11.32,1.9],[11.34,1.4],[11.36,1.4],[11.38,1.3],[11.4,1.4],[11.42,1],[11.44,1.4],[11.46,1.1],[11.48,1.1],[11.5,1.6],[11.52,1.1],[11.54,0.8],[11.56,1],[11.58,1.3],[11.6,0.9],[11.62,1.1],[11.64,1.4],[11.66,1.1],[11.68,1.2],[11.7,1.2],[11.72,1.1],[11.74,1.3],[11.76,1.8],[11.78,2.3],[11.8,2.2],[11.82,2.5],[11.84,3.2],[11.86,3.7],[11.88,3.8],[11.9,3.4],[11.92,3.5],[11.94,3.2],[11.96,2.3],[11.98,1.8],[12,1.2],[12.02,1.5],[12.04,1.2],[12.06,0.8],[12.08,0.7],[12.1,1],[12.12,1.1],[12.14,1],[12.16,1.2],[12.18,1.4],[12.2,1.5],[12.22,1.6],[12.24,1.3],[12.26,1.5],[12.28,1],[12.3,0.7],[12.32,1.2],[12.34,1],[12.36,0.9],[12.38,0.8],[12.4,0.7],[12.42,1.1],[12.44,1.5],[12.46,1.8],[12.48,1.7],[12.5,1.6],[12.52,2.3],[12.54,3.5],[12.56,6.9],[12.58,15.7],[12.6,33.8],[12.62,69.3],[12.64,133.5],[12.66,239],[12.68,392.5],[12.7,594.5],[12.72,828.6],[12.74,1063],[12.76,1255.6],[12.78,1364.5],[12.8,1371.7],[12.82,1314.5],[12.84,1207.2],[12.86,1063.5],[12.88,897.4],[12.9,725.8],[12.92,562.9],[12.94,418.5],[12.96,298.4],[12.98,203.6],[13,133.9],[13.02,84.6],[13.04,51.2],[13.06,30.2],[13.08,17.1],[13.1,9.4],[13.12,5.6],[13.14,3.1],[13.16,1.7],[13.18,1.6],[13.2,1.4],[13.22,1.5],[13.24,1.2],[13.26,1.1],[13.28,1],[13.3,0.8],[13.32,0.6],[13.34,0.4],[13.36,0.6],[13.38,0.9],[13.4,1.4],[13.42,1.8],[13.44,1.9],[13.46,1.8],[13.48,1.8],[13.5,2.1],[13.52,2.2],[13.54,2],[13.56,1.7],[13.58,1.3],[13.6,1.7],[13.62,1.8],[13.64,2],[13.66,1.8],[13.68,1.3],[13.7,1.1],[13.72,1.6],[13.74,1.8],[13.76,1.7],[13.78,2.3],[13.8,2.6],[13.82,2.6],[13.84,2.7],[13.86,2.6],[13.88,2.1],[13.9,1.5],[13.92,1.2],[13.94,0.8],[13.96,0.4],[13.98,0.2],[14,0.6],[14.02,0.3],[14.04,0.2],[14.06,0.1],[14.08,0.6],[14.1,0.4],[14.12,0.7],[14.14,1.2],[14.16,1.2],[14.18,1.2],[14.2,1.4],[14.22,1.2],[14.24,0.9],[14.26,1.4],[14.28,1],[14.3,1.2],[14.32,1.5],[14.34,1.5],[14.36,1.2],[14.38,1.6],[14.4,1.5],[14.42,1.9],[14.44,2.3],[14.46,2.5],[14.48,2.7],[14.5,2.7],[14.52,2.5],[14.54,2.4],[14.56,2.6],[14.58,2.6],[14.6,1.9],[14.62,1.9],[14.64,1.5],[14.66,1.7],[14.68,1.8],[14.7,2.1],[14.72,1.7],[14.74,1.4],[14.76,1.5],[14.78,1.7],[14.8,1.6],[14.82,1.4],[14.84,1.6],[14.86,1.5],[14.88,1.7],[14.9,1.3],[14.92,1.4],[14.94,1.7],[14.96,2],[14.98,1.8],[15,1.6],[15.02,1.6],[15.04,1.2],[15.06,0.8],[15.08,0.4],[15.1,0.7],[15.12,0.7],[15.14,0.5],[15.16,0.8],[15.18,0.6],[15.2,0.7],[15.22,0.6],[15.24,0.9],[15.26,1.2],[15.28,1.1],[15.3,0.8],[15.32,1],[15.34,0.6],[15.36,1.2],[15.38,1.3],[15.4,1.1],[15.42,0.8],[15.44,1.1],[15.46,1.4],[15.48,1.1],[15.5,1.2],[15.52,1.3],[15.54,1.1],[15.56,1],[15.58,1.3],[15.6,1.7],[15.62,1.4],[15.64,1.4],[15.66,1.7],[15.68,1.5],[15.7,1.2],[15.72,1.2],[15.74,1.4],[15.76,1.1],[15.78,0.9],[15.8,1.1],[15.82,1.3],[15.84,1.2],[15.86,0.8],[15.88,1.1],[15.9,1.3],[15.92,1.2],[15.94,0.8],[15.96,1.3],[15.98,0.9],[16,1.3],[16.02,1.1],[16.04,0.7],[16.06,0.9],[16.08,0.6],[16.1,0.7],[16.12,1],[16.14,0.7],[16.16,0.7],[16.18,0.6],[16.2,0.7],[16.22,0.4],[16.24,0.9],[16.26,0.8],[16.28,1.2],[16.3,1],[16.32,0.7],[16.34,0.7],[16.36,0.9],[16.38,1.2],[16.4,0.9],[16.42,0.8],[16.44,0.9],[16.46,1.4],[16.48,1.7],[16.5,1.2],[16.52,0.9],[16.54,1.2],[16.56,0.9],[16.58,0.6],[16.6,0.4],[16.62,0.8],[16.64,1.1],[16.66,0.8],[16.68,1.2],[16.7,1],[16.72,1.3],[16.74,1.5],[16.76,1.9],[16.78,1.4],[16.8,1.3],[16.82,1.3],[16.84,1.8],[16.86,1.4],[16.88,1],[16.9,1.2],[16.92,1.5],[16.94,1.5],[16.96,1.6],[16.98,1.4],[17,1],[17.02,1.4],[17.04,1.8],[17.06,2.1],[17.08,2.4],[17.1,2.5],[17.12,2.1],[17.14,1.7],[17.16,1.4],[17.18,1.4],[17.2,1.1],[17.22,1.2],[17.24,1.5],[17.26,1.3],[17.28,1.7],[17.3,1.5],[17.32,1.5],[17.34,1.4],[17.36,1.7],[17.38,2.2],[17.4,1.8],[17.42,1.9],[17.44,1.7],[17.46,1.7],[17.48,1.8],[17.5,1.6],[17.52,2.1],[17.54,2.3],[17.56,2.2],[17.58,2.1],[17.6,2.6],[17.62,2.6],[17.64,2.9],[17.66,3.3],[17.68,3.2],[17.7,3.4],[17.72,3.3],[17.74,3.1],[17.76,3.3],[17.78,3.7],[17.8,4.1],[17.82,4.5],[17.84,4.9],[17.86,4.5],[17.88,4.8],[17.9,5.2],[17.92,5.2],[17.94,5.2],[17.96,4.8],[17.98,4.5],[18,5.1],[18.02,5.6],[18.04,5.5],[18.06,5.4],[18.08,5.7],[18.1,5.3],[18.12,5.8],[18.14,5.5],[18.16,5.6],[18.18,5.4],[18.2,5.3],[18.22,5.6],[18.24,5.5],[18.26,6],[18.28,5.7],[18.3,5.7],[18.32,6.3],[18.34,6.1],[18.36,6.5],[18.38,6.3],[18.4,6.4],[18.42,6],[18.44,6.3],[18.46,6.4],[18.48,6.1],[18.5,5.7],[18.52,5.5],[18.54,5.9],[18.56,6.1],[18.58,6.3],[18.6,6],[18.62,5.8],[18.64,5.5],[18.66,5.9],[18.68,5.4],[18.7,5.4],[18.72,5.5],[18.74,5.6],[18.76,5.8],[18.78,5.5],[18.8,5.6],[18.82,5.3],[18.84,5.2],[18.86,5.1],[18.88,4.7],[18.9,4.5],[18.92,4.8],[18.94,5],[18.96,4.7],[18.98,4.3],[19,3.7],[19.02,3.6],[19.04,3.1],[19.06,2.9],[19.08,2.7],[19.1,2.9],[19.12,3.1],[19.14,2.9],[19.16,3.1],[19.18,3.3],[19.2,2.9],[19.22,2.7],[19.24,2.4],[19.26,2.5],[19.28,2],[19.3,2],[19.32,1.6],[19.34,1.3],[19.36,1.3],[19.38,1.8],[19.4,1.9],[19.42,1.6],[19.44,1.5],[19.46,1.8],[19.48,1.4],[19.5,1.7],[19.52,1.3],[19.54,1.1],[19.56,0.8],[19.58,0.8],[19.6,0.6],[19.62,1.1],[19.64,0.7],[19.66,1],[19.68,1],[19.7,1],[19.72,0.8],[19.74,0.7],[19.76,0.5],[19.78,0.7],[19.8,0.9],[19.82,1.2],[19.84,0.8],[19.86,0.9],[19.88,1.4],[19.9,1.4],[19.92,1.6],[19.94,1.4],[19.96,1.8],[19.98,1.5],[20,1.9]],"peaks":[{"rt":10.61,"area_pct":0.09,"name":"Methylation","height":1.7,"is_main":false},{"rt":11.87,"area_pct":0.12,"name":"Deamidation","height":2.6,"is_main":false},{"rt":12.79,"area_pct":99.7,"name":"Retatrutide","height":1377.4,"is_main":true},{"rt":13.82,"area_pct":0.06,"name":"Acetylation","height":1.2,"is_main":false},{"rt":14.9,"area_pct":0.03,"name":"Dehydration","height":0.5,"is_main":false}]}</script>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="cols">
+      <div class="about">
+        <span class="wordmark ">Daltonproof<span class="qed" aria-hidden="true"></span></span>
+        <p>Analytical testing of peptides and research compounds. The laboratory sells analyses and nothing else.</p>
+      </div>
+      <nav aria-label="Ordering">
+        <h2>Ordering</h2>
+        <ul>
+          <li><a href="tests.html">All 89 tests</a></li>
+          <li><a href="index.html#how">How it works</a></li>
+          <li><a href="not-built.html?page=send-sample">Send your sample</a></li>
+          <li><a href="index.html#track">Track an order</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Certificates">
+        <h2>Certificates</h2>
+        <ul>
+          <li><a href="index.html#verify">Verify a certificate</a></li>
+          <li><a href="not-built.html?page=results">Published results</a></li>
+          <li><a href="not-built.html?page=method">Method</a></li>
+          <li><a href="data/public-key.pem">Signing key</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Laboratory">
+        <h2>Laboratory</h2>
+        <ul>
+          <li><a href="not-built.html?page=about">About</a></li>
+          <li><a href="not-built.html?page=faq">Questions</a></li>
+          <li><a href="not-built.html?page=contact">Contact</a></li>
+          <li><a href="not-built.html?page=terms">Terms</a></li>
+          <li><a href="not-built.html?page=privacy">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+    <p class="legal"><span>© 2026 Daltonproof</span><span>Company details coming soon</span></p>
+  </div>
+</footer>
+</body>
+</html>
