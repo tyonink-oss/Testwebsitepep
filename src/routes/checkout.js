@@ -238,6 +238,12 @@ function orderView(order, req) {
     // a replacement has an entry of its own unless the completion entry already names it
     if (!completedWith.has(c.public_id) && certRows.some((r) => r.sample_id === c.sample_id && r.id < c.id && r.status === 'revoked')) history.push({ title: 'Replacement report issued and signed', detail: c.public_id, note: '', when: shortTime(c.created_at), at: c.created_at });
   }
+  // a correction is a new signed revision of a report: the history names it with its note, like a revocation
+  const corrections = all('SELECT c.public_id, r.rev, r.issued_at, r.change_note FROM cert_revisions r JOIN certificates c ON c.id = r.certificate_id JOIN order_samples s ON s.id = c.sample_id WHERE s.order_id = ? AND r.rev > 1 ORDER BY r.id', order.id);
+  for (const r of corrections) {
+    const note = String(r.change_note || '').trim().replace(/\.+$/, '');
+    history.push({ title: `Report corrected (revision ${r.rev})`, detail: r.public_id, note: note && note !== 'Revision' ? `Correction: ${note}.` : '', when: shortTime(r.issued_at), at: r.issued_at });
+  }
   history.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));        // newest first; events of the same moment keep their order
   const todo = ended ? [] : [['paid', 'Payment confirmed'], ['received', 'Sample received at the lab'], ['certificate_issued', 'Report issued']]
     .filter(([key]) => !reached[key] && orders.FLOW.indexOf(key) > step).map(([, label]) => label);
@@ -265,6 +271,8 @@ function orderView(order, req) {
     // only claim an email when the confirmation actually went out (without SMTP it is only stored in the outbox)
     emailed: !!(order.email && get("SELECT 1 AS x FROM emails WHERE order_id = ? AND kind = 'placed' AND status = 'sent' LIMIT 1", order.id)),
     canChoosePublic: !ended && order.status !== 'certificate_issued', anyReport: samples.some((s) => s.report),
+    // a revoked report is not offered for sharing; the card goes when no valid report is left
+    shareable: samples.filter((s) => s.report && s.report.status !== 'revoked').length,
     rateText: order.pay_rate && Number(order.pay_rate) > 0 ? `$${Number(order.pay_rate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '',
     // the example order is nobody's to keep: it offers no account
     guest: !order.user_id && !req.user && !order.is_demo && !!keep, keep, mine: !!(req.user && order.user_id === req.user.id),

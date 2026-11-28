@@ -520,3 +520,20 @@ button.pcoin { border: 0; cursor: pointer; font-family: var(--sans); padding-lef
 /* home report teaser: on phones the chart text would be a few pixels tall, so the main peak is written below it */
 .chart-pk { display: none; }
 @media (max-width: 620px) { .chart svg text { display: none; } .chart-pk { display: block; font-family: var(--mono); font-size: .72rem; color: #fff; margin-top: 6px; } }
+/* catalog rows: a long name wraps to a second line instead of losing the words that tell variants apart
+   ("Blind Steroid Screening: Oral / Raw / ID Only"); the CAS column is narrower and "Working days" fits on one line */
+.row { height: auto; min-height: 72px; padding-top: 10px; padding-bottom: 10px; }
+.rname b { white-space: normal; line-height: 1.22; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.rname small { white-space: normal; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 2px; }
+.rmeas { white-space: normal; line-height: 1.35; }
+.lhead > span { white-space: nowrap; }
+.lhead, .row { grid-template-columns: 46px minmax(0, 1.4fr) 104px minmax(0, 1fr) 92px 60px 40px; }
+@media (max-width: 1180px) { .lhead, .row { grid-template-columns: 46px minmax(0, 1.5fr) minmax(0, 1fr) 92px 64px 44px; } }
+@media (max-width: 900px) { .row { grid-template-columns: 46px minmax(0, 1fr) auto 40px; padding-top: 12px; padding-bottom: 12px; } .rname b { -webkit-line-clamp: 3; } }
+@media (max-width: 360px) { .row { grid-template-columns: 36px minmax(0, 1fr) auto 36px; gap: 10px; padding-left: 12px; padding-right: 12px; } .rth { width: 36px; height: 36px; border-radius: 10px; } .radd { width: 36px; height: 36px; } .rname b { -webkit-line-clamp: 4; } }
+/* test page: the section links are one "On this page" nav; the example report, which opens another page, follows it in the same strip */
+.tabs > nav { display: flex; gap: 4px; flex: none; } .tabs > a { display: inline-flex; align-items: center; gap: 5px; } .tabs a .ico { width: 15px; height: 15px; }
+/* test page opened from "Edit" in the order: a note at the top of the order panel says which sample is being changed */
+.buy .editnote { margin-bottom: 16px; }
+/* order page: the link in a revoked report's next-step line */
+.bigcard .result p a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

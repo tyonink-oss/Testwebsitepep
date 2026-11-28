@@ -475,6 +475,87 @@ try {
       }
     } finally { await browser.close(); }
   }
+
+  // 19. the error summary of the checkout (f4-2), the edit note of a test page (f4-5), and a revocation, a replacement
+  // and a correction as the customer sees them (f4-17, f4-6, f4-10)
+  const refusedCo = new Jar();
+  await addToCart(refusedCo, 'bpc-157');
+  res = await refusedCo.post('/checkout', { email: 'not an email', method: 'crypto:USDT' });
+  html = await res.text();
+  check('f4-2: a refused checkout lists each problem as a link to its field, in a summary that can take focus', res.status === 422 && html.includes('<div class="note warn" role="alert" id="co-errors" tabindex="-1" data-errsum>')
+    && html.includes('<li><a href="#co-email">That email address does not look right.') && html.includes('<li><a href="#co-confirm">Confirm the declaration to continue.</a></li>') && html.includes('id="co-email" name="email"') && html.includes('id="co-confirm" name="confirm"'));
+  const ed = new Jar();
+  await addToCart(ed, 'bpc-157', [], { declared_amount: 'E-10mg', lot: 'LOT-E' });
+  const editHref = ((await ed.text('/cart')).match(/href="(\/test\/bpc-157\?edit=[^"]+)">Edit</) || [])[1] || '';
+  check('f4-5: "Edit" in the order opens the test page at its order panel', /^\/test\/bpc-157\?edit=[A-Za-z0-9_-]+#buy$/.test(editHref), editHref);
+  html = await ed.text(editHref.replace(/#.*/, ''));
+  check('f4-5: the order panel says which sample is being edited and offers a way back', html.includes('<aside class="buy" id="buy">') && /<div class="note editnote">[\s\S]*?<a href="\/cart">Cancel<\/a><\/span><\/div>/.test(html)
+    && words(html).includes('Editing a sample in your order: BPC-157, declared E-10mg, lot LOT-E. Your changes replace this sample. Cancel'), words(html).slice(0, 300));
+  check('f4-5: a test page opened to add a sample has no such note', !(await ed.text('/test/bpc-157')).includes('editnote'));
+
+  async function editorSave(key, fields = {}) {
+    const fd = new FormData();
+    fd.append('key', key); fd.append('rows_sent', '1');
+    const rows = fields.rows || [['Identity', 'LC-MS', 'BPC-157, 1419.5 Da', 'Matches', 'PASS'], ['Content', 'HPLC-UV', '10.14 mg', '9.0 to 11.0 mg', 'PASS']];
+    for (const x of rows) { fd.append('row_test[]', x[0]); fd.append('row_method[]', x[1]); fd.append('row_result[]', x[2]); fd.append('row_spec[]', x[3]); fd.append('row_outcome[]', x[4]); }
+    for (const [k, v] of Object.entries({ title: 'BPC-157 10 mg', analyst: 'A. Analyst', action: 'publish', ...fields })) if (k !== 'rows' && v !== null) fd.append(k, v);
+    const r = await fetch(`${BASE}/admin/certificates/save?_csrf=${encodeURIComponent(csrf)}`, { method: 'POST', headers: { cookie: adm.header(), origin: BASE, 'x-forwarded-for': adm.ip }, body: fd, redirect: 'manual' });
+    adm.store(r); return r;
+  }
+  async function editorPublish(key, fields = {}) {
+    const r = await editorSave(key, fields);
+    const stamp = ((await adm.text(loc(r))).match(/name="stamp" value="([^"]+)"/) || [])[1] || '';
+    const done = await adm.post('/admin/certificates/issue', { _csrf: csrf, key, stamp });
+    return { id: (loc(done).match(/certificates\/([A-Z0-9-]+)/) || [])[1] || '', flash: aflash(await adm.text(loc(done))) };
+  }
+  async function writeReport(sampleId) {
+    await adm.post('/admin/certificates/new', { _csrf: csrf, sample: String(sampleId) });
+    const key = ((await adm.text(`/admin/certificates/new?sample=${sampleId}`)).match(/name="key" value="([^"]+)"/) || [])[1] || '';
+    return editorPublish(key, { email_customer: '1' });
+  }
+  const fix = new Jar();
+  const fixNo = await placeOrder(fix, [{ slug: 'bpc-157' }], { email: 'fix4@example.test' });
+  await advance(fixNo, ['paid', 'in_transit', 'received', 'in_analysis']);
+  const fixSample = (await one('SELECT s.id FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.order_no = ?', fixNo)).id;
+  const firstRep = await writeReport(fixSample);
+  await adm.post(`/admin/certificates/${firstRep.id}/revoke`, { _csrf: csrf, reason: 'Sample mix-up at intake' });
+  html = await fix.text(`/order/${fixNo}`);
+  check('f4-17: while its only report is revoked, the order page offers no share card', /^VD-/.test(firstRep.id) && /This report was revoked/.test(html) && !/id="links"/.test(html) && !words(html).includes('can check that the report is genuine'), firstRep.flash);
+  const revokedMail = await lastMail('fix4@example.test', 'report_revoked');
+  check('f4-17: it says what happens next, as the revocation email does', words(html).includes('If a new report is issued for this sample, it appears on this page. If you have a question about the revocation, contact us')
+    && html.includes(`<a href="/contact?order=${fixNo}">contact us</a>`) && !!revokedMail && revokedMail.body_text.includes('If a new report is issued for this sample, it appears on your order page.'));
+  const second = await writeReport(fixSample);
+  const ready = await one("SELECT subject, body_text, html FROM emails WHERE to_addr = 'fix4@example.test' AND kind = 'report_ready' ORDER BY id DESC LIMIT 1");
+  check('f4-6: the replacement email says which revoked report it replaces', !!ready && ready.subject === `${fixNo}: the replacement report for BPC-157 is ready` && ready.body_text.startsWith('A replacement test report is ready')
+    && ready.body_text.includes(`It replaces report ${firstRep.id}, which was revoked and must not be relied on.`) && ready.html.includes('>Replaces</td>') && ready.html.includes(`${firstRep.id}</span> (revoked)`), ready ? ready.body_text.slice(0, 400) : 'no email');
+  check('f4-6: a one-sample order is not promised reports for other samples', !!ready && !/other samples? of this order/.test(ready.body_text));
+  html = await fix.text(`/order/${fixNo}`);
+  check('f4-17: with the replacement published the share card is back, with the valid report only', /id="links"/.test(html) && html.includes(`data-copy="${BASE}/verify/${second.id}"`) && !html.includes(`data-copy="${BASE}/verify/${firstRep.id}"`) && /<h3>Share this result<\/h3>/.test(html));
+  // two samples: the first report says that the other one follows; once all are in, nothing more is promised
+  const pair = new Jar();
+  const pairNo = await placeOrder(pair, [{ slug: 'bpc-157' }, { slug: 'semaglutide' }], { email: 'pair4@example.test' });
+  await advance(pairNo, ['paid', 'in_transit', 'received', 'in_analysis']);
+  const pairIds = (await sql('SELECT s.id FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.order_no = ? ORDER BY s.id', pairNo)).map((x) => x.id);
+  const p1 = await writeReport(pairIds[0]);
+  const pairMail = await lastMail('pair4@example.test', 'report_ready');
+  check('f4-6: with a second sample still open, the first report says the other one follows', /^VD-/.test(p1.id) && !!pairMail && pairMail.body_text.includes('The report for the other sample of this order follows when it is completed.') && !pairMail.body_text.includes('replaces'));
+  // the correction
+  const reviseHtml = await adm.text(`/admin/certificates/${second.id}/revise`);
+  check('f4-10: a correction is set to email the customer unless the laboratory unticks it', /<input type="checkbox" name="email_customer" value="1"[^>]*checked/.test(reviseHtml), (reviseHtml.match(/<input[^>]*name="email_customer"[^>]*>/) || [''])[0]);
+  const corr = await editorPublish(`revise-${second.id}`, { email_customer: '1', change_note: 'Content re-integrated: 10.24 mg, not 10.14 mg', rows: [['Identity', 'LC-MS', 'BPC-157, 1419.5 Da', 'Matches', 'PASS'], ['Content', 'HPLC-UV', '10.24 mg', '9.0 to 11.0 mg', 'PASS']] });
+  const corrMail = await one("SELECT subject, body_text FROM emails WHERE to_addr = 'fix4@example.test' AND kind = 'report_revised' ORDER BY id DESC LIMIT 1");
+  check('f4-10: the customer is emailed about the correction, with its note, and the flash says so', !!corrMail && corrMail.subject === `${fixNo}: report ${second.id} was corrected` && corrMail.body_text.includes('Correction: Content re-integrated: 10.24 mg, not 10.14 mg')
+    && corr.flash === `Revision 2 of ${second.id} is signed and published. The email was stored in the outbox only, because SMTP is not configured.`, corr.flash);
+  html = await fix.text(`/order/${fixNo}`);
+  const fixHist = () => [...html.matchAll(/<div class="tl"><i><\/i><div>([\s\S]*?)<\/div><small>/g)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  check('f4-10: the order history lists the correction first, with its revision, the report ID and the note', fixHist()[0] === `Report corrected (revision 2) ${second.id} Correction: Content re-integrated: 10.24 mg, not 10.14 mg.`
+    && fixHist().filter((t) => t.startsWith('Report corrected')).length === 1, JSON.stringify(fixHist().slice(0, 3)));
+  await adm.get(`/admin/certificates/${second.id}/revise`);
+  const untold = await editorPublish(`revise-${second.id}`, { email_customer: null, change_note: 'Method named in full', rows: [['Identity', 'LC-MS', 'BPC-157, 1419.5 Da', 'Matches', 'PASS'], ['Content', 'HPLC-UV at 220 nm', '10.24 mg', '9.0 to 11.0 mg', 'PASS']] });
+  check('f4-10: an unticked correction sends nothing, and the flash says the customer was not emailed', untold.flash === `Revision 3 of ${second.id} is signed and published. The customer was not emailed; the correction is listed on their order page.`
+    && (await sql("SELECT id FROM emails WHERE to_addr = 'fix4@example.test' AND kind = 'report_revised'")).length === 1, untold.flash);
+  html = await fix.text(`/order/${fixNo}`);
+  check('f4-10: each correction has its own history entry', fixHist()[0] === `Report corrected (revision 3) ${second.id} Correction: Method named in full.` && fixHist()[1].startsWith('Report corrected (revision 2)'), JSON.stringify(fixHist().slice(0, 3)));
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
 } finally {

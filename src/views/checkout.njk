@@ -13,12 +13,12 @@
   <form class="co" method="post" action="/checkout" novalidate data-submit-once>
     <input type="hidden" name="cot" value="{{ cot }}">
     <div class="stack">
-      {% if errors | length %}<div class="note warn" role="alert">{{ icon('circle-alert') }}<span><b>Please check the marked fields.</b> Nothing has been ordered yet.</span></div>{% endif %}
+      {% if errors | length %}<div class="note warn" role="alert" id="co-errors" tabindex="-1" data-errsum>{{ icon('circle-alert') }}<div><b>Please check the marked fields.</b> Nothing has been ordered yet.<ul>{% if errors.email %}<li><a href="#co-email">{{ errors.email }}</a></li>{% endif %}{% if errors.method %}<li>{% if m.any %}<a href="#co-method">{{ errors.method }}</a>{% else %}{{ errors.method }}{% endif %}</li>{% endif %}{% if errors.confirm %}<li><a href="#co-confirm">{{ errors.confirm }}</a></li>{% endif %}</ul></div></div>{% endif %}
 
       <div class="card2">
         <div class="cstep"><i>{{ icon('mail') }}</i><h3>Where do we send updates?</h3><small>Optional</small></div>
         <div class="g2">
-          <label class="fld{% if errors.email %} bad{% endif %}"><span>Email address <small>optional</small></span><input class="inp" name="email" type="email" value="{{ form.email }}" autocomplete="email" placeholder="you@example.com"{% if errors.email %} aria-invalid="true"{% endif %}>{% if errors.email %}<span class="err">{{ errors.email }}</span>{% endif %}</label>
+          <label class="fld{% if errors.email %} bad{% endif %}"><span>Email address <small>optional</small></span><input class="inp" id="co-email" name="email" type="email" value="{{ form.email }}" autocomplete="email" placeholder="you@example.com"{% if errors.email %} aria-invalid="true"{% endif %}>{% if errors.email %}<span class="err">{{ errors.email }}</span>{% endif %}</label>
           <label class="fld"><span>Note for the lab <small>optional</small></span><input class="inp" name="notes" type="text" maxlength="600" value="{{ form.notes }}" placeholder="Anything we should know" autocomplete="off"></label>
         </div>
         <div class="note" style="margin-top:14px">{{ icon('key-round') }}<span>{% if user %}<b>Signed in.</b> This order is saved in your account. You also get an order ID that works without signing in.{% else %}<b>No email? No problem.</b> You get an order ID after ordering. It is all you need to follow your order and open your report.{% endif %}</span></div>
@@ -27,7 +27,7 @@
       <div class="card2">
         <div class="cstep"><i>{{ icon('wallet') }}</i><h3>Pay with</h3><small>{% if m.card or m.bank %}Choose one{% else %}Crypto only for now{% endif %}</small></div>
         {% if m.any %}
-        <div class="radios" role="radiogroup" aria-label="Payment method">
+        <div class="radios" id="co-method" role="radiogroup" aria-label="Payment method">
           {% for c in m.crypto %}
           <label class="radio ck"><input type="radio" name="method" value="crypto:{{ c.asset }}"{% if form.method == 'crypto:' ~ c.asset %} checked{% endif %}><span class="ci">{{ '₿' if c.asset == 'BTC' else ('₮' if c.asset == 'USDT' else '$') }}</span><b>{{ 'Bitcoin' if c.asset == 'BTC' else c.asset }}</b><small>{% if c.asset == 'BTC' %}Amount fixed at the rate when you order{% else %}Stablecoin, exact amount unique to your order{% endif %} · {{ c.network }}</small><span class="cb tk">{{ icon('check') }}</span></label>
           {% endfor %}
@@ -43,7 +43,7 @@
 
       <div class="card2">
         <label class="agree ck"><input type="checkbox" name="allow_public" value="1"{% if form.allow_public %} checked{% endif %}><span class="cb">{{ icon('check') }}</span><span><b>List my result in the public results when it is ready.</b> Off by default. A published report shows the sample and its results, never who ordered it. You can change this on your order page until the report is issued.</span></label>
-        <label class="agree ck"><input type="checkbox" name="confirm" value="1"{% if form.confirm %} checked{% endif %} required{% if errors.confirm %} aria-invalid="true"{% endif %}><span class="cb">{{ icon('check') }}</span><span>I am ordering an analysis only. I understand that {{ brand }} does not sell, return or supply any substance, that the samples are mine to submit and that I may send them from where I am, and that results relate to the sample I send. I accept the <a href="/terms" target="_blank" rel="noopener">terms of service</a>.</span></label>
+        <label class="agree ck"><input type="checkbox" id="co-confirm" name="confirm" value="1"{% if form.confirm %} checked{% endif %} required{% if errors.confirm %} aria-invalid="true"{% endif %}><span class="cb">{{ icon('check') }}</span><span>I am ordering an analysis only. I understand that {{ brand }} does not sell, return or supply any substance, that the samples are mine to submit and that I may send them from where I am, and that results relate to the sample I send. I accept the <a href="/terms" target="_blank" rel="noopener">terms of service</a>.</span></label>
         {% if errors.confirm %}<p class="err">{{ errors.confirm }}</p>{% endif %}
       </div>
     </div>

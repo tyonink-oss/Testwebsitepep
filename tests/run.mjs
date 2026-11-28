@@ -154,7 +154,7 @@ try {
   const cart = await (await a.get('/cart')).text();
   check('cart shows test, add-ons and the total', cart.includes('Retatrutide') && cart.includes('Endotoxin (LAL)') && cart.includes('$500.00'));
   // a sample in the order can be reopened and changed in place
-  const line0 = (cart.match(/href="\/test\/retatrutide\?edit=([^"]+)"/) || [])[1] || 'missing';   // a cart line is named by its id
+  const line0 = (cart.match(/href="\/test\/retatrutide\?edit=([^"#]+)(?:#buy)?"/) || [])[1] || 'missing';   // a cart line is named by its id
   const editPage = await (await a.get(`/test/retatrutide?edit=${line0}`)).text();
   check('editing a sample reopens it with its details', editPage.includes(`name="replace" value="${line0}"`) && editPage.includes('value="RT-2291"') && /value="endotoxin"[^>]* checked/.test(editPage));
   await a.post('/cart/add', { test_id: testId, replace: line0, declared_amount: '10 mg', lot: 'RT-2291', manufacturer: 'Example Source', addons: ['endotoxin', 'fentanyl'] });
