@@ -30,6 +30,29 @@
     var setMenu = function (open) { mnav.hidden = !open; menu.setAttribute('aria-expanded', String(open)); };
     menu.addEventListener('click', function () { setMenu(mnav.hidden); });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mnav.hidden) { setMenu(false); menu.focus(); } });
+    // a tapped link (also one to a section of the same page) or a tap outside the menu closes it
+    // (pointerdown as well as click: mobile Safari sends no click for taps on plain page content)
+    mnav.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+    var outside = function (e) { if (!mnav.hidden && e.target.closest && !e.target.closest('#mnav, [data-menu]')) setMenu(false); };
+    doc.addEventListener('pointerdown', outside);
+    doc.addEventListener('click', outside);
+  }
+
+  // ---- placeholders that do not fit their field switch to their short form ----------------------
+  var phs = $$('[data-ph-short]'), measure = phs.length && doc.createElement('canvas').getContext ? doc.createElement('canvas').getContext('2d') : null;
+  if (measure) {
+    var fitPh = function () {
+      phs.forEach(function (input) {
+        if (!input._ph) input._ph = input.placeholder;
+        var cs = window.getComputedStyle(input);
+        measure.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+        var room = input.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+        input.placeholder = measure.measureText(input._ph).width <= room ? input._ph : input.getAttribute('data-ph-short');
+      });
+    };
+    fitPh();
+    window.addEventListener('resize', fitPh);
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(fitPh);
   }
 
   // ---- "/" jumps to the search field ----------------------------------------------------------

@@ -23,10 +23,10 @@
 <link rel="apple-touch-icon" href="/static/img/site/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
 <link rel="preload" href="/fonts/geist-var/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/static/css/site.css?v=33">
+<link rel="stylesheet" href="/static/css/site.css?v=34">
 {% block head %}{% endblock %}
-<link rel="stylesheet" href="/static/css/theme.css?v=1">
-<script src="/static/js/site.js?v=31" defer></script>
+<link rel="stylesheet" href="/static/css/theme.css?v=2">
+<script src="/static/js/site.js?v=32" defer></script>
 </head>
 <body class="vb{% if bodyClass %} {{ bodyClass }}{% endif %}">
 <a class="skip" href="#main">Skip to content</a>
@@ -43,12 +43,12 @@
     {% if user %}<a class="txt" href="/account">My account</a>{% else %}<a class="txt" href="/signin">Sign in</a>{% endif %}
     <a class="cartb" href="/cart" aria-label="Your order, {{ cartCount }} sample{{ '' if cartCount == 1 else 's' }}">{{ icon('shopping-bag') }}{% if cartCount %}<i data-cart-count>{{ cartCount }}</i>{% endif %}</a>
     <a class="btn sm" href="/tests">Start a test</a>
-    <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mnav" data-menu>{{ icon('menu') }}</button>
+    <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mnav" data-menu>{{ icon('menu', 'ico-menu') }}{{ icon('x', 'ico-x') }}</button>
   </div>
 </div>
 <nav class="mnav" id="mnav" aria-label="Mobile" hidden>
-  <a href="/tests">Tests</a><a href="/#how">How it works</a><a href="/method">The lab</a><a href="/verify">Verify a report</a><a href="/results">Public results</a><a href="/track">Track an order</a>
-  {% if user %}<a href="/account">My account</a>{% else %}<a href="/signin">Sign in</a>{% endif %}
+  <a href="/tests"{% if path.startsWith('/test') %} aria-current="page"{% endif %}>Tests</a><a href="/#how">How it works</a><a href="/method"{% if path == '/method' %} aria-current="page"{% endif %}>The lab</a><a href="/verify"{% if path.startsWith('/verify') %} aria-current="page"{% endif %}>Verify a report</a><a href="/results"{% if path == '/results' %} aria-current="page"{% endif %}>Public results</a><a href="/track"{% if path.startsWith('/track') or path.startsWith('/order') %} aria-current="page"{% endif %}>Track an order</a>
+  {% if user %}<a href="/account"{% if path.startsWith('/account') %} aria-current="page"{% endif %}>My account</a>{% else %}<a href="/signin"{% if path == '/signin' %} aria-current="page"{% endif %}>Sign in</a>{% endif %}
 </nav>
 </header>
 <main id="main"{% if mainClass %} class="{{ mainClass }}"{% endif %}>
