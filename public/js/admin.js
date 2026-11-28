@@ -55,6 +55,18 @@
     window.addEventListener('resize', edges);
   }
 
+  // A table wider than its box scrolls sideways; the same edge fade shows that more columns are hidden (admin.css).
+  Array.prototype.forEach.call(doc.querySelectorAll('.scrollx'), function (box) {
+    var fade = function () {
+      var hidden = box.scrollWidth - box.clientWidth;
+      box.classList.toggle('more-l', hidden > 1 && box.scrollLeft > 1);
+      box.classList.toggle('more-r', hidden > 1 && box.scrollLeft < hidden - 1);
+    };
+    fade();
+    box.addEventListener('scroll', fade, { passive: true });
+    window.addEventListener('resize', fade);
+  });
+
   // The account menu closes on a click elsewhere and on Escape.
   var menu = doc.querySelector('details.me');
   if (menu) {

@@ -537,3 +537,7 @@ button.pcoin { border: 0; cursor: pointer; font-family: var(--sans); padding-lef
 .buy .editnote { margin-bottom: 16px; }
 /* order page: the link in a revoked report's next-step line */
 .bigcard .result p a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+/* final polish: an error-summary link wraps as text, so its bullet stays on its first line; the cart's Edit link
+   (#buy) keeps the breadcrumb in view */
+.note li a { display: inline; padding: 4px 0; } .note li + li { margin-top: 6px; }
+#buy { scroll-margin-top: 140px; }

@@ -219,8 +219,10 @@ pre.pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family
   .tbl.cards, .tbl.cards tbody { display: block; } .tbl.cards thead { display: none; }
   .tbl.cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 14px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
   .tbl.cards tbody tr:last-child { border-bottom: 0; }
-  .tbl.cards td { display: block; order: 4; min-width: 0; max-width: 100%; padding: 0; border: 0; font-size: .86rem; color: var(--ink-2); text-align: left; }
-  .tbl.cards td:first-child { order: 1; flex: 1 1 auto; padding: 0; color: var(--ink); font-size: .92rem; }
+  .tbl.cards td { display: block; order: 4; min-width: 0; max-width: 100%; padding: 0; border: 0; font-size: .86rem; color: var(--ink-2); text-align: left; overflow-wrap: anywhere; }
+  .tbl.cards td:first-child { order: 1; flex: 1 1 0; padding: 0; color: var(--ink); font-size: .92rem; }
+  .tbl.cards td.mono { white-space: normal; }   /* an ID and its tag may share or split the line; the state stays beside them */
+  .tbl.cards tr::after { content: ""; order: 3; flex: 0 0 100%; height: 0; }   /* the first line holds only the first cell and the state */
   .tbl.cards td.st { order: 2; margin-left: auto; }
   .tbl.cards td.full { order: 3; flex: 1 1 100%; color: var(--ink); font-size: .9rem; }
   .tbl.cards td.ract { order: 5; flex: 1 1 100%; padding: 2px 0 0; text-align: left; white-space: normal; }
@@ -231,3 +233,9 @@ pre.pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family
   /* a long action label, such as "Remove all sample reports and the example order", wraps instead of widening the page */
   .sec .btn.sm { max-width: 100%; height: auto; min-height: 38px; padding-top: 7px; padding-bottom: 7px; white-space: normal; text-align: left; line-height: 1.3; }
 }
+/* a table wider than its box (tablet and laptop widths): an edge fades where more columns are hidden, as on the nav row
+   (public/js/admin.js sets .more-l / .more-r on every .scrollx); a long value in a phone card wraps, and the first cell
+   shares its line with the state tag */
+.scrollx.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.scrollx.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+.scrollx.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }

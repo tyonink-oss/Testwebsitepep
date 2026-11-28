@@ -2,7 +2,7 @@
 'use strict';
 // Usage: npm run demo
 // Adds the example order (an order that went through every step, with a signed sample report) to an
-// existing install, when there is none. "Purge sample reports" on the admin dashboard removes it again.
+// existing install, when there is none. Admin > Dashboard > Remove (sample data) removes it again.
 const config = require('../src/config');
 const seed = require('../src/seed');
 

@@ -480,7 +480,14 @@ try {
   const dash4 = await adm.text('/admin');
   check('f4-7: "Report due" on the dashboard names the replacement and links to the reports to write', /<a href="\/admin\/orders\?status=reports" class="has"><b>\d+<\/b><span>Report due<\/span><small title="[^"]+">incl\. \d+ replacements?<\/small><\/a>/.test(dash4)
     && (await adm.text('/admin/orders')).includes('<a class="go" href="/admin/orders?status=reports">Write now</a>'));
-  check('f4-7: the "Reports to write" filter is named in the tab row', (await adm.text('/admin/orders?status=reports')).includes('<span class="sr">Filter: </span>Reports to write<small>'));
+  {
+    const page = await adm.text('/admin/orders?status=reports');
+    const tab = page.match(/<a href="\/admin\/orders\?status=reports" class="on" aria-current="page">Report due<small>(\d+)<\/small><\/a>/);
+    const dash = Number((dash4.match(/<b>(\d+)<\/b><span>Report due<\/span>/) || [])[1]);
+    const sum = [...page.matchAll(/<a href="\/admin\/orders\?status=([a-z_]+)"[^>]*>[^<]+<small>(\d+)<\/small><\/a>/g)].reduce((a, m) => a + Number(m[2]), 0);
+    const allN = Number((page.match(/<a href="\/admin\/orders"[^>]*>All<small>(\d+)<\/small>/) || [])[1]);
+    check('f4-7: the "Report due" tab lists the reports to write, replacements included, with the dashboard\'s count, and the tabs add up to All', !!tab && Number(tab[1]) === dash && sum === allN && !page.includes('<span class="sr">Filter: </span>'), `${tab && tab[1]} ${dash} ${sum} ${allN}`);
+  }
   // f4-14: the export says what the admin shows and carries the identifiers
   const csv4 = (await adm.text('/admin/orders.csv')).trim().split('\r\n');
   const head4 = csv4[0].split(','), row4 = csv4.find((l) => l.startsWith(f4)).split(',');

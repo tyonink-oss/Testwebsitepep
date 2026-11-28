@@ -179,7 +179,9 @@ function buildOrderEmail(order, kind) {
     heading = many ? 'Your test reports are ready' : 'Your test report is ready';
     const demo = done.filter((s) => isSampleReport(s.cert.public_id)).map((s) => s.cert.public_id);
     if (demo.length && !order.is_demo) samplesNote = sampleLine(demo, done.length);
-    const mark = (s) => (demo.includes(s.cert.public_id) ? ' (sample report)' : '');
+    // a report that replaces a revoked one says so, also when it is the report that completes the order
+    const replaced = new Map(done.map((s) => [s.id, (get("SELECT r.public_id FROM certificates r JOIN certificates a ON a.sample_id = r.sample_id WHERE a.public_id = ? AND r.id < a.id AND r.status = 'revoked' ORDER BY r.id DESC LIMIT 1", s.cert.public_id) || {}).public_id || '']));
+    const mark = (s) => (demo.includes(s.cert.public_id) ? ' (sample report)' : '') + (replaced.get(s.id) ? ` (replaces revoked report ${replaced.get(s.id)})` : '');
     const lead = `The test report${many ? 's' : ''} for order ${no} ${many ? 'have' : 'has'} been published. Each report is digitally signed and has its own report ID: anyone you share it with can check at ${site()}/verify that it is genuine. The PDF${done.length > 1 ? 's' : ''} can be downloaded directly below.`;
     html = (samplesNote ? boxNote(samplesNote) : '') + p(lead.replace(no, id)) + done.map((s) => reportButtons(s.cert.public_id, many || mark(s) ? `${s.test_name}${mark(s)}` : '')).join('') + orderLink(url, no) + samplesTable(order, samples);
     text = `${samplesNote ? `${samplesNote}\n\n` : ''}${lead}\n\n${done.map((s) => `${s.test_name}${mark(s)}: ${reportUrl(s.cert.public_id)}\nPDF: ${pdfUrl(s.cert.public_id)}`).join('\n\n')}`;

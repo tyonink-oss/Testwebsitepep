@@ -129,7 +129,7 @@ function seedSampleCertificates() {
 // clicked through. It is created through the same functions as a real order (cart lines, createOrder, the
 // status moves, issueCertificate) with its dates spread over the two weeks before it is made. It is marked
 // is_demo on the order and on the report, its emails are stored in the outbox and never sent, and
-// "Purge sample reports" removes it with everything that belongs to it.
+// Removing the sample data (Admin > Dashboard > Remove) removes it with everything that belongs to it.
 const EXAMPLE = {
   orderNo: 'ORD-EXAMP',
   email: 'example@example.com',                    // reserved domain (RFC 2606): nothing can ever arrive there

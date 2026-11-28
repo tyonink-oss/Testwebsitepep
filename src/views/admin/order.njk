@@ -91,7 +91,7 @@
       <section class="sec">
         <header><h2>History</h2></header>
         <div class="log">
-          {% for e in history %}<div><i></i><span style="color:var(--ink);font-size:.9rem"><b>{{ e.title }}</b>{% if e.cert or e.note %}<span>{% if e.cert %}<a class="lnk mono" href="/admin/certificates/{{ e.cert }}">{{ e.cert }}</a>{% if e.note %} · {% endif %}{% endif %}{{ e.note }}</span>{% endif %}</span><time datetime="{{ e.at }}">{{ e.at | datetime | replace(' UTC', '') }}</time></div>{% endfor %}
+          {% for e in history %}<div><i></i><span style="color:var(--ink);font-size:.9rem"><b>{{ e.title }}</b>{% if e.cert or e.note %}<span>{% if e.cert %}<a class="lnk mono nowrap" href="/admin/certificates/{{ e.cert }}">{{ e.cert }}</a>{% if e.note %} · {% endif %}{% endif %}{{ e.note }}</span>{% endif %}</span><time datetime="{{ e.at }}">{{ e.at | datetime | replace(' UTC', '') }}</time></div>{% endfor %}
         </div>
       </section>
 

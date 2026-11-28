@@ -85,11 +85,11 @@ try {
 
   // ---- 2. markup ------------------------------------------------------------------------------
   const home = await (await fetch(BASE + '/')).text();
-  check('stylesheet and script versions are bumped on the site', /site\.css\?v=53/.test(home) && /theme\.css\?v=52/.test(home) && /site\.js\?v=53/.test(home));
+  check('stylesheet and script versions are bumped on the site', /site\.css\?v=54/.test(home) && /theme\.css\?v=52/.test(home) && /site\.js\?v=53/.test(home));
   const report = await (await fetch(BASE + '/verify/VD-DEMO-2025')).text();
   check('the report page loads the new theme.css', /theme\.css\?v=52/.test(report) && /doc\.css\?v=52/.test(report) && /report\.js\?v=53/.test(report));
   const adminLogin = await (await fetch(BASE + '/admin/login')).text();
-  check('the admin loads the new theme.css, admin.css and admin.js', /theme\.css\?v=52/.test(adminLogin) && /admin\.css\?v=53/.test(adminLogin) && /admin\.js\?v=53/.test(adminLogin));
+  check('the admin loads the new theme.css, admin.css and admin.js', /theme\.css\?v=52/.test(adminLogin) && /admin\.css\?v=54/.test(adminLogin) && /admin\.js\?v=54/.test(adminLogin));
   const signinPage = await (await fetch(BASE + '/signin')).text();
   check('the account pages load the new account.css and account.js', /account\.css\?v=52/.test(signinPage) && /account\.js\?v=52/.test(signinPage));
   const versions = readdirSync(path.join(ROOT, 'src/views'), { recursive: true }).filter((f) => f.endsWith('.njk'))
@@ -97,10 +97,10 @@ try {
   // a file that changed carries 53, the others still 52; whatever it is, one file has one version in every template
   const perAsset = {};
   for (const x of versions) (perAsset[x.asset] = perAsset[x.asset] || new Set()).add(x.v);
-  check('every stylesheet and script in the templates carries one version, 52 or 53', versions.length >= 14 && versions.every((x) => x.v === '52' || x.v === '53') && Object.values(perAsset).every((set) => set.size === 1),
-    versions.filter((x) => !['52', '53'].includes(x.v) || perAsset[x.asset].size > 1).map((x) => `${x.f}:${x.asset}:${x.v}`).join(', '));
-  check('f4: the admin stylesheet and script that changed carry version 53', [...perAsset['admin.css'] || []].join() === '53' && [...perAsset['admin.js'] || []].join() === '53');
-  check('f4: site.css, site.js and report.js changed and carry version 53', ['site.css', 'site.js', 'report.js'].every((a) => perAsset[a] && perAsset[a].size === 1 && perAsset[a].has('53')));
+  check('every stylesheet and script in the templates carries one version, 52 to 54', versions.length >= 14 && versions.every((x) => ['52', '53', '54'].includes(x.v)) && Object.values(perAsset).every((set) => set.size === 1),
+    versions.filter((x) => !['52', '53', '54'].includes(x.v) || perAsset[x.asset].size > 1).map((x) => `${x.f}:${x.asset}:${x.v}`).join(', '));
+  check('final: the admin stylesheet and script that changed carry version 54', [...perAsset['admin.css'] || []].join() === '54' && [...perAsset['admin.js'] || []].join() === '54');
+  check('f4: site.js and report.js changed and carry version 53, site.css (changed again) 54', ['site.js', 'report.js'].every((a) => perAsset[a] && perAsset[a].size === 1 && perAsset[a].has('53')) && [...perAsset['site.css'] || []].join() === '54');
   // f4-4: the "On this page" nav of a test page holds only in-page links; the example report follows it, marked as another page
   const testPage = await (await fetch(BASE + '/test/retatrutide')).text();
   const tabs = (testPage.match(/<div class="tabs">[\s\S]*?<\/div>/) || [''])[0];
@@ -109,6 +109,17 @@ try {
   check('f4-4: the example report link follows that nav, with an arrow that says it opens another page', /<\/nav><a href="\/verify\/[A-Z0-9-]+">Example report <svg class="ico"[^>]*>[\s\S]*?<\/svg><\/a><\/div>$/.test(tabs), tabs.slice(-300));
   // reg-9: a scroll that reaches the end of the menu stays in it; content-n8: the report page keeps targets below its header
   check('reg-9: the height-capped menu contains its own scrolling', /\.mnav \{ max-height: calc\(100vh - 76px\); max-height: calc\(100dvh - 76px\); overflow-y: auto; overscroll-behavior: contain; \}/.test(site));
+  {
+    // final polish: phone cards wrap long values and keep the state tag beside the first cell; wide tables fade at the
+    // edge that hides columns; error-summary links wrap as text; report IDs in the admin history never split
+    const adm = readFileSync(path.join(ROOT, 'public/css/admin.css'), 'utf8');
+    const ajs = readFileSync(path.join(ROOT, 'public/js/admin.js'), 'utf8');
+    check('final: a phone card wraps long values and its first cell shares the line with the state tag', /\.tbl\.cards td \{[^}]*overflow-wrap: anywhere;/.test(adm) && /\.tbl\.cards td:first-child \{ order: 1; flex: 1 1 0;/.test(adm));
+    check('final: a table wider than its box fades at the edge that hides columns', /\.scrollx\.more-r \{/.test(adm) && /\.scrollx\.more-l \{/.test(adm) && ajs.includes("querySelectorAll('.scrollx')"));
+    check('final: error-summary links wrap as text so the bullet stays on the first line', /\.note li a \{ display: inline;/.test(site));
+    check('final: report IDs in the admin order history do not break', readFileSync(path.join(ROOT, 'src/views/admin/order.njk'), 'utf8').includes('<a class="lnk mono nowrap" href="/admin/certificates/{{ e.cert }}">'));
+    check('final: the order limit is shown on its own, not as a linked field error', readFileSync(path.join(ROOT, 'src/views/checkout.njk'), 'utf8').includes('{% if errors.limit %}<b>{{ errors.limit }}</b> Nothing has been ordered yet.{% else %}'));
+  }
   const doc = readFileSync(path.join(ROOT, 'public/css/doc.css'), 'utf8');
   check('content-n8: the report page gives #sheet and in-page targets a scroll margin under its sticky header', /#sheet, :where\(\.rwrap \[id\][^{]*\{ scroll-margin-top: 72px; \}/.test(doc));
   check('visual-02: the menu button carries a menu and a close icon', /data-menu>[^<]*<svg class="ico ico-menu"[\s\S]*?<svg class="ico ico-x"/.test(home));

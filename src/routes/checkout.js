@@ -89,7 +89,7 @@ router.post('/checkout', async (req, res, next) => {
     const m = payments.methods(settings());
     const form = readForm(req.body);
     const errors = validate(form, m);
-    if (!Object.keys(errors).length && !orderLimit(req.ip)) errors.method = 'Too many orders from this connection. Try again later.';
+    if (!Object.keys(errors).length && !orderLimit(req.ip)) errors.limit = 'Too many orders from this connection. Try again later.';   // not a field error: shown on its own, unlinked
     const subtotal = store.subtotal(lines);
     if (Object.keys(errors).length) return res.status(422).render('checkout', { ...checkoutView(lines), m, form, errors, cot: checkoutToken(req) });
     // from here on (no await before this line) a second submit of this token waits for this order

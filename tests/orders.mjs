@@ -556,6 +556,22 @@ try {
     && (await sql("SELECT id FROM emails WHERE to_addr = 'fix4@example.test' AND kind = 'report_revised'")).length === 1, untold.flash);
   html = await fix.text(`/order/${fixNo}`);
   check('f4-10: each correction has its own history entry', fixHist()[0] === `Report corrected (revision 3) ${second.id} Correction: Method named in full.` && fixHist()[1].startsWith('Report corrected (revision 2)'), JSON.stringify(fixHist().slice(0, 3)));
+  // final: the completion email names the revoked report that a sample's new report replaces, also when that new
+  // report is the one that completes the order
+  {
+    const r = JSON.parse(await lab(`const { get } = require('./src/db'); const o = require('./src/orders'); const c = require('./src/certs'); const m = require('./src/mail');
+      const test = get("SELECT * FROM tests WHERE slug = 'bpc-157'");
+      const line = { test, addons: [], declared_amount: '10 mg', lot: '', manufacturer: '', line_cents: test.price_cents };
+      const ord = o.createOrder({ email: 'final@example.test', notes: '', subtotal: 2 * test.price_cents, pay: { method: 'crypto', asset: 'USDT', amount: (2 * test.price_cents / 100 - 0.37).toFixed(2), address: 'T-test', network: 'TRC-20' }, lines: [line, line] });
+      for (const st of ['paid', 'received', 'analysis_complete']) o.applyStatus(ord.id, st, { actor: 'test' });
+      const [a, b] = o.samplesOf(ord.id);
+      const input = { hplc_purity_pct: 99.3, peaks: [{ rt: 8.2, area_pct: 99.3, name: 'BPC-157' }] };
+      const first = c.issueCertificate({ sampleId: a.id, input }); c.revokeCertificate(first, 'Sample mix-up at intake');
+      c.issueCertificate({ sampleId: b.id, input }); const again = c.issueCertificate({ sampleId: a.id, input });
+      const mail = m.buildOrderEmail(get('SELECT * FROM orders WHERE id = ?', ord.id), 'certificate_issued');
+      console.log(JSON.stringify({ first, again, text: mail.text, html: mail.html }));`));
+    check('final: the completion email says which revoked report a new report replaces', /^VD-/.test(r.first) && r.text.includes(`BPC-157 (replaces revoked report ${r.first}): `) && r.text.split('replaces revoked report').length === 2 && r.html.includes(`replaces revoked report ${r.first}`), r.text.slice(0, 500));
+  }
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
 } finally {

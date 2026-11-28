@@ -401,14 +401,15 @@ router.get('/orders', (req, res) => {
   if (f.status) u.set('status', f.status);
   if (f.q) u.set('q', f.q);
   const qs = (status) => { const x = new URLSearchParams(); if (status) x.set('status', status); if (f.q) x.set('q', f.q); const t = x.toString(); return t ? `?${t}` : ''; };
-  // an order that lost its report is not done: "Done" leaves it out, and the "Reports to write" tile lists it
-  const tabs = [{ status: '', label: 'All', n: all_ }].concat(orders.FLOW.map((s) => (s === 'certificate_issued' ? { status: s, label: 'Done', n: count(s) - revoked } : { status: s, label: LABELS[s], n: count(s) })))
+  // an order that lost its report is not done: "Done" leaves it out, and "Report due" lists it with the orders whose
+  // analysis is complete (the "reports" filter), as the dashboard's "Report due" does, so the tabs account for every order
+  const tabs = [{ status: '', label: 'All', n: all_ }].concat(orders.FLOW.map((s) => (s === 'certificate_issued' ? { status: s, label: 'Done', n: count(s) - revoked }
+    : s === 'analysis_complete' ? { status: 'reports', label: LABELS[s], n: count(s) + revoked, also: s } : { status: s, label: LABELS[s], n: count(s) })))
     .concat(['cancelled', 'refunded'].filter((s) => count(s) || f.status === s).map((s) => ({ status: s, label: LABELS[s], n: count(s) })))
-    .map((t) => ({ ...t, href: `/admin/orders${qs(t.status)}`, on: f.status === t.status }));
+    .map((t) => ({ ...t, href: `/admin/orders${qs(t.status)}`, on: f.status === t.status || (!!t.also && f.status === t.also) }));
   // A filter that no tab shows (a tile, or "Open orders" on the dashboard) is named in the tab row, with a link that clears it.
   const groupCount = (list) => list.reduce((sum, s) => sum + count(s), 0);
   const group = f.status === 'open' ? { label: 'Open orders', n: all_ - groupCount(['cancelled', 'refunded', 'certificate_issued']) + revoked, stages: 'Not cancelled, refunded or completed' }
-    : f.status === 'reports' ? { label: 'Reports to write', n: count('analysis_complete') + revoked, stages: 'Analysis complete, or a report was revoked and needs a replacement' }
     : f.status === 'revoked' ? { label: 'Report revoked', n: revoked, stages: 'Completed orders whose report was revoked and not replaced yet' }
     : Object.hasOwn(STATUS_GROUPS, f.status) ? { label: f.status === 'onway' ? 'Paid, sample on its way' : 'In the lab', n: groupCount(STATUS_GROUPS[f.status]), stages: STATUS_GROUPS[f.status].map((s) => LABELS[s]).join(' and ') } : null;
   if (group) group.clear = `/admin/orders${qs('')}`;
