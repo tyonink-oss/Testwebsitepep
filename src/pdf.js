@@ -52,60 +52,88 @@ function drawLogo(doc, x, y, height, brand) {
 }
 
 // ---- text ---------------------------------------------------------------------------------
-// The embedded faces are Latin subsets. A character the mono face lacks (≤ ≥) is set in the sans face;
-// what neither has is written out, so the PDF never shows a missing-glyph box.
-const SPELL = { 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta', 'Δ': 'delta ', 'μ': 'µ', '′': "'", '″': '"', '−': '-', '‑': '-', ' ': ' ', ' ': ' ', '→': '->', '←': '<-', '⁺': '+', '⁻': '-', 'ε': 'epsilon', 'ζ': 'zeta', 'η': 'eta', 'θ': 'theta', 'ι': 'iota', 'κ': 'kappa', 'ν': 'nu', 'ξ': 'xi', 'ρ': 'rho', 'σ': 'sigma', 'τ': 'tau', 'υ': 'upsilon', 'φ': 'phi', 'χ': 'chi', 'ψ': 'psi', 'ω': 'omega', 'Σ': 'Sigma', 'Φ': 'Phi', 'Ψ': 'Psi', '✓': 'yes', '✗': 'no', '℃': '°C' };
-// Splits text into runs the mono face can set and runs it cannot (those go to the sans face).
-function monoRuns(doc, s) {
-  doc.font('mono');
-  const f = doc._font && doc._font.font;
-  const runs = [];
-  for (const ch of s) {
-    const ok = !f || !f.hasGlyphForCodePoint || ch === '\n' || f.hasGlyphForCodePoint(ch.codePointAt(0));
-    const last = runs[runs.length - 1];
-    if (last && last.ok === ok) last.text += ch; else runs.push({ ok, text: ch });
+// The embedded faces are Latin subsets. A character the mono face lacks (≤ ≥) is set in the sans face; Greek
+// letters and arrows are written out (SPELL); anything else the Geist faces lack is set in a fallback face:
+// first the other Geist Mono subsets in node_modules (Latin Extended, Cyrillic, Vietnamese), then fonts the
+// system has (DejaVu Sans for Greek capitals and mathematical signs, a CJK face). A character no face has is
+// written as its code point ("[U+6F22]") and the footer says so: the PDF never shows a box or a "?".
+const SPELL = { 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta', 'Δ': 'delta ', 'μ': 'µ', '′': "'", '″': '"', '−': '-', '‑': '-', ' ': ' ', ' ': ' ', '→': '->', '←': '<-', '⁺': '+', '⁻': '-', 'ε': 'epsilon', 'ζ': 'zeta', 'η': 'eta', 'θ': 'theta', 'ι': 'iota', 'κ': 'kappa', 'ν': 'nu', 'ξ': 'xi', 'ρ': 'rho', 'σ': 'sigma', 'τ': 'tau', 'υ': 'upsilon', 'φ': 'phi', 'χ': 'chi', 'ψ': 'psi', 'ω': 'omega', 'Σ': 'Sigma', 'Φ': 'Phi', 'Ψ': 'Psi', 'Γ': 'Gamma', 'Θ': 'Theta', 'Π': 'Pi', 'Ξ': 'Xi', '⇒': '=>', '⇐': '<=', '⇔': '<=>', '✓': 'yes', '✗': 'no', '℃': '°C' };
+const FALLBACKS = [
+  ...['latin-ext', 'cyrillic', 'cyrillic-ext', 'vietnamese'].map((subset) => ({ file: path.join(FONT_DIR, `geist-mono/files/geist-mono-${subset}-500-normal.woff`) })),
+  { file: '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf' },
+  { file: '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', family: 'NotoSansCJKsc-Regular' },
+  { file: '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc', family: 'WenQuanYiZenHei' },
+  { file: '/usr/share/fonts/truetype/wqy/wqy-microhei.ttc', family: 'WenQuanYiMicroHei' },
+].filter((f) => fs.existsSync(f.file)).map((f, i) => ({ ...f, name: `fallback${i}` }));
+// Which characters a face has, read with pdfkit's own font reader; each file is opened once, when first needed.
+const FACES = new Map();
+function face(name) {
+  if (!FACES.has(name)) {
+    const fb = FALLBACKS.find((f) => f.name === name);
+    let f = null;
+    try { f = require('fontkit').openSync(fb ? fb.file : FONTS[name], fb && fb.family); } catch { /* treated as a face without glyphs */ }
+    FACES.set(name, f && f.hasGlyphForCodePoint ? f : null);
   }
-  return runs;
+  return FACES.get(name);
+}
+const hasGlyph = (name, ch) => { const f = face(name); return !!f && f.hasGlyphForCodePoint(ch.codePointAt(0)); };
+// The face that sets a character in text of the given face, or '' when none can.
+function faceFor(font, ch) {
+  if (ch === '\n' || hasGlyph(font, ch)) return font;
+  const alt = font === 'mono' ? 'medium' : 'mono';
+  if (hasGlyph(alt, ch)) return alt;
+  const fb = FALLBACKS.find((f) => hasGlyph(f.name, ch));
+  return fb ? fb.name : '';
 }
 function clean(doc, value) {
   let s = String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '');
   s = Array.from(s).map((ch) => SPELL[ch] ?? ch).join('');
-  doc.font('sans');
-  const f = doc._font && doc._font.font;
-  if (f && f.hasGlyphForCodePoint) s = Array.from(s).map((ch) => (ch === '\n' || f.hasGlyphForCodePoint(ch.codePointAt(0)) ? ch : '?')).join('');
-  return s;
+  return Array.from(s).map((ch) => {
+    if (faceFor('sans', ch)) return ch;
+    doc._codePoints = true;                                       // the footer explains the codes
+    return `[U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`;
+  }).join('');
 }
-// For measuring, a character the mono face lacks counts as one mono cell.
-const monoShape = (doc, s) => monoRuns(doc, s).map((r) => (r.ok ? r.text : 'x'.repeat(Array.from(r.text).length))).join('');
+// Splits cleaned text into runs of one face each.
+function runsOf(s, font) {
+  const runs = [];
+  for (const ch of s) {
+    const f = faceFor(font, ch) || font;
+    const last = runs[runs.length - 1];
+    if (last && last.face === f) last.text += ch; else runs.push({ face: f, text: ch });
+  }
+  return runs;
+}
+// For measuring line breaks in one face: a character set in another face counts as a character of about its
+// width (a wide CJK character as "M " so that a line may still break after it).
+const WIDE = /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]/u;
+const shapeOf = (s, font) => runsOf(s, font).map((r) => (r.face === font ? r.text : Array.from(r.text).map((ch) => (WIDE.test(ch) ? 'M ' : font === 'mono' ? 'x' : 'n')).join(''))).join('');
 // Sets one run of text and returns its height.
 function put(doc, value, x, y, { font = 'sans', size = 8.5, color = C.ink, width, align = 'left', spacing = 0, upper = false, lineGap = 1.2 } = {}) {
   let s = clean(doc, value);
   if (upper) s = s.toUpperCase();
   const opts = { width, align, characterSpacing: spacing, lineGap, lineBreak: width !== undefined };
-  if (font === 'mono') {
-    const runs = monoRuns(doc, s);
-    if (runs.some((r) => !r.ok)) {
-      doc.fontSize(size).fillColor(color);
-      runs.forEach((r, i) => { doc.font(r.ok ? 'mono' : 'medium'); if (i === 0) doc.text(r.text, x, y, { ...opts, continued: runs.length > 1 }); else doc.text(r.text, { ...opts, continued: i < runs.length - 1 }); });
-      return width !== undefined ? measure(doc, s, { font, size, width, spacing, lineGap }) : size * 1.2;
-    }
+  const runs = runsOf(s, font);
+  if (runs.length > 1 || (runs.length === 1 && runs[0].face !== font)) {
+    doc.fontSize(size).fillColor(color);
+    runs.forEach((r, i) => { doc.font(r.face); if (i === 0) doc.text(r.text, x, y, { ...opts, continued: runs.length > 1 }); else doc.text(r.text, { ...opts, continued: i < runs.length - 1 }); });
+    return width !== undefined ? measure(doc, s, { font, size, width, spacing, lineGap }) : size * 1.2;
   }
   doc.font(font).fontSize(size).fillColor(color);
   doc.text(s, x, y, opts);
   return width !== undefined ? doc.heightOfString(s, opts) : size * 1.2;
 }
 function measure(doc, value, { font = 'sans', size = 8.5, width, spacing = 0, lineGap = 1.2 } = {}) {
-  let s = clean(doc, value);
-  if (font === 'mono') s = monoShape(doc, s);
+  const s = shapeOf(clean(doc, value), font);
   doc.font(font).fontSize(size);
   return doc.heightOfString(s, { width, characterSpacing: spacing, lineGap });
 }
+// The width of one line, each run measured in the face that sets it.
 function widthOf(doc, value, { font = 'sans', size = 8.5, spacing = 0, upper = false } = {}) {
   let s = clean(doc, value);
   if (upper) s = s.toUpperCase();
-  if (font === 'mono') s = monoShape(doc, s);
-  doc.font(font).fontSize(size);
-  return doc.widthOfString(s, { characterSpacing: spacing });
+  doc.fontSize(size);
+  return runsOf(s, font).reduce((w, r) => w + doc.font(r.face).widthOfString(r.text, { characterSpacing: spacing }), 0);
 }
 const label = (doc, value, x, y, opts = {}) => put(doc, value, x, y, { font: 'mono', size: 6, color: C.muted, spacing: 0.55, upper: true, ...opts });
 const rule = (doc, y, x1 = M, x2 = W - M, color = C.line, w = 0.6) => { doc.moveTo(x1, y).lineTo(x2, y).lineWidth(w).strokeColor(color).stroke(); };
@@ -180,17 +208,17 @@ function titleStrip(doc, R, y, ctx) {
   if (R.show_identity) cells.push({ label: 'Identified', value: R.t_identity });
   if (R.t_purity) cells.push({ label: 'Purity', value: R.t_purity });
   if (R.t_content) cells.push({ label: 'Content', value: R.t_content });
-  // A long value is set smaller, then cut; a tile that still does not fit is left out, so the strip never
-  // takes more than 70 % of the line and the title keeps the rest.
-  const padX = 13, stripH = 42, CELL_MAX = 150;
+  // A long value is set smaller, then cut, inside the room its tile has: every tile the web page shows is
+  // printed, and the strip never takes more than 70 % of the line, so the title keeps the rest.
+  const padX = 13, stripH = 42, CELL_MAX = 150, BOX_W = 76;
+  const room = Math.min(CELL_MAX, (FULL * 0.7 - BOX_W) / Math.max(1, cells.length - 1));
   for (const c of cells) {
     c.size = c.box ? 15 : 13;
-    const fits = () => widthOf(doc, c.value, { font: 'bold', size: c.size }) + padX * 2 <= CELL_MAX;
+    const fits = () => widthOf(doc, c.value, { font: 'bold', size: c.size }) + padX * 2 <= room;
     while (!c.box && c.size > 10 && !fits()) c.size -= 0.5;
     while (!c.box && !fits() && c.value.length > 2) c.value = `${c.value.slice(0, -2).trimEnd()}…`;
-    c.w = Math.max(c.box ? 76 : 60, widthOf(doc, c.value, { font: 'bold', size: c.size }) + padX * 2);
+    c.w = Math.max(c.box ? BOX_W : 60, widthOf(doc, c.value, { font: 'bold', size: c.size }) + padX * 2);
   }
-  while (cells.length > 1 && cells.reduce((sum, c) => sum + c.w, 0) > FULL * 0.7) cells.pop();
   const stripW = cells.reduce((sum, c) => sum + c.w, 0);
   const sx = W - M - stripW, sy = y + ctx.d.gap + 2;
   let cx = sx;
@@ -210,16 +238,24 @@ function titleStrip(doc, R, y, ctx) {
   while (size > 12 && measure(doc, R.title, { font: 'bold', size, width: tw, lineGap: 0 }) > size * 2.6) size -= 1;
   const th = put(doc, R.title, M, sy + 1, { font: 'bold', size, width: tw, lineGap: 0 });
   let ix = M;
-  let iy = sy + 1 + th + 3;
-  for (const [k, v] of [['Order', R.order_no], ['Task', R.task_no], ['Issued', R.d_issued]].filter((pair) => pair[1])) {
-    // a pair that would run under the strip starts a new line
-    if (ix > M && ix + widthOf(doc, k, { size: 8 }) + 3.5 + widthOf(doc, v, { font: 'mono', size: 7.6 }) > M + tw) { ix = M; iy += 11; }
+  let iy = sy + 1 + th + 3, bottom = iy;
+  const LINE = 11, lineGap = LINE - doc.font('mono').fontSize(7.6).currentLineHeight();
+  for (const [k, v] of [['Sample no.', R.sample_no], ['Order', R.order_no], ['Task', R.task_no], ['Issued', R.d_issued]].filter((pair) => pair[1])) {
+    const kw = widthOf(doc, k, { size: 8 }) + 3.5, vw = widthOf(doc, v, { font: 'mono', size: 7.6 });
+    // a pair that would run under the strip starts a new line; a value too long for a line of its own wraps
+    // within the room left of the strip
+    if (ix > M && ix + kw + vw > M + tw) { ix = M; iy += LINE; }
     put(doc, k, ix, iy, { size: 8, color: C.ink2 });
-    ix += widthOf(doc, k, { size: 8 }) + 3.5;
-    put(doc, v, ix, iy + 0.5, { font: 'mono', size: 7.6 });
-    ix += widthOf(doc, v, { font: 'mono', size: 7.6 }) + 13;
+    if (ix + kw + vw > M + tw) {
+      iy += put(doc, v, ix + kw, iy + 0.5, { font: 'mono', size: 7.6, width: M + tw - ix - kw, lineGap });
+      bottom = iy; ix = M;
+      continue;
+    }
+    put(doc, v, ix + kw, iy + 0.5, { font: 'mono', size: 7.6 });
+    ix += kw + vw + 13;
+    bottom = iy + LINE;
   }
-  y = Math.max(iy + 11, sy + stripH) + ctx.d.gap + 1;
+  y = Math.max(bottom, sy + stripH) + ctx.d.gap + 1;
   rule(doc, y);
   return y;
 }
@@ -347,7 +383,7 @@ const SECTIONS = [header, notice, titleStrip, results, band, texts, chromatogram
 
 function footer(doc, R, pageNo, pages) {
   rule(doc, H - FOOT + 14);
-  const text = `${R.brand} · ${R.company}. ${R.legal}${R.isSample ? ' Sample report: example data that shows what a report looks like, not a measurement of a real sample.' : ''}`;
+  const text = `${R.brand} · ${R.company}. ${R.legal}${R.isSample ? ' Sample report: example data that shows what a report looks like, not a measurement of a real sample.' : ''}${doc._codePoints ? ' Characters the fonts of this PDF cannot show are written as their Unicode code (U+…); the report page shows them as entered.' : ''}`;
   put(doc, text, M, H - FOOT + 20, { size: 6, color: C.muted, width: FULL - 70, lineGap: 0.8 });
   put(doc, `Page ${pageNo} of ${pages}`, W - M - 64, H - FOOT + 20, { size: 6, color: C.muted, width: 64, align: 'right' });
   if (pages > 1) put(doc, `${R.report_no}${R.revision > 1 ? ` · revision ${R.revision}` : ''}`, W - M - 160, H - FOOT + 29, { font: 'mono', size: 5.6, color: C.muted, width: 160, align: 'right' });
@@ -365,6 +401,7 @@ function watermark(doc, R) {
 function compose(R, density) {
   const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: true, bufferPages: true, info: { Title: `Test report ${R.report_no || 'draft'}`, Author: R.brand, Subject: R.title, Keywords: R.vkey || '' } });
   for (const [name, file] of Object.entries(FONTS)) doc.registerFont(name, file);
+  for (const f of FALLBACKS) doc.registerFont(f.name, f.file, f.family);
   const ctx = { d: density, next() { doc.addPage({ size: 'A4', margin: 0 }); doc.rect(M, 34, FULL, 2).fill(C.ink); return 48; } };
   let y = 34;
   for (const section of SECTIONS) y = section(doc, R, y, ctx);

@@ -168,10 +168,22 @@ Accounts are optional. A guest orders with nothing but the order ID; an email ad
 - Anyone can repeat the check: `/verify/<ID>.json` returns the signed bytes and the signature,
   `/verify/public-key.pem` the public key.
 - A report never shows the order ID, because the order ID opens the order. The sample is identified on the
-  report by a random laboratory number (`S-XXXXXX`, kept with the sample). Reports issued before this rule
-  keep what they were signed with; revoke and reissue them if needed.
+  report by a random laboratory number (`S-XXXXXX`, kept with the sample), printed as "Sample no." on the
+  page and in the PDF. It is taken from the signed sample record, so the editor cannot change it; the
+  editor's Task field starts with the same number and is printed only when it says something else.
+  Publishing refuses an order ID in any field and in any spelling `/track` accepts (`ORD-7VYK7`,
+  `ORD 7VYK7`, `ORD7VYK7`, or the five characters alone when they name an existing order). Reports issued
+  before this rule keep what they were signed with; revoke and reissue them if needed.
+- The editor fills in the content specification from the declared amount, in its unit: `10 mg` gives
+  `9.0 – 11.0 mg`, `100 mg/mL` gives `90.0 – 110.0 mg/mL`. Other declarations leave it empty.
 - The chromatogram is drawn from the exported instrument trace when one is attached, and otherwise from the
   integrated peak table. The report states which of the two it is.
+- The PDF is set in Geist. Greek letters and arrows are written out (`alpha`, `->`); other characters the
+  Geist subsets lack come from the other Geist Mono subsets in `node_modules` (Latin Extended, Cyrillic,
+  Vietnamese) and then from fonts the server has (DejaVu Sans, Noto Sans CJK or WenQuanYi Zen Hei). A
+  character no font has is printed as its code (`[U+6F22]`) with a note in the footer, never as "?". The
+  Docker image has no system fonts; add the Debian packages `fonts-dejavu-core` and `fonts-wqy-zenhei` to it
+  if reports may contain mathematical signs or Chinese, Japanese or Korean text.
 
 A signature proves that a record has not changed since it was issued and that it was issued by the holder of
 the key. **It does not make a measurement true.** The values on a report are whatever was entered.

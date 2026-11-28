@@ -13,7 +13,7 @@
   <section class="sh-title">
     <div class="sh-name">
       <h1 data-b="title">{{ report.title }}</h1>
-      <p class="ids"><span{% if not report.order_no %} hidden{% endif %} data-if="order_no">Order <b data-b="order_no">{{ report.order_no }}</b></span><span{% if not report.task_no %} hidden{% endif %} data-if="task_no">Task <b data-b="task_no">{{ report.task_no }}</b></span><span>Issued <b data-b="d_issued">{{ report.d_issued or '—' }}</b></span></p>
+      <p class="ids">{% if report.sample_no %}<span>Sample no. <b>{{ report.sample_no }}</b></span>{% endif %}<span{% if not report.order_no %} hidden{% endif %} data-if="order_no">Order <b data-b="order_no">{{ report.order_no }}</b></span><span{% if not report.task_no %} hidden{% endif %} data-if="task_no"{% if report.sample_no %} data-same="{{ report.sample_no }}"{% endif %}>Task <b data-b="task_no">{{ report.task_no }}</b></span><span>Issued <b data-b="d_issued">{{ report.d_issued or '—' }}</b></span></p>
     </div>
     <div class="verdict{% if report.overall == 'FAIL' %} fail{% endif %}" data-verdict>
       <div class="vbox"><span class="lbl">Result</span><b data-b="verdict_title">{{ report.verdict_title }}</b></div>

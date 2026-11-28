@@ -40,6 +40,10 @@ const core = (name, mw, mass, purity, content, spec, unit = 'mg') => [
   R('Purity', 'RP-HPLC', `${purity.toFixed(2)} %`, '≥ 98.0 %', purity >= 98 ? P : F),
   R('Content', 'RP-HPLC', `${content.toFixed(2)} ${unit}`, `${spec[0].toFixed(1)} – ${spec[1].toFixed(1)} ${unit}`, content >= spec[0] && content <= spec[1] ? P : F),
 ];
+// A sample report's laboratory number, in the form the laboratory gives a real sample (S-XXXXXX), drawn from a
+// fixed seed so a fresh install always shows the same one.
+const ID_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const sampleNo = (slug) => { const rnd = mulberry32(seedFrom(`demo-sample-no:${slug}`)); return `S-${Array.from({ length: 6 }, () => ID_ALPHABET[Math.floor(rnd() * ID_ALPHABET.length)]).join('')}`; };
 const DEMOS = [
   { slug: 'retatrutide', amount: '10 mg', fixed: 'DEMO-2025', purity: 99.70, requested: 'Retatrutide test, Heavy metals (As / Cd / Pb / Hg), Endotoxin (LAL).',
     rows: (t) => core(t.name, t.mol_weight, 4731.4, 99.70, 10.32, [9, 11]).concat(METALS, [R('Endotoxin', 'LAL', '< 0.05 EU/mg', '< 5.0 EU/mg')]) },
@@ -93,24 +97,24 @@ function seedSampleCertificates() {
     const substance = d.substance || t.name;
     const facts = {
       substance, test: t.name, cas: t.cas, formula: t.formula, mol_weight: t.mol_weight, declared_amount: d.amount, lot, manufacturer: '',
-      sample_code: `SAMPLE-${String(i + 1).padStart(2, '0')}`, order_ref: '', received_on: isoDay(received), analysed_on: isoDay(analysed),
+      sample_code: sampleNo(d.slug), order_ref: '', received_on: isoDay(received), analysed_on: isoDay(analysed),
     };
     const rows = d.rows(t);
     const peaks = d.peaks || certs.samplePeaks(d.peakName || t.name, d.purity, 'demo:' + d.slug);
     const minor = peaks.filter((p) => p.area_pct < 5).sort((a, b) => b.area_pct - a.area_pct)[0];
-    const fails = rows.filter((r) => r.outcome === F).length;
+    const fails = rows.filter((r) => r.outcome === F).length, info = rows.filter((r) => r.outcome === I).length;
     const title = d.title || certs.titleFor(facts);
     certs.issueCertificate({
       sample: facts, isDemo: true, isPublic: true,
       publicId: d.fixed ? `${prefix}-${d.fixed}` : undefined,
       issuedAt: issuedAt.toISOString(),
       report: {
-        title, order_no: '', task_no: `#S-${String(i + 1).padStart(4, '0')}`,
+        title, order_no: '', task_no: facts.sample_code,
         d_ordered: isoDay(ordered), d_received: isoDay(received), d_analysed: isoDay(analysed), d_issued: isoDay(issuedAt),
         client: certs.DEFAULT_CLIENT, substance, declared_amount: d.amount, sample: d.sampleLine || `${title}, lyophilised powder`, manufacturer: '', batch: lot,
         description: d.description || VIAL, requested: d.requested || `${t.name} test.`,
         rows,
-        comments: d.comment || `${fails ? '' : 'All results within specification. '}${minor ? `Largest single impurity: ${minor.area_pct.toFixed(2)} % (${minor.name.toLowerCase()}).` : ''}`.trim(),
+        comments: d.comment || `${fails || info ? '' : 'All results within specification. '}${minor ? `Largest single impurity: ${minor.area_pct.toFixed(2)} % (${minor.name.toLowerCase()}).` : ''}`.trim(),
         analyst: 'Laboratory analyst', analyst_role: `${brand} laboratory`,
         hplc: certs.normaliseHplc({ peaks, hplc_wavelength: d.wavelength, seed: seedFrom('demo:' + d.slug + ':trace') }),
       },
@@ -193,7 +197,7 @@ function seedExampleOrder({ now: nowMs = Date.now() } = {}) {
     const report = {
       ...base, d_issued: T.issued.slice(0, 10),
       sample: `${base.sample}, lyophilised powder`, description: VIAL, rows,
-      comments: `All results within specification.${minor ? ` Largest single impurity: ${minor.area_pct.toFixed(2)} % (${minor.name.charAt(0).toLowerCase()}${minor.name.slice(1)}).` : ''}`,
+      comments: `${rows.some((r) => r.outcome !== 'PASS') ? '' : 'All results within specification.'}${minor ? ` Largest single impurity: ${minor.area_pct.toFixed(2)} % (${minor.name.charAt(0).toLowerCase()}${minor.name.slice(1)}).` : ''}`.trim(),
       analyst: setting('report_released_by') || 'Laboratory analyst', analyst_role: `${brand} laboratory`,
       hplc: certs.normaliseHplc({ peaks, seed: seedFrom(`example-order:${test.slug}:trace`) }),
     };
