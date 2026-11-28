@@ -144,7 +144,7 @@ function header(doc, R, y) {
   doc.rect(M, y, FULL, 2).fill(C.ink);
   y += 15;
   drawLogo(doc, M, y, 19, R.brand);
-  label(doc, 'Certificate of analysis', W - M - 240, y - 1, { width: 240, align: 'right' });
+  label(doc, 'Test report', W - M - 240, y - 1, { width: 240, align: 'right' });
   const no = R.report_no || 'Assigned on publish';
   const noW = widthOf(doc, no, { font: 'mono', size: 10 });
   put(doc, no, W - M - noW, y + 9, { font: 'mono', size: 10 });
@@ -283,7 +283,7 @@ function band(doc, R, y, ctx) {
   if (R.verifyUrl) drawQr(doc, R.verifyUrl, cx, top - 3, qs);
   else doc.rect(cx + 3, top, qs - 6, qs - 6).dash(2, { space: 2 }).lineWidth(0.6).strokeColor(C.line).stroke().undash();
   const tx = cx + qs + 8, tw = W - M - tx;
-  label(doc, 'Verification key', tx, top);
+  label(doc, 'Report ID', tx, top);
   let keySize = 10.5;
   const key = R.vkey || 'Assigned on publish';
   while (keySize > 6.5 && widthOf(doc, key, { font: 'mono', size: keySize }) > tw) keySize -= 0.5;

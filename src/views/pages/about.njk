@@ -1,10 +1,11 @@
 {% extends "layout.njk" %}
 {% set mainClass = "inner" %}
+{% set metaDescription = "An analytical testing laboratory that sells no substances: why that matters and what a report can be relied on for." %}
 {% block main %}
 <div class="wrap">
   <div class="phead">
     <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}<span>About</span></div>
-    <h1>We test. We do not sell.</h1>
+    <h1>We test. We sell no substances.</h1>
     <p class="lede">{{ brand }} is an analytical testing laboratory for peptides and research compounds. The only thing we produce is a measurement and the proof that it has not been altered.</p>
   </div>
   <figure class="widepic"><img src="/static/img/site/about-bench.jpg" alt="An empty, clean laboratory bench with a few pieces of glassware by a window" width="1800" height="771"></figure>
@@ -22,12 +23,12 @@
       <h2>Anonymous by default</h2>
       <p>An order is an order ID; an email address is optional. Samples are labelled with a code, not with a name. An account is optional too: it keeps your orders and reports in one place, and asks for nothing but an email address.</p>
       <h2>Company</h2>
-      {% if S.company_name %}<p>{{ S.company_name }}<br>{{ S.company_address }}{% if S.company_reg %}<br>Registration {{ S.company_reg }}{% endif %}{% if S.company_vat %}<br>VAT {{ S.company_vat }}{% endif %}</p>{% else %}<p>Company details coming soon.</p>{% endif %}
+      {% if S.company_name %}<p>{% for c in company.parts %}{{ c }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>{% else %}<p>Company details coming soon.</p>{% endif %}
       {% if S.lab_accreditation %}<p>{{ S.lab_accreditation }}</p>{% endif %}
     </div>
     <aside>
       <div class="card2"><span class="kick">Independent</span><h3 style="margin:14px 0 8px">We sell nothing but tests.</h3><p class="muted" style="font-size:.95rem">No products, no vendor deals, no affiliate links.</p><a class="btn sm block" href="/tests" style="margin-top:16px">See all tests {{ icon('arrow-right') }}</a></div>
-      <div class="card2"><h3 style="margin-bottom:8px">How we measure</h3><p class="muted" style="font-size:.95rem">Each line of a report, the instrument behind it and what the number can tell you.</p><p style="margin-top:14px"><a class="link" href="/method">Our method {{ icon('arrow-up-right') }}</a></p></div>
+      <div class="card2"><h3 style="margin-bottom:8px">How we measure</h3><p class="muted" style="font-size:.95rem">Each line of a report, the instrument behind it and what the number can tell you.</p><p style="margin-top:14px"><a class="link" href="/method">The lab {{ icon('arrow-up-right') }}</a></p></div>
     </aside>
   </div>
 </div>

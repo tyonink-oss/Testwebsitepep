@@ -160,14 +160,17 @@ const METHODS = {
     body: (t) => `${t.summary} The steroid and its ester are identified by retention time and mass spectrum against reference standards. Concentration is reported in mg/mL for oils, mg per unit for orals and % purity for raw powders, together with any other steroids detected.`,
   },
 };
+// An identification-only screening names the compound and reports no amount.
+const ID_ONLY = /id only/i;
+const ID_LOD = 'Identification by retention time and mass spectrum against reference standards; no amount is reported.';
 const BLEND_BODY = (t) => `${t.summary} Each declared component is separated chromatographically, confirmed by its intact mass and quantified against its own reference standard, so the report shows the actual ratio in the vial and not only a combined total.`;
-const BLIND_BODY = (t) => `${t.summary} Nothing needs to be declared: the sample is screened first, the compounds found are identified by mass and retention time against reference standards, and only then quantified. Anything unexpected in the sample is reported as well.`;
+const BLIND_BODY = (t) => `${t.summary} Nothing needs to be declared: the sample is screened first, the compounds found are identified by mass and retention time against reference standards${ID_ONLY.test(t.name) ? '' : ', and only then quantified'}. Anything unexpected in the sample is reported as well.`;
 
 function describe(t) {
   const m = METHODS[t.cls] || METHODS[PEP];
   return {
     description: t.kind === 'blind' ? BLIND_BODY(t) : t.kind === 'blend' ? BLEND_BODY(t) : m.body(t),
-    method: m.method, detection_limit: m.lod, sample_requirement: m.sample,
+    method: m.method, detection_limit: ID_ONLY.test(t.name) ? ID_LOD : m.lod, sample_requirement: m.sample,
     turnaround_days: t.cls === PROT || t.kind === 'blind' ? 7 : 5,
   };
 }

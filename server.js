@@ -192,6 +192,10 @@ app.use((req, res, next) => {
   res.locals.flash = req.session.flash || null;
   res.locals.year = new Date().getUTCFullYear();
   res.locals.ticker = tickerItems();
+  // The company line and the payment methods on offer, for the footer and the legal and contact pages.
+  const company = require('./src/company'), pay = require('./src/payments').methods(S);
+  res.locals.company = { line: company.companyLine(S), parts: company.companyParts(S) };
+  res.locals.footerPay = [...pay.crypto.map((c) => c.asset), pay.card && 'Card', pay.bank && 'Bank transfer'].filter(Boolean);
   res.locals.hasSampleData = !!get('SELECT 1 AS x FROM certificates WHERE is_demo = 1 LIMIT 1');
   if (req.session.flash) delete req.session.flash;
   req.flash = (type, text) => { req.session.flash = { type, text }; };

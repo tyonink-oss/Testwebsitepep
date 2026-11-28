@@ -56,12 +56,12 @@
 </main>
 <footer class="foot"><div class="wrap">
   <div class="fgrid">
-    <div><a class="logo" href="/" aria-label="{{ brand }} home">{% include "partials/logo.njk" %}</a><p>An independent testing platform. We analyse samples and publish signed reports. We do not sell, supply or recommend any substance.</p></div>
-    <div><h4>Testing</h4><ul><li><a href="/tests">All tests</a></li><li><a href="/tests/blind-screening">Blind screenings</a></li><li><a href="/#how">How it works</a></li><li><a href="/send-sample">Send your sample</a></li><li><a href="/method">Our method</a></li></ul></div>
+    <div><a class="logo" href="/" aria-label="{{ brand }} home">{% include "partials/logo.njk" %}</a><p>An independent testing laboratory. We analyse samples and issue signed reports. We do not sell, supply or recommend any substance.</p></div>
+    <div><h4>Testing</h4><ul><li><a href="/tests">All tests</a></li><li><a href="/tests/blind-screening">Blind screenings</a></li><li><a href="/#how">How it works</a></li><li><a href="/send-sample">Send your sample</a></li><li><a href="/method">The lab</a></li></ul></div>
     <div><h4>Reports</h4><ul><li><a href="/verify">Verify a report</a></li><li><a href="/results">Public results</a></li><li><a href="/track">Track an order</a></li><li><a href="{% if user %}/account{% else %}/signin{% endif %}">My account</a></li></ul></div>
     <div><h4>Company</h4><ul><li><a href="/about">About</a></li><li><a href="/faq">Questions</a></li><li><a href="/contact">Contact</a></li><li><a href="/terms">Terms</a></li><li><a href="/privacy">Privacy</a></li></ul></div>
   </div>
-  <div class="fbase"><span>© {{ year }} {{ S.company_name or brand }}. {% if S.company_name %}{{ S.company_address }}{% if S.company_reg %} · Reg. {{ S.company_reg }}{% endif %}{% else %}Company details coming soon.{% endif %}</span><span>BTC · USDT · USDC</span></div>
+  <div class="fbase"><span>© {{ year }} {% if S.company_name %}{{ company.line }}{% else %}{{ brand }}. Company details coming soon.{% endif %}</span>{% if footerPay.length %}<span>{{ footerPay | join(' · ') }}</span>{% endif %}</div>
 </div></footer>
 {% if flash %}<div class="flash {{ flash.type }}" role="status" data-flash>{{ flash.text }}</div>{% endif %}
 </body>

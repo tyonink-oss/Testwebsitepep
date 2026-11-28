@@ -288,7 +288,7 @@ try {
   await sleep(600);
   const subjects = inbox.map((m) => (m.raw.match(/^Subject: (.*)$/m) || [])[1] || '');
   check('emails are delivered through SMTP', inbox.length >= 6, `${inbox.length} messages: ${subjects.join(' | ')}`);
-  check('order confirmation, payment and report emails were sent', ['received', 'Payment confirmed', 'test report is ready'].every((k) => subjects.some((s) => s.includes(k))), subjects.join(' | '));
+  check('order confirmation, payment and report emails were sent', ['received', 'Payment confirmed', 'test reports are ready'].every((k) => subjects.some((s) => s.includes(k))), subjects.join(' | '));
   check('every email went to the address on the order', inbox.every((m) => m.to.includes('customer@example.test')));
 
   // 10b. purge removes the example order with its report; the dashboard button, the demo function and npm run demo bring it back

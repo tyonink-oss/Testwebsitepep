@@ -1,5 +1,6 @@
 {% extends "layout.njk" %}
 {% set mainClass = "inner" %}
+{% set metaDescription = "Questions about an order, a sample or a report. Send a message, and include your order ID if you have one." %}
 {% block main %}
 <div class="wrap">
   <div class="phead">
@@ -10,7 +11,7 @@
   <div class="pgrid">
     <div class="stack">
       {% if sent %}
-      <div class="card2" role="status"><span class="kick">Sent</span><h3 style="margin:14px 0 8px">Message sent.</h3><p class="muted">Thank you. We reply by email, normally within one business day.</p><a class="btn sm ghost" href="/" style="margin-top:16px">Back to the home page</a></div>
+      <div class="card2" role="status"><span class="kick">Sent</span><h3 style="margin:14px 0 8px">Message sent.</h3><p class="muted">Thank you. We reply by email.</p><a class="btn sm ghost" href="/" style="margin-top:16px">Back to the home page</a></div>
       {% else %}
       {% if errors %}<div class="note warn" role="alert">{{ icon('circle-alert') }}<div><b>The message was not sent.</b><ul>{% for k, e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}
       <form class="card2" method="post" action="/contact">
@@ -32,7 +33,7 @@
         <h3>Other ways</h3>
         <dl class="dlist">
           <div style="grid-template-columns:90px minmax(0,1fr)"><dt>Email</dt><dd>{% if S.contact_email %}<a href="mailto:{{ S.contact_email }}" style="text-decoration:underline">{{ S.contact_email }}</a>{% else %}Use the form on this page{% endif %}</dd></div>
-          <div style="grid-template-columns:90px minmax(0,1fr)"><dt>Company</dt><dd>{% if S.company_name %}{{ S.company_name }}<br>{{ S.company_address }}{% else %}Company details coming soon{% endif %}</dd></div>
+          <div style="grid-template-columns:90px minmax(0,1fr)"><dt>Company</dt><dd>{% if S.company_name %}{% for c in company.parts %}{{ c }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}Company details coming soon{% endif %}</dd></div>
           <div style="grid-template-columns:90px minmax(0,1fr)"><dt>Reports</dt><dd><a href="/verify" style="text-decoration:underline">Verify a report</a></dd></div>
         </dl>
         <p class="muted" style="font-size:.88rem;margin-top:14px">We analyse samples; we do not sell substances and cannot answer questions about dosing or use.</p>
