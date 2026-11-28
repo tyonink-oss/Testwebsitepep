@@ -122,7 +122,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible
 @media (max-width: 760px) { .ucard.wide summary span { display: none; } .status .slink { display: block; white-space: normal; } }
 /* print: the wide arrangement on A4, the folded part opened (public/js/report.js opens it before printing),
    sample details, dates and the verification key side by side under the results */
-@page { size: A4; margin: 12mm 13mm; }
+@page { size: A4; margin: 10mm 13mm; }
 @media print {
   html { font-size: 12px; } body { background: #fff; }
   .skip, .rtop, .rbar, .under { display: none !important; } .rwrap { padding: 0; max-width: none; }
@@ -132,11 +132,11 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible
   .sh-grid { grid-template-columns: minmax(0, 1fr); } .sh-res { border-right: 0; border-bottom: 1px solid var(--line); padding-top: 14px; padding-bottom: 12px; }
   .sh-side { display: grid; grid-template-columns: 1.25fr .8fr 1.25fr; gap: 0 26px; align-items: start; padding-top: 14px; padding-bottom: 14px; } .sh-side h2 { display: none; }
   .dates { grid-template-columns: minmax(0, 1fr); border: 0; gap: 9px; } .dates > div, .dates > div + div { padding: 0; border: 0; }
-  .vkey { margin-top: 0; } .vkey .qr { width: 92px; height: 92px; }
+  .vkey { margin-top: 0; } .vkey .qr { width: 80px; height: 80px; }
   .sh-more { border-top: 1px solid var(--line); } .sh-more > summary { display: none; } .more-grid { padding-top: 14px; padding-bottom: 12px; } .trace { margin: 0 0 12px; }
-  .res td { padding-top: 4px; padding-bottom: 4px; } .res tr, .sh-side, .more-grid > div, .trace, .legal { break-inside: avoid; }
+  .res td { padding-top: 2.5px; padding-bottom: 2.5px; } .res tr, .sh-side, .more-grid > div, .trace, .legal { break-inside: avoid; }
   .trace .cross, .trace .cdot { display: none; }
-  .sh-head { padding-top: 10px; padding-bottom: 12px; } .sh-title, .sh-res, .sh-side, .more-grid { padding-top: 10px; padding-bottom: 10px; } .more-grid { gap: 10px 28px; } .legal { padding-bottom: 0; }
+  .sh-head { padding-top: 6px; padding-bottom: 8px; } .sh-title, .sh-res, .sh-side, .more-grid { padding-top: 8px; padding-bottom: 8px; } .more-grid { gap: 10px 28px; } .legal { padding-bottom: 0; }
   .sh-res { overflow: visible; } .legal .sh-page { display: none; }
   .sheet .sh-notice { display: block; margin: 10px 0 0; padding: 7px 11px; border: 1px solid currentColor; border-radius: 8px; font-size: .92rem; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .out, .vbox, .sflag { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -149,8 +149,21 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible
 /* long texts: a table that still cannot fit (one unbroken 80-character word) scrolls inside its column
    instead of running over the sample panel; on a phone the headline values wrap instead of being cut */
 .sh-res { overflow-x: auto; }
-@container sheet (max-width: 760px) { .verdict > div { min-width: 0; } .vfig b { white-space: normal; overflow-wrap: break-word; } }
+@container sheet (max-width: 760px) { .verdict > div { min-width: 0; } .vfig b { white-space: normal; overflow-wrap: anywhere; hyphens: auto; min-width: 0; } }
 /* the state of a copy that is not a current, valid report (revoked, not verified, earlier revision, draft):
    on screen the bar above the sheet says it; a printed page carries it inside the sheet, as the PDF does */
 .sh-notice { display: none; margin: 0; padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--soft); font-size: .86rem; font-weight: 500; }
 .sh-notice.bad { background: var(--red-wash); color: var(--red); }
+/* print: a 14-row report with a few lines of description and comments stays on one A4 page. The longer texts
+   (description, comments) sit side by side, the short ones (tests requested, sign-off) under them. */
+@media print {
+  .trace { margin-bottom: 8px; padding: 8px 12px 2px; }
+  .more-grid > div { order: 2; } .more-grid > [data-if="description"] { order: 0; } .more-grid > [data-if="comments"] { order: 1; }
+}
+/* small text on the sheet reaches 4.5:1: the label in the green result box is set in ink, the signature line
+   in ink beside its green icon; on a phone the verdict is bold enough to count as large text */
+.sheet:not(.is-void) .verdict:not(.fail) .vbox .lbl { color: var(--ink); }
+.vkey .sigok { color: var(--ink); }
+@container sheet (max-width: 760px) { .vbox b { font-weight: 700; } }
+/* the desktop sheet in a narrow window (about 800 px): the three dates wrap instead of running past the sheet */
+.dates > div { min-width: 0; } .dates dd { white-space: normal; }

@@ -273,6 +273,169 @@ try {
       } else skip('browser print checks (pdftotext / pdfinfo are not installed)');
     } finally { await browser.close(); }
   }
+
+  // ==== second QA round: sample number, order IDs, headline strip, print, glyphs, seeded comments ====
+  const ids2 = JSON.parse(await lab(`
+    const certs = require('./src/certs'); const orders = require('./src/orders'); const { get, all } = require('./src/db'); const { seedFrom } = require('./src/util');
+    const R = (test, method, result, specification, outcome = 'PASS') => ({ test, method, result, specification, outcome });
+    const facts = { substance: 'Retatrutide', test: 'Retatrutide', mol_weight: 4731.33, declared_amount: '10 mg', lot: 'L-1', manufacturer: '', sample_code: 'S-TEST01', received_on: '2026-11-10', analysed_on: '2026-11-12' };
+    const hplc = certs.normaliseHplc({ peaks: certs.samplePeaks('Retatrutide', 99.4, 'report-test'), seed: seedFrom('report-test:trace') });
+    const base = (over = {}) => ({ title: 'Retatrutide (10 mg)', order_no: 'PO-7K2QF', task_no: '#01973', d_ordered: '2026-11-05', d_received: '2026-11-10', d_analysed: '2026-11-12', d_issued: '2026-11-13',
+      client: 'Private customer', substance: 'Retatrutide', declared_amount: '10 mg', sample: 'Retatrutide (10 mg), lyophilised powder', manufacturer: 'Not stated by the client', batch: 'RT-2411',
+      description: 'White lyophilised powder in a sealed 3 mL glass vial, grey stopper, silver crimp cap. One vial received.', requested: 'Retatrutide test, Heavy metals (As / Cd / Pb / Hg), Endotoxin (LAL).',
+      comments: 'Largest single impurity: 0.12 % (oxidation).', analyst: 'Laboratory analyst', analyst_role: 'Vialidated laboratory', hplc, ...over });
+    const core = [R('Identity', 'LC-MS', 'Retatrutide, 4731.4 Da', '4731.33 ± 1 Da'), R('Purity', 'RP-HPLC', '99.40 %', '≥ 98.0 %'), R('Content', 'RP-HPLC', '10.21 mg', '9.0 – 11.0 mg')];
+    const metals = [R('Arsenic (As)', 'ICP-MS', 'Not detected', '≤ 1.5 ppm'), R('Cadmium (Cd)', 'ICP-MS', 'Not detected', '≤ 0.5 ppm'), R('Lead (Pb)', 'ICP-MS', 'Not detected', '≤ 1.0 ppm'), R('Mercury (Hg)', 'ICP-MS', 'Not detected', '≤ 0.5 ppm')];
+    const extra = [R('Endotoxin', 'LAL', '< 0.05 EU/mg', '< 5.0 EU/mg'), R('Sterility', 'Membrane filtration', 'No growth', 'No growth, 14 days'), R('MS purity', 'LC-MS (TIC)', '99.10 %', 'Report', 'INFO'), R('TFA content', 'Ion chromatography', '8.4 % w/w', 'Report', 'INFO'),
+      R('pH', 'Potentiometric', '6.8', 'Report', 'INFO'), R('Net peptide content', 'CHNS elemental analysis', '82.1 %', 'Report', 'INFO'), R('Fentanyl and analogues', 'LC-MS/MS', 'Not detected', 'Not detected')];
+    const blend = [R('Identity', 'LC-MS', 'BPC-157, TB-500', 'Report', 'INFO'), R('Purity BPC-157', 'RP-HPLC', '99.12 %', '≥ 98.0 %'), R('Purity TB-500', 'RP-HPLC', '98.61 %', '≥ 98.0 %'),
+      R('Content BPC-157', 'RP-HPLC', '5.12 mg/vial', '4.5 – 5.5 mg'), R('Content TB-500', 'RP-HPLC', '4.87 mg/vial', '4.5 – 5.5 mg')].concat(metals);
+    const issue = (report, sample = facts) => certs.issueCertificate({ sample, report, isDemo: false, isPublic: true });
+    const out = {};
+    // report-08: 14 rows, a three-line description and a five-line comment
+    out.r14text = issue(base({ rows: core.concat(metals, extra).slice(0, 14),
+      description: 'White lyophilised powder in a sealed 3 mL glass vial, grey stopper, silver crimp cap, label printed "Retatrutide 10 mg, lot RT-2411, store at -20 °C". One vial received intact, cold pack still cool on arrival.',
+      comments: 'All results within specification. Largest single impurity: 0.12 % (oxidation). The content was determined against a certified reference standard with a five-point calibration. The second vial was taken from the same lot and agrees within 1.6 %. Endotoxin was below the limit of quantification in all replicate wells.' }));
+    // report-06, report-n9, report-n10: long values next to the result strip and in its tiles
+    out.order40 = issue(base({ title: 'Blend (5 + 5 mg)', order_no: 'Client PO 2026-11-0042 / Lot RT-2411-BX', rows: blend }));
+    out.task40 = issue(base({ title: 'Blend (5 + 5 mg)', task_no: '#01973, #01974, #01975, #01976, #01977', rows: blend }));
+    out.longtile2 = issue(base({ rows: [core[0], R('Purity', 'RP-HPLC', 'Approximately 99.40 percent by area normalisation at 220 nm', '≥ 98.0 %'), R('Content', 'RP-HPLC', 'Below the limit of quantification of the method', 'Report', 'INFO')].concat(metals) }));
+    // report-11: characters the Geist subsets lack
+    out.uni2 = issue(base({ title: 'Ψ-peptide α/β (10 mg) — 漢字', rows: [R('Greek capitals', 'Sym', 'Γ Θ Π Λ Ω', 'Report', 'INFO'), R('Signs', 'Sym', 'A ⇒ B, x ≡ y', 'Report', 'INFO'),
+      R('Cyrillic', 'Sym', 'Пептид', 'Report', 'INFO'), R('Hieroglyph', 'Sym', 'mark 𓀀', 'Report', 'INFO')], hplc: null }));
+    // rv-j-01 / rv-design-01 / report-n6 / rv-design-10: an order sample declared in mg/mL, written from the editor's starting values
+    const test = get("SELECT * FROM tests WHERE slug = 'trestolone-enanthate'") || get("SELECT * FROM tests WHERE slug = 'retatrutide'");
+    const order = orders.createOrder({ email: '', notes: '', subtotal: test.price_cents, pay: { method: 'crypto', asset: 'USDT', amount: (test.price_cents / 100 - 0.29).toFixed(2), address: 'T-test', network: 'TRC-20' },
+      lines: [{ test, addons: [], declared_amount: '100 mg/mL', lot: '', manufacturer: '', line_cents: test.price_cents }] });
+    const sample = get('SELECT * FROM order_samples WHERE order_id = ?', order.id);
+    const defaults = certs.reportDefaults(sample.id);
+    out.labNo2 = get('SELECT lab_no FROM order_samples WHERE id = ?', sample.id).lab_no;
+    out.defaultsTask = defaults.task_no;
+    out.contentSpec = (defaults.rows.find((r) => r.test === 'Content') || {}).specification;
+    out.editorMade = certs.issueCertificate({ sampleId: sample.id, report: { ...defaults, rows: defaults.rows.map((r) => ({ ...r, result: r.result || '96.4 mg/mL' })), analyst: 'Laboratory analyst', hplc }, isPublic: true });
+    out.specs = ['10 mg', '100 mg/ml', '20 mg per tablet', '5 mg + 5 mg', '5000 IU'].map((d) => certs.skeletonRows({ declared_amount: d })[2].specification);
+    // report-n5: every spelling /track accepts
+    const sfx = order.order_no.slice(4);
+    const refusals = (over) => certs.validateReport({ ...defaults, rows: core, analyst: 'A', d_ordered: '', d_received: '', d_analysed: '2026-11-12', d_issued: '2026-11-13', ...over }).filter((e) => /order ID/.test(e)).length;
+    out.refused = [{ order_no: 'ORD ' + sfx }, { order_no: 'ORD' + sfx }, { order_no: sfx }, { order_no: sfx.toLowerCase() }, { task_no: sfx.slice(0, 3) + '-' + sfx.slice(3) }, { order_no: 'Ref ' + sfx },
+      { comments: 'Re-tested for ' + order.order_no + '.' }, { batch: 'ORD ' + sfx }].map(refusals);
+    out.accepted = [{ order_no: 'Client PO 2026-11-0042 / Lot RT-2411-BX' }, { order_no: 'PO-2024-07731' }, { task_no: '#01973' }, { comments: 'Largest single impurity: 0.12 % (oxidation).' }].map(refusals);
+    out.spaced = issue(base({ order_no: 'ORD ' + sfx, task_no: sfx, rows: core }));
+    // content-18: what the seeded comments claim
+    out.demoClaims = all('SELECT c.public_id, r.payload FROM certificates c JOIN cert_revisions r ON r.certificate_id = c.id WHERE c.is_demo = 1').map((x) => { const p = JSON.parse(x.payload);
+      return { id: x.public_id, claim: /All results within specification/.test(p.comments), mixed: p.results.rows.some((r) => r.outcome !== 'PASS'), no: p.sample.sample_code }; });
+    console.log(JSON.stringify(out));`));
+
+  // rv-j-01 / rv-design-01 / report-n6: the laboratory sample number is the sample's identity on the report
+  check('rv-design-01: the editor starts the Task field with the laboratory number, not a running number', ids2.defaultsTask === ids2.labNo2 && /^S-[2-9A-HJKMNP-Z]{6}$/.test(ids2.labNo2), `${ids2.defaultsTask} / ${ids2.labNo2}`);
+  page = await (await fetch(`${BASE}/verify/${ids2.editorMade}`)).text();
+  check('rv-j-01: a report written from the editor shows "Sample no." with the laboratory number', page.includes(`Sample no. <b>${ids2.labNo2}</b>`));
+  check('rv-j-01: a Task that repeats the laboratory number is not printed twice', page.includes(`<span hidden data-if="task_no" data-same="${ids2.labNo2}">`));
+  j = await json(ids2.editorMade);
+  p = JSON.parse(j.signed_payload);
+  check('rv-j-01: the printed number is the one signed with the sample', p.sample.sample_code === ids2.labNo2);
+  page = await (await fetch(`${BASE}/verify/${ids.r8}`)).text();
+  check('report-n6: a report with its own Task shows both the sample number and the Task', page.includes('Sample no. <b>S-TEST01</b>') && page.includes('data-b="task_no">#01973</b>'));
+  page = await (await fetch(`${BASE}/verify/VD-DEMO-2025`)).text();
+  check('report-n6: the sample reports show a sample number too', /Sample no\. <b>S-[2-9A-HJKMNP-Z]{6}<\/b>/.test(page));
+  page = await (await fetch(`${BASE}/verify/${ids.example}`)).text();
+  check("report-n6: the example order's report shows its sample number", /Sample no\. <b>S-[2-9A-HJKMNP-Z]{6}<\/b>/.test(page) && !page.includes('ORD-'));
+  check('report-n6: every sample report carries a laboratory number', ids2.demoClaims.length >= 11 && ids2.demoClaims.every((d) => /^S-[2-9A-HJKMNP-Z]{6}$/.test(d.no)), JSON.stringify(ids2.demoClaims.map((d) => d.no)));
+
+  // rv-design-10: the content window keeps the declared unit
+  check('rv-design-10: a declared 100 mg/mL gives a content specification in mg/mL', ids2.contentSpec === '90.0 – 110.0 mg/mL', ids2.contentSpec);
+  check('rv-design-10: mg, mg/mL and mg per tablet keep their unit; a blend or IU gets no window', JSON.stringify(ids2.specs) === JSON.stringify(['9.0 – 11.0 mg', '90.0 – 110.0 mg/ml', '18.0 – 22.0 mg per tablet', '', '']), JSON.stringify(ids2.specs));
+
+  // report-n5: the order ID in any spelling /track accepts
+  check('report-n5: publishing refuses ORD XXXXX, ORDXXXXX, the bare five characters and the ID inside other fields', ids2.refused.every((n) => n === 1), JSON.stringify(ids2.refused));
+  check('report-n5: client references and plain text are not mistaken for an order ID', ids2.accepted.every((n) => n === 0), JSON.stringify(ids2.accepted));
+  j = await json(ids2.spaced);
+  p = JSON.parse(j.signed_payload);
+  check('report-n5: a spaced or bare order ID handed in by a script is left out of the signed data', p.numbers.order === '' && p.numbers.task === '', JSON.stringify(p.numbers));
+
+  // content-18: seeded comments
+  check('content-18: no seeded comment claims "All results within specification" next to an INFO or FAIL row', ids2.demoClaims.every((d) => !(d.claim && d.mixed)) && ids2.demoClaims.some((d) => d.mixed && !d.claim), JSON.stringify(ids2.demoClaims.filter((d) => d.claim && d.mixed)));
+
+  // rv-j-06: a company name that ends in a full stop
+  await lab(`require('./src/db').setSetting('company_name', 'Testlab Example B.V.');`);
+  page = (await (await fetch(`${BASE}/verify/${ids.r8}`)).text()).replace(/\s+/g, ' ');
+  check('rv-j-06: the legal line of the page has one full stop after "B.V."', page.includes('Testlab Example B.V. Issued for research') && !page.includes('B.V..'));
+  if (HAS_POPPLER) {
+    const legal = pdfText(await pdfOf(`/verify/${ids.r8}/certificate.pdf`)).replace(/\s+/g, ' ');
+    check('rv-j-06: the legal line of the PDF has one full stop after "B.V."', legal.includes('Testlab Example B.V. Issued for research') && !legal.includes('B.V..'));
+  }
+  await lab(`require('./src/db').setSetting('company_name', '');`);
+
+  if (!HAS_POPPLER) skip('second-round PDF checks (pdftotext / pdfinfo are not installed)');
+  else {
+    let file = await pdfOf(`/verify/${ids2.editorMade}/certificate.pdf`);
+    let text = pdfText(file);
+    check('rv-j-01: the PDF shows "Sample no." with the laboratory number and no repeated Task', text.includes(`Sample no. ${ids2.labNo2}`) && !/Task\s/.test(text), text.slice(0, 400));
+    check('rv-design-10: the PDF prints the content specification in mg/mL', text.includes('90.0 – 110.0 mg/mL'));
+    for (const k of ['r14text', 'order40', 'task40', 'longtile2', 'uni2', 'editorMade']) check(`the second-round ${k} PDF is one A4 page`, pdfPages(await pdfOf(`/verify/${ids2[k]}/certificate.pdf`)) === 1);
+    for (const [k, last] of [['order40', 'RT-2411-BX'], ['task40', '#01977']]) {
+      const words = pdfWords(await pdfOf(`/verify/${ids2[k]}/certificate.pdf`));
+      const strip = words.find((w) => w.w === 'RESULT'), end = words.find((w) => w.w === last);
+      const left = strip ? strip.x0 - 13 : 0;                        // the strip's edge: its label sits 13 pt inside
+      const under = strip ? words.filter((w) => w.y1 > strip.y0 - 12 && w.y0 < strip.y0 + 36 && w.x0 < left && w.x1 > left - 1) : [];
+      check(`report-06: a 40-character ${k === 'order40' ? 'Order' : 'Task'} value wraps left of the result strip in the PDF`, !!strip && !!end && !under.length && end.x1 < left, JSON.stringify({ strip, end, under }));
+    }
+    text = pdfText(await pdfOf(`/verify/${ids2.longtile2}/certificate.pdf`));
+    check('report-n10: the PDF keeps the Content tile when both headline values are long', /PURITY/.test(text) && /CONTENT/.test(text) && text.includes('Approximately'), text.slice(0, 300));
+    text = pdfText(await pdfOf(`/verify/${ids2.uni2}/certificate.pdf`));
+    check('report-11: Greek capitals and a double arrow are written out, never "?"', text.includes('Gamma Theta Pi') && text.includes('A => B') && !text.includes('?'), text.slice(0, 600));
+    check('report-11: Cyrillic is set from a bundled Geist subset', text.includes('Пептид'));
+    check('report-11: a character no font has is written as its code with a note, and CJK is drawn or coded', text.includes('[U+13000]') && /written as their Unicode code/.test(text.replace(/\s+/g, ' ')) && (text.includes('漢字') || text.includes('[U+6F22]')));
+  }
+
+  if (!playwright) skip('second-round browser checks (Playwright is not installed)');
+  else {
+    const browser = await playwright.chromium.launch();
+    try {
+      const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+      const wide = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+      const open = async (pg, id) => { await pg.goto(`${BASE}/verify/${id}`, { waitUntil: 'load' }); await pg.evaluate(() => document.fonts.ready.then(() => true)); };
+      // report-n9: a long single word stays inside its tile on a phone
+      await open(phone, ids2.longtile2);
+      let t = await phone.evaluate(() => [...document.querySelectorAll('.verdict > div:not([hidden])')].map((tile) => {
+        const b = tile.querySelector('b'), range = document.createRange(); range.selectNodeContents(b);
+        const right = Math.max(...[...range.getClientRects()].map((r) => r.right));
+        return Math.round(tile.getBoundingClientRect().right - parseFloat(getComputedStyle(tile).paddingRight) - right);
+      }));
+      check('report-n9: every headline value stays inside its tile at 390 px', t.length === 3 && t.every((gap) => gap >= -0.5), JSON.stringify(t));
+      // report-n13: the small text on the sheet reaches 4.5:1 (the verdict on a phone is large bold text)
+      const contrast = (pg) => pg.evaluate(() => {
+        const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+        const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const on = (fg, bg) => { const a = fg[3] ?? 1; return fg.slice(0, 3).map((v, i) => v * a + bg[i] * (1 - a)); };
+        const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+        const box = rgb(getComputedStyle(document.querySelector('.vbox')).backgroundColor);
+        const lbl = getComputedStyle(document.querySelector('.vbox .lbl')), pass = getComputedStyle(document.querySelector('.vbox b')), sig = getComputedStyle(document.querySelector('.sigok'));
+        return { label: ratio(on(rgb(lbl.color), box), box), pass: ratio(on(rgb(pass.color), box), box), passBold: Number(pass.fontWeight) >= 700, passPx: parseFloat(pass.fontSize), sig: ratio(on(rgb(sig.color), [255, 255, 255]), [255, 255, 255]), box: box.join(',') };
+      });
+      for (const [pg, w] of [[phone, 390], [wide, 1440]]) {
+        await open(pg, 'VD-DEMO-2025');
+        t = await contrast(pg);
+        check(`report-n13: the "Result" label and the signature line reach 4.5:1 at ${w} px, on the unchanged green`, t.label >= 4.5 && t.sig >= 4.5 && t.box === '61,137,87', JSON.stringify(t));
+        check(`report-n13: the verdict is large text where it is below 4.5:1 at ${w} px`, t.pass >= 4.5 || t.passPx >= 24 || (t.passPx >= 18.66 && t.passBold), JSON.stringify(t));
+      }
+      const html = await (await fetch(`${BASE}/verify/${ids2.r14text}`)).text();
+      check('the report page loads the new doc.css', /doc\.css\?v=51/.test(html));
+      if (HAS_POPPLER) {
+        // report-08: the browser print of a 14-row report with a longer description and comment is one A4 page
+        const printed = await browser.newPage();
+        for (const k of ['r14text', 'order40', 'longtile2']) {
+          await printed.goto(`${BASE}/verify/${ids2[k]}`, { waitUntil: 'load' });
+          await printed.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+          await printed.emulateMedia({ media: 'print' });
+          const file = path.join(DATA, `print2-${k}.pdf`);
+          await printed.pdf({ path: file, format: 'A4', preferCSSPageSize: true, printBackground: true });
+          check(`report-08: printing the ${k} report from the browser takes one A4 page`, pdfPages(file) === 1, String(pdfPages(file)));
+          await printed.emulateMedia({ media: 'screen' });
+        }
+      }
+    } finally { await browser.close(); }
+  }
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
 } finally {

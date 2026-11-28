@@ -50,6 +50,12 @@ function labelMg(declared) {
   const m = /^\s*([\d.]+)\s*mg\b/i.exec(String(declared || ''));
   return m ? Number(m[1]) : null;
 }
+// The label claim with its unit as declared: "10 mg", "100 mg/mL", "20 mg per tablet". A blend ("5 mg + 5 mg")
+// or another unit has none.
+function labelClaim(declared) {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*(mg(?:\s*(?:\/|per)\s*[a-zµ]+)?)\s*$/i.exec(String(declared || ''));
+  return m ? { value: Number(m[1]), unit: m[2].replace(/\s*\/\s*/, '/').replace(/\s+/g, ' ') } : null;
+}
 const trimNum = (n) => String(Math.round(n * 100) / 100);
 
 // ---- result rows and their summary ----------------------------------------------------------
@@ -113,7 +119,7 @@ function normaliseResults(input, sample) {
     hplc_purity_pct: purity,
     ms_purity_pct: num(input.ms_purity_pct),
     content_mg: num(input.content_mg),
-    label_mg: labelMg(sample.declared_amount),
+    label_mg: labelMg(sample.declared_amount), label_unit: (labelClaim(sample.declared_amount) || { unit: 'mg' }).unit,
     ms: {
       method: String(input.ms_method || 'LC-MS (ESI+), deconvoluted average mass'),
       expected_da: expected, observed_da: observed,
@@ -172,7 +178,7 @@ function rowsFromMeasurements(R, hplc) {
       specification: R.ms.expected_da ? `${f2(R.ms.expected_da)} ± ${SPEC.mass_tolerance_da} Da` : 'Report', outcome: R.ms.result === 'Confirmed' ? 'PASS' : 'FAIL' });
   }
   if (R.hplc_purity_pct !== null && R.hplc_purity_pct !== undefined) rows.push({ test: 'Purity', method: `RP-HPLC, UV ${hplc && hplc.wavelength_nm ? hplc.wavelength_nm : 220} nm`, result: `${f2(R.hplc_purity_pct)} %`, specification: 'Report', outcome: 'INFO' });
-  if (R.content_mg !== null && R.content_mg !== undefined) rows.push({ test: 'Content', method: 'RP-HPLC', result: `${f2(R.content_mg)} mg`, specification: R.label_mg ? `Declared ${R.label_mg} mg` : 'Report', outcome: 'INFO' });
+  if (R.content_mg !== null && R.content_mg !== undefined) rows.push({ test: 'Content', method: 'RP-HPLC', result: `${f2(R.content_mg)} mg`, specification: R.label_mg ? `Declared ${R.label_mg} ${R.label_unit || 'mg'}` : 'Report', outcome: 'INFO' });
   if (R.ms_purity_pct !== null && R.ms_purity_pct !== undefined) rows.push({ test: 'MS purity', method: 'LC-MS (TIC)', result: `${f2(R.ms_purity_pct)} %`, specification: 'Report', outcome: 'INFO' });
   if (R.endotoxin && R.endotoxin.value_eu_mg !== null && R.endotoxin.value_eu_mg !== undefined) {
     rows.push({ test: 'Endotoxin', method: 'LAL', result: `${R.endotoxin.below_loq ? '< ' : ''}${f2(R.endotoxin.value_eu_mg)} EU/mg`,
@@ -191,8 +197,29 @@ const titleFor = (facts) => `${facts.substance || facts.test || 'Sample'}${facts
 // The order ID is the key to an order (and to attaching it to an account), so a report never carries it:
 // not as the order number, not as a sample code derived from it (ORD-XXXXX-1). Reports issued before
 // this rule keep what they were signed with.
-const ORDER_ID = /\bORD-[0-9A-Z]{5}\b/i;
-const noOrderId = (v) => (ORDER_ID.test(v) ? '' : v);
+// /track reads an order ID in any spelling ("ORD-7VYK7", "ORD 7VYK7", "ord7vyk7", "7VYK7"), so the check does
+// too: "ORD" followed by five ID characters is refused always, five ID characters alone (with or without
+// separators) when they name an existing order.
+const ORDER_ID = /\bORD[^0-9A-Z]{0,3}[0-9A-Z]{5}\b/i;
+const ID_CHARS = /^[2-9A-HJKMNP-Z]{5}$/;
+function holdsOrderId(value) {
+  const s = String(value ?? '');
+  if (ORDER_ID.test(s)) return true;
+  const parts = s.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const candidates = new Set();
+  for (let i = 0; i < parts.length; i++) {
+    let joined = '';
+    for (let j = i; j < parts.length && joined.length < 8; j++) {
+      joined += parts[j];
+      const tail = joined.length === 5 ? joined : joined.length === 8 && joined.startsWith('ORD') ? joined.slice(3) : '';
+      if (ID_CHARS.test(tail)) candidates.add(`ORD-${tail}`);
+    }
+  }
+  if (!candidates.size) return false;
+  const list = [...candidates];
+  return !!get(`SELECT 1 AS x FROM orders WHERE order_no IN (${list.map(() => '?').join(',')}) LIMIT 1`, ...list);
+}
+const noOrderId = (v) => (holdsOrderId(v) ? '' : v);
 
 function buildPayload({ publicId, revision, prevHash, issuedAt, isDemo, changeNote, facts, report }) {
   const rows = normaliseRows(report.rows);
@@ -397,10 +424,13 @@ function sheetModel(data, { isSample } = {}) {
   // A /2 record could carry a verdict that was set by hand: a "not confirmed" stays a fail.
   if (data.schema !== SCHEMA && data.verdict && data.verdict !== 'CONFIRMED' && s.overall === 'PASS') s = { ...s, overall: 'FAIL', fails: Math.max(1, s.fails) };
   const released = data.schema === SCHEMA ? data.released_by : { name: '', role: '' };
+  // The laboratory number kept with the sample (S-XXXXXX) identifies it on the report. It comes from the signed
+  // sample record, so the editor cannot change it; a Task that only repeats it is not printed twice.
+  const sampleNo = (data.sample && data.sample.sample_code && !ORDER_ID.test(data.sample.sample_code) && line(data.sample.sample_code, 40)) || '';
   return {
     schema: data.schema || '', id: data.id || '', revision: data.revision || 1,
     isSample: isSample !== undefined ? !!isSample : !!data.sample_record,
-    title: r.title, report_no: data.id || '', order_no: r.order_no || '', task_no: r.task_no || '', vkey: data.id || '',
+    title: r.title, report_no: data.id || '', order_no: r.order_no || '', task_no: r.task_no && r.task_no !== sampleNo ? r.task_no : '', sample_no: sampleNo, vkey: data.id || '',
     d_ordered: sheetDate(r.d_ordered), d_received: sheetDate(r.d_received), d_analysed: sheetDate(r.d_analysed), d_issued: sheetDate(r.d_issued),
     client: r.client || DEFAULT_CLIENT, sample: r.sample || r.title, manufacturer: r.manufacturer || 'Not stated by the client', batch: r.batch || 'Not stated',
     substance: r.substance || '', declared_amount: r.declared_amount || '', sample_code: (data.sample && data.sample.sample_code) || '',
@@ -449,7 +479,8 @@ function sheetView(data, { cert = null, rev = null, latest = null, draft = false
     : state === 'draft' ? 'Draft: this report has not been signed or published. It is a preview for the laboratory only.' : '';
   return {
     ...m, state, tags, signature, open, revoked_on, revoke_reason, notice,
-    brand: S.brand_name, company: companyLine(S), legal: LEGAL(S.brand_name),
+    // the sheet and the PDF add ". " after the company line, so a name that ends in a full stop ("B.V.") keeps one
+    brand: S.brand_name, company: companyLine(S).replace(/[\s.]+$/, ''), legal: LEGAL(S.brand_name),
     verifyUrl, verifyHost: `${config.BASE_URL.replace(/^https?:\/\//, '')}/verify`,
     qrSvg: verifyUrl ? qr.svg(verifyUrl, { fg: '#0c0d0b', bg: '#ffffff', quiet: 1 }) : '',
     trace: m.hplc ? sheetTrace(m.hplc, 900, 150) : null,
@@ -478,11 +509,12 @@ const ADDON_ROWS = {
   chns: [row('Net peptide content', 'CHNS elemental analysis', '', 'Report', 'INFO')],
   'mm-purity': [row('Purity (m/m)', 'RP-HPLC, weighed sample', '', 'Report', 'INFO')],
 };
+// The content window around the label claim, in the unit declared: "10 mg" -> "9.0 – 11.0 mg", "100 mg/mL" -> "90.0 – 110.0 mg/mL".
 const contentSpec = (declared) => {
-  const mg = labelMg(declared);
-  if (!mg) return '';
+  const claim = labelClaim(declared);
+  if (!claim || !claim.value) return '';
   const tol = SPEC.content_tolerance_pct / 100;
-  return `${trimNum(mg * (1 - tol)).replace(/^(\d+)$/, '$1.0')} – ${trimNum(mg * (1 + tol)).replace(/^(\d+)$/, '$1.0')} mg`;
+  return `${trimNum(claim.value * (1 - tol)).replace(/^(\d+)$/, '$1.0')} – ${trimNum(claim.value * (1 + tol)).replace(/^(\d+)$/, '$1.0')} ${claim.unit}`;
 };
 // The rows a test asks for, results left empty: identity, purity and content plus one block per add-on.
 function skeletonRows({ kind = 'substance', mol_weight = null, declared_amount = '', addons = [] } = {}) {
@@ -504,7 +536,7 @@ function reportDefaults(sampleId) {
   const today = now().slice(0, 10);
   const facts = { substance: s.test_name, declared_amount: s.declared_amount };
   return {
-    title: titleFor(facts), order_no: '', task_no: `#${String(s.id).padStart(5, '0')}`,
+    title: titleFor(facts), order_no: '', task_no: labNumber(s.id),
     d_ordered: s.ordered_at.slice(0, 10), d_received: lastEvent(s.order_id, 'received'),
     d_analysed: lastEvent(s.order_id, 'analysis_complete') || lastEvent(s.order_id, 'in_analysis') || today, d_issued: today,
     client: DEFAULT_CLIENT, substance: s.test_name, declared_amount: s.declared_amount || '', sample: titleFor(facts), manufacturer: s.manufacturer || '', batch: s.lot || '',
@@ -520,8 +552,16 @@ function validateReport(r, { revise = false, note = '' } = {}) {
   const rows = normaliseRows(r.rows);
   if (!line(r.title, 120)) errors.push('Enter the report title.');
   for (const [k, label] of [['order_no', 'Order'], ['task_no', 'Task']]) {
-    if (ORDER_ID.test(String(r[k] || ''))) errors.push(`Clear the ${label} field: it holds an order ID. A report is public and the order ID opens the order, so it is never printed on a report.`);
+    if (holdsOrderId(r[k])) errors.push(`Clear the ${label} field: it holds an order ID. A report is public and the order ID opens the order, so it is never printed on a report.`);
   }
+  // the order ID stays off every other line of the report as well, in whatever spelling
+  const elsewhere = [['title', 'the report title'], ['client', 'Client'], ['batch', 'Batch / lot'], ['sample', 'Sample'], ['manufacturer', 'Manufacturer'], ['substance', 'Substance'], ['declared_amount', 'Declared amount'],
+    ['description', 'Sample description'], ['requested', 'Tests requested'], ['comments', 'Comments'], ['analyst', 'Reviewed and released by'], ['analyst_role', 'Role or laboratory']]
+    .filter(([k]) => holdsOrderId(r[k])).map(([, label]) => label);
+  rows.forEach((x, i) => { if ([x.test, x.method, x.result, x.specification].some(holdsOrderId)) elsewhere.push(`result row ${i + 1}`); });
+  if (r.hplc && Array.isArray(r.hplc.peaks) && r.hplc.peaks.some((p) => holdsOrderId(p.name))) elsewhere.push('the peak table');
+  if (revise && holdsOrderId(note)) elsewhere.push('the correction note');
+  if (elsewhere.length) errors.push(`Remove the order ID from ${elsewhere.join(', ')}. A report is public and the order ID opens the order, so it is never printed on a report.`);
   if (!rows.length) errors.push('Add at least one result row.');
   rows.forEach((x, i) => {
     if (!x.test) errors.push(`Result row ${i + 1} has no test name.`);
@@ -606,7 +646,7 @@ function sampleInput(sample, seedStr) {
   const peaks = samplePeaks(sample.substance, purity, `${seedStr}:peaks`);
   const mw = sample.mol_weight || 1000;
   const observed = r2(mw + (rnd() - 0.5) * 0.5);
-  const label = labelMg(sample.declared_amount);
+  const claim = labelClaim(sample.declared_amount), label = claim ? claim.value : null;
   return {
     appearance: 'White lyophilised powder',
     hplc_purity_pct: purity,
@@ -621,11 +661,11 @@ function sampleInput(sample, seedStr) {
 function sampleReport(facts, seedStr, addons = []) {
   const g = sampleInput(facts, seedStr);
   const rows = skeletonRows({ kind: 'substance', mol_weight: facts.mol_weight, declared_amount: facts.declared_amount, addons });
-  const label = labelMg(facts.declared_amount);
+  const claim = labelClaim(facts.declared_amount), label = claim ? claim.value : null;
   for (const r of rows) {
     if (r.test === 'Identity') { r.result = `${facts.substance}, ${f2(g.ms_observed)} Da`; if (!r.specification) { r.specification = 'Report'; r.outcome = 'INFO'; } }
     else if (r.test === 'Purity') r.result = `${f2(g.hplc_purity_pct)} %`;
-    else if (r.test === 'Content') { r.result = g.content_mg !== null ? `${f2(g.content_mg)} mg` : 'Not quantified'; if (!label) { r.specification = 'Report'; r.outcome = 'INFO'; } }
+    else if (r.test === 'Content') { r.result = g.content_mg !== null ? `${f2(g.content_mg)} ${claim.unit}` : 'Not quantified'; if (!label) { r.specification = 'Report'; r.outcome = 'INFO'; } }
     else if (r.test === 'Endotoxin') r.result = `${f2(g.endotoxin_eu_mg)} EU/mg`;
     else if (!r.result) r.result = 'Example value';
   }
@@ -636,6 +676,6 @@ module.exports = {
   SCHEMA, SPEC, OUTCOMES, PRESETS, DEFAULT_CLIENT, publicKeyPem, keyId, checkSignature,
   issueCertificate, reviseCertificate, revokeCertificate, setPublic, loadCertificate, buildPayload,
   sheetModel, sheetView, sheetDate, companyLine, reportFromPayload, reportDefaults, validateReport, skeletonRows, normaliseRows, summarise,
-  normaliseResults, normaliseHplc, hasChromatogram, rowsFromMeasurements, verdictFor, sampleFromOrder, labelMg, titleFor,
-  sampleInput, samplePeaks, sampleReport, drafts, labNumber,
+  normaliseResults, normaliseHplc, hasChromatogram, rowsFromMeasurements, verdictFor, sampleFromOrder, labelMg, labelClaim, titleFor,
+  sampleInput, samplePeaks, sampleReport, drafts, labNumber, holdsOrderId,
 };

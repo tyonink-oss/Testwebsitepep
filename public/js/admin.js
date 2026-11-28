@@ -100,7 +100,7 @@
     if (key === 'client' && !v) v = 'Private customer';
     if (key === 'sample' && !v) v = field('title');
     $$('[data-b="' + key + '"]', sheet).forEach(function (n) { n.textContent = v; });
-    if (!inp.hasAttribute('data-date') && !inp.hasAttribute('data-empty')) $$('[data-if="' + key + '"]', sheet).forEach(function (n) { n.hidden = !inp.value.trim(); });
+    if (!inp.hasAttribute('data-date') && !inp.hasAttribute('data-empty')) $$('[data-if="' + key + '"]', sheet).forEach(function (n) { n.hidden = !inp.value.trim() || inp.value.trim() === n.getAttribute('data-same'); });
   }
   $$('[data-f]', form).forEach(function (inp) { inp.addEventListener('input', function () { bind(inp); if (inp.getAttribute('data-f') === 'title') { var s = form.elements.sample; if (s && !s.value.trim()) bind(s); } }); });
 

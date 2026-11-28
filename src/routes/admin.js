@@ -922,13 +922,13 @@ function fillExample(draft, facts, addons) {
 }
 function recordDraft(test, { amount, lot, manufacturer }) {
   const brand = setting('brand_name');
-  const code = `SAMPLE-${util.randomChars(4)}`;
+  const code = `S-${util.randomChars(6)}`;                // a laboratory number in the form a real sample gets
   const facts = { substance: test.name, test: test.name, mol_weight: test.mol_weight, declared_amount: clean(amount, 40) };
   const day = today(), received = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
   const draft = baseDraft(`new-${util.randomChars(10).toLowerCase()}`, 'record', {
     test_id: test.id, public_id: reserveId(), sample_code: code, is_public: true, email_customer: false,
     form: formFromReport({
-      title: certs.titleFor(facts), order_no: '', task_no: `#${code.replace('SAMPLE-', 'S-')}`, d_ordered: '', d_received: received, d_analysed: day, d_issued: day,
+      title: certs.titleFor(facts), order_no: '', task_no: code, d_ordered: '', d_received: received, d_analysed: day, d_issued: day,
       substance: test.name, declared_amount: facts.declared_amount, sample: certs.titleFor(facts), manufacturer: clean(manufacturer, 120), batch: clean(lot, 60),
       requested: `${test.name} test.`, analyst: 'Laboratory analyst', analyst_role: `${brand} laboratory`, rows: [],
     }),
@@ -938,6 +938,9 @@ function recordDraft(test, { amount, lot, manufacturer }) {
 }
 function reviseDraft(loaded) {
   const r = certs.reportFromPayload(loaded.current.data);
+  // the running number that earlier versions filled in as Task gives way to the laboratory number
+  const sid = loaded.cert.sample_id;
+  if (sid && r.task_no === `#${String(sid).padStart(5, '0')}`) r.task_no = certs.labNumber(sid);
   return baseDraft(`revise-${loaded.cert.public_id}`, 'revise', {
     sample_id: loaded.cert.sample_id || 0, public_id: loaded.cert.public_id, form: formFromReport(r), trace: (r.hplc && r.hplc.trace) || [], trace_name: r.hplc && r.hplc.trace ? 'trace of the current revision' : '',
     seed: r.hplc ? r.hplc.seed : null, email_customer: false, is_public: !!loaded.cert.is_public,
