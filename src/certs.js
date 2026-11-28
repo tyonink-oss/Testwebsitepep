@@ -455,6 +455,14 @@ function sheetView(data, { cert = null, rev = null, latest = null, draft = false
   // The signed flag decides; the unsigned column can only add the marking, never take it away.
   const m = sheetModel(data, { isSample: !!data.sample_record || !!(cert && cert.is_demo) });
   const state = draft ? 'draft' : rev && !rev.valid ? 'invalid' : cert && cert.status === 'revoked' ? 'revoked' : rev && latest && rev.rev !== latest ? 'superseded' : 'valid';
+  // A draft judges only the results entered so far: a row without a result has no outcome yet, and before the first
+  // result there is no verdict at all ("Pending"), so an empty draft never looks like a pass. public/js/admin.js mirrors this.
+  if (state === 'draft') {
+    const entered = m.rows.filter((r) => r.result);
+    const s = summarise(entered);
+    Object.assign(m, { rows: m.rows.map((r) => (r.result ? r : { ...r, outcome: '' })), entered: entered.length, fails: s.fails },
+      entered.length ? { overall: s.overall, verdict_title: s.overall, verdict_text: verdictText(s, entered) } : { overall: 'PENDING', verdict_title: 'Pending', verdict_text: 'No results entered yet.' });
+  }
   const tags = [];
   if (m.isSample) tags.push({ kind: '', text: 'Sample report' });
   if (state === 'draft') tags.push({ kind: 'draft', text: 'Draft' });
@@ -666,7 +674,16 @@ function sampleReport(facts, seedStr, addons = []) {
     else if (r.test === 'Endotoxin') r.result = `${f2(g.endotoxin_eu_mg)} EU/mg`;
     else if (!r.result) r.result = 'Example value';
   }
-  return { rows, hplc: normaliseHplc(g), description: `${g.appearance} in a sealed glass vial. One vial received.` };
+  return { rows, hplc: normaliseHplc(g), description: exampleDescription(facts.declared_amount, g.appearance) };
+}
+// The example description follows the form the declared unit implies: per mL is a solution, per tablet or capsule is
+// a solid dose, anything else the usual powder.
+function exampleDescription(declared, appearance) {
+  const unit = ((labelClaim(declared) || {}).unit || '').toLowerCase();
+  if (/(\/|per )ml$/.test(unit)) return 'Clear, colourless solution in a sealed glass vial. One vial received; 1 mL taken for analysis.';
+  if (/(\/|per )(tab|tablet)$/.test(unit)) return 'White tablets in a sealed container. Two tablets received; both ground and pooled for analysis.';
+  if (/(\/|per )(cap|caps|capsule)$/.test(unit)) return 'Hard capsules in a sealed container. Two capsules received; contents pooled for analysis.';
+  return `${appearance} in a sealed glass vial. One vial received.`;
 }
 
 module.exports = {
@@ -674,5 +691,5 @@ module.exports = {
   issueCertificate, reviseCertificate, revokeCertificate, setPublic, loadCertificate, buildPayload,
   sheetModel, sheetView, sheetDate, companyLine, reportFromPayload, reportDefaults, validateReport, skeletonRows, normaliseRows, summarise,
   normaliseResults, normaliseHplc, hasChromatogram, rowsFromMeasurements, verdictFor, sampleFromOrder, labelMg, labelClaim, titleFor,
-  sampleInput, samplePeaks, sampleReport, drafts, labNumber, holdsOrderId,
+  sampleInput, samplePeaks, sampleReport, drafts, labNumber, holdsOrderId, sentence,
 };

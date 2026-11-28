@@ -36,6 +36,25 @@
     b.addEventListener('click', function () { var box = b.closest('[data-flash]'); if (box) box.remove(); });
   });
 
+  // On a narrow screen the nav row scrolls sideways: the current section is brought into view (the row only, never the
+  // page), and an edge fades where more items are hidden (admin.css).
+  var nav = doc.querySelector('.abar nav');
+  if (nav) {
+    var edges = function () {
+      var hidden = nav.scrollWidth - nav.clientWidth;
+      nav.classList.toggle('more-l', hidden > 1 && nav.scrollLeft > 1);
+      nav.classList.toggle('more-r', hidden > 1 && nav.scrollLeft < hidden - 1);
+    };
+    var cur = nav.querySelector('a.on');
+    if (cur && nav.scrollWidth > nav.clientWidth) {
+      var a = cur.getBoundingClientRect(), n = nav.getBoundingClientRect();
+      nav.scrollLeft += a.left - n.left - (n.width - a.width) / 2;
+    }
+    edges();
+    nav.addEventListener('scroll', edges, { passive: true });
+    window.addEventListener('resize', edges);
+  }
+
   // The account menu closes on a click elsewhere and on Escape.
   var menu = doc.querySelector('details.me');
   if (menu) {
@@ -126,17 +145,21 @@
     }).filter(function (r) { return r.test || r.method || r.result || r.specification; });
   }
   function cell(cls, text) { var td = doc.createElement('td'); if (cls) td.className = cls; td.textContent = text; return td; }
+  // A row is judged once its result is entered; before the first result the report has no verdict ("Pending"),
+  // as certs.sheetView() shows a draft.
+  var pv = sheet.closest('.pv');
   function render() {
     var rows = readRows();
     var body = sheet.querySelector('[data-rows]');
     body.textContent = '';
     var fails = 0, methods = [];
+    var entered = rows.filter(function (r) { return r.result; });
     rows.forEach(function (r) {
-      if (r.outcome === 'FAIL') fails++;
+      if (r.result && r.outcome === 'FAIL') fails++;
       if (r.method && methods.indexOf(r.method) < 0) methods.push(r.method);
       var tr = doc.createElement('tr'), out = doc.createElement('span'), last = doc.createElement('td');
       out.className = 'out' + (r.outcome === 'FAIL' ? ' fail' : r.outcome === 'INFO' ? ' info' : ''); out.textContent = r.outcome;
-      last.appendChild(out);
+      if (r.result) last.appendChild(out);
       tr.appendChild(cell('', r.test)); tr.appendChild(cell('m', r.method)); tr.appendChild(cell('r', r.result)); tr.appendChild(cell('s', r.specification)); tr.appendChild(last);
       body.appendChild(tr);
     });
@@ -144,21 +167,29 @@
     var ok = fails === 0, purity = tile(rows, PURITY), content = tile(rows, CONTENT);
     var id = rows.filter(function (r) { return IDENTITY.test(r.test) && r.result; })[0];
     var identified = id ? id.result.split(',')[0].trim().slice(0, 32) : '';
-    setAll('verdict_title', ok ? 'PASS' : 'FAIL');
-    var info = rows.filter(function (r) { return r.outcome === 'INFO'; }).length;
-    setAll('verdict_text', !ok ? fails + ' result' + (fails === 1 ? '' : 's') + ' outside specification.' : !info ? 'All results within specification.' : info === rows.length ? 'All results reported for information only; no specification applied.' : 'All specified results within specification; ' + info + ' reported for information only.');
+    var pending = !entered.length;
+    setAll('verdict_title', pending ? 'Pending' : ok ? 'PASS' : 'FAIL');
+    var info = entered.filter(function (r) { return r.outcome === 'INFO'; }).length;
+    setAll('verdict_text', pending ? 'No results entered yet.' : !ok ? fails + ' result' + (fails === 1 ? '' : 's') + ' outside specification.' : !info ? 'All results within specification.' : info === entered.length ? 'All results reported for information only; no specification applied.' : 'All specified results within specification; ' + info + ' reported for information only.');
     setAll('t_purity', purity); setAll('t_content', content); setAll('t_methods', methods.join(', '));
     $$('[data-b="t_identity"]', sheet).forEach(function (n) { n.textContent = identified; });
     $$('[data-if="t_identity"]', sheet).forEach(function (n) { n.hidden = !(identified && (!purity || !content)); });
     var v = sheet.querySelector('[data-verdict]'); if (v) v.classList.toggle('fail', !ok);
-    var c = doc.getElementById('count');
-    if (c) c.textContent = rows.length + ' result' + (rows.length === 1 ? '' : 's') + ', ' + fails + ' fail' + (fails === 1 ? '' : 's');
+    if (pv) pv.classList.toggle('pending', pending);
+    var c = doc.getElementById('count'), done = rows.length > 0 && entered.length === rows.length;
+    var f = ', ' + fails + ' fail' + (fails === 1 ? '' : 's');
+    if (c) {
+      c.textContent = rows.length && pending ? 'No results entered yet' : !done && rows.length ? entered.length + ' of ' + rows.length + ' results entered' + f : rows.length + ' result' + (rows.length === 1 ? '' : 's') + f;
+      var box = c.parentNode, svg = box.querySelector('svg');
+      box.classList.toggle('wait', !done);
+      if (svg) svg.innerHTML = done ? ICON.ok : ICON.wait;
+    }
     checks(rows);
   }
 
   // What is still missing before the report can be published (the server checks again, and more).
   var ready = doc.querySelector('[data-check-ready]'), problemsBox = doc.querySelector('[data-problems]'), pubTitle = doc.querySelector('.pubcard b');
-  var ICON = { ok: '<path d="M20 6 9 17l-5-5"/>', no: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>' };
+  var ICON = { ok: '<path d="M20 6 9 17l-5-5"/>', no: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', wait: '<circle cx="12" cy="12" r="10"/>' };
   function checks(rows) {
     var p = [];
     if (!field('title')) p.push('Enter the report title.');

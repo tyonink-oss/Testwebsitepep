@@ -14,26 +14,28 @@
     <a class="btn ghost" href="/verify/{{ cert.public_id }}/certificate.pdf" target="_blank" rel="noopener">{{ icon('file-text') }}PDF</a>
     <a class="btn ghost" href="/verify/{{ cert.public_id }}/certificate.pdf?download=1" download>{{ icon('download') }}Download PDF</a>
     <a class="btn ghost hide-m" href="/verify/{{ cert.public_id }}.json" target="_blank" rel="noopener">{{ icon('braces') }}JSON</a>
-    {% if cert.status == 'active' %}<a class="btn lime" href="/admin/certificates/{{ cert.public_id }}/revise">{{ icon('pencil-line') }}{% if hasDraft %}Continue correction{% else %}Correct report{% endif %}</a>{% endif %}
+    {% if cert.status == 'active' %}<a class="btn lime" href="/admin/certificates/{{ cert.public_id }}/revise">{{ icon('pencil-line') }}{% if hasDraft %}Continue correction{% else %}Correct report{% endif %}</a>
+    {% elif replacement and replacement.id %}<a class="btn ghost" href="/admin/certificates/{{ replacement.id }}">{{ icon('file-check') }}Open the replacement</a>
+    {% elif replacement %}{{ m.writeReport(replacement.sampleId, replacement.hasDraft, csrf, 'btn lime', 'Continue replacement' if replacement.hasDraft else 'Write replacement', 'file-pen-line') }}{% endif %}
   </div>
 </div>
 
 <main class="confirm detail">
   <div class="stack">
-    {% if cert.status == 'revoked' %}<div class="errors"><b>Revoked on {{ cert.revoked_at | datetime }}.</b>{{ cert.revoke_reason }}</div>{% endif %}
+    {% if cert.status == 'revoked' %}<div class="errors"><b>Revoked on {{ cert.revoked_at | datetime }}.</b>{{ revokeReason }}{% if replacement and replacement.id %} It was replaced by <a class="lnk" href="/admin/certificates/{{ replacement.id }}">{{ replacement.id }}</a>.{% elif replacement %} The sample has no active report: write its replacement from here or from <a class="lnk" href="/admin/orders/{{ sample.order_no }}#samples">the order</a>.{% endif %}</div>{% endif %}
     {% if not chainValid %}<div class="errors" role="alert"><b>The signature check failed for at least one revision.</b>The stored data does not match what was signed. Do not rely on this report and investigate the database.</div>{% endif %}
     {% if report %}<div class="pv">{% include "partials/sheet.njk" %}</div>{% else %}<div class="errors">The current revision of this report cannot be read.</div>{% endif %}
 
     <section class="sec flush">
       <header><h2>Revisions</h2><span class="tag {% if chainValid %}ok{% else %}bad{% endif %}">{% if chainValid %}Chain intact{% else %}Chain broken{% endif %}</span></header>
-      <div class="scrollx"><table class="tbl">
+      <div class="scrollx"><table class="tbl cards">
         <thead><tr><th class="num">Rev.</th><th>Signed</th><th>Note</th><th>SHA-256</th><th>Signature</th><th></th></tr></thead>
         <tbody>{% for r in revisions %}<tr>
-          <td class="num mono">{{ r.rev }}</td>
-          <td class="nowrap">{{ r.issued_at | datetime }}</td>
-          <td>{{ r.change_note or '—' }}</td>
-          <td class="mono" title="{{ r.hash }}">{{ r.hash.slice(0, 12) }}…</td>
-          <td>{% if r.valid %}<span class="tag ok">Valid</span>{% else %}<span class="tag bad">{% if not r.hashOk %}Hash mismatch{% elif not r.sigOk %}Bad signature{% else %}Chain broken{% endif %}</span>{% endif %}</td>
+          <td class="num mono" data-l="Rev.">{{ r.rev }}</td>
+          <td class="nowrap" data-l="Signed">{{ r.issued_at | datetime }}</td>
+          <td class="full">{{ r.change_note or '—' }}</td>
+          <td class="mono" title="{{ r.hash }}" data-l="SHA-256">{{ r.hash.slice(0, 12) }}…</td>
+          <td class="st">{% if r.valid %}<span class="tag ok">Valid</span>{% else %}<span class="tag bad">{% if not r.hashOk %}Hash mismatch{% elif not r.sigOk %}Bad signature{% else %}Chain broken{% endif %}</span>{% endif %}</td>
           <td class="ract"><a class="more" href="/verify/{{ cert.public_id }}?rev={{ r.rev }}" target="_blank" rel="noopener">View</a></td>
         </tr>{% endfor %}</tbody>
       </table></div>
@@ -69,11 +71,14 @@
     <section class="sec">
       <header><h2>Instrument report</h2></header>
       {% if hasReport %}<p style="margin-bottom:10px"><a class="lnk" href="/verify/{{ cert.public_id }}/attachment" target="_blank" rel="noopener">Open the attached PDF</a></p>{% else %}<p class="muted" style="margin-bottom:10px;font-size:.92rem">No PDF attached.</p>{% endif %}
+      {% if cert.status != 'active' %}<p class="help">The report is revoked, so its instrument report stays as it was. Attach the PDF to the replacement instead.</p>
+      {% else %}
       <form method="post" action="/admin/certificates/{{ cert.public_id }}/report?_csrf={{ csrf | urlencode }}" enctype="multipart/form-data">
         <label class="f"><span>{% if hasReport %}Replace with{% else %}Attach{% endif %} a PDF (up to 10 MB)</span><input name="report_pdf" type="file" accept="application/pdf,.pdf" required></label>
         <p style="margin-top:10px"><button class="btn sm ghost" type="submit">Upload</button></p>
       </form>
-      {% if hasReport %}
+      {% endif %}
+      {% if hasReport and cert.status == 'active' %}
       <form method="post" action="/admin/certificates/{{ cert.public_id }}/report?remove=1" data-confirm="Detach the instrument report from this report?" style="margin-top:8px">
         <input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm danger" type="submit">Detach</button>
       </form>

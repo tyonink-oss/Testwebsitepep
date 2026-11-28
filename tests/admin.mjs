@@ -146,7 +146,7 @@ try {
   // 2. the orders list: export, tiles, search (admin-09, admin-07, admin-14, admin-17)
   const csv = await adm.text('/admin/orders.csv');
   const csvLines = csv.trim().split('\r\n');
-  check('the CSV export has an "example" column', csvLines[0].endsWith(',samples,example'), csvLines[0]);
+  check('the CSV export has an "example" column', csvLines[0].endsWith(',samples,lab_numbers,addons,reports,example'), csvLines[0]);
   check('the example order is marked in the CSV, real orders are not', csvLines.find((l) => l.startsWith(ex.order_no)).endsWith(',yes') && csvLines.find((l) => l.startsWith(single)).endsWith(',no'));
   const onway = await newOrder('', 1), lab2 = await newOrder('', 1);
   await moves(onway, 'paid', 'in_transit'); await moves(lab2, 'paid', 'received', 'in_analysis');
@@ -304,7 +304,7 @@ try {
   const listRow = async (no) => ((await adm.text(`/admin/orders?q=${no}`)).match(/<div class="at-r">[\s\S]*?<span class="act">/) || [''])[0];
   check('rv-design-11: the orders list says "Report revoked" for it too', (await listRow(mailed)).includes('<span class="stt bad">Report revoked</span>') && (await listRow(turnReal)).includes('Report published'));
   check('rv-design-11: and so do its order page and the samples waiting for a report', (await adm.text(`/admin/orders/${mailed}`)).includes('<span class="stt bad" style="font-size:.8rem">Report revoked</span>')
-    && /<td class="mono"><a href="\/admin\/orders\/ORD-[A-Z0-9]{5}">ORD-[A-Z0-9]{5}<\/a><\/td><td><span class="stt bad">Report revoked<\/span><\/td>/.test(await adm.text('/admin/certificates')));
+    && /<td class="mono" data-l="Order"><a href="\/admin\/orders\/ORD-[A-Z0-9]{5}">ORD-[A-Z0-9]{5}<\/a><\/td><td class="st"><span class="stt bad">Report revoked<\/span><\/td>/.test(await adm.text('/admin/certificates')));
   check('rv-design-11: the revoked report names its order as "Report revoked"', (await adm.text(`/admin/certificates/${pub.id}`)).includes(`${mailed}</a><small>Report revoked</small>`));
   const counts = await one("SELECT COUNT(*) AS issued, SUM(status = 'revoked') AS revoked, SUM(status = 'active' AND is_public = 1) AS listed FROM certificates WHERE is_demo = 0");
   check('rv-design-11: the reports card is "Reports issued" and counts what its lines say', dash.includes('<h2>Reports issued</h2>') && !dash.includes('Published results')
@@ -420,10 +420,10 @@ try {
   await move(intake, 'received');
   const labNos = JSON.parse(await lab(`const { all } = require('./src/db'); console.log(JSON.stringify(all('SELECT s.id, s.sample_code, s.lab_no FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.order_no = ? ORDER BY s.id', ${q(intake)})));`));
   pageI = await adm.text(`/admin/orders/${intake}`);
-  check('rv-j-01: marking it received gives each sample its number, shown next to its code on the order page', labNos.every((x) => /^S-[2-9A-HJKMNP-Z]{6}$/.test(x.lab_no)) && labNos.every((x) => pageI.includes(`${x.sample_code} · <span title="Laboratory number, printed on the report as Sample no.">lab no. ${x.lab_no}</span>`)), JSON.stringify(labNos));
+  check('rv-j-01: marking it received gives each sample its number, shown next to its code on the order page', labNos.every((x) => /^S-[2-9A-HJKMNP-Z]{6}$/.test(x.lab_no)) && labNos.every((x) => pageI.includes(`${x.sample_code} · <span class="nowrap" title="Laboratory number, printed on the report as Sample no.">lab no. ${x.lab_no}</span>`)), JSON.stringify(labNos));
   const startPage = await adm.text(`/admin/certificates/new?sample=${labNos[1].id}`);
-  check('rv-j-01: the report-start page shows the sample code and the laboratory number', startPage.includes(`<dt>Sample code</dt><dd class="mono">${labNos[1].sample_code}<small>`) && startPage.includes(`<dt>Lab no.</dt><dd class="mono">${labNos[1].lab_no}<small>`));
-  check('rv-j-01: the samples waiting for a report show it too', (await adm.text('/admin/certificates')).includes(`${labNos[0].sample_code}<div class="sub" title="Laboratory number, printed on the report as Sample no.">lab no. ${labNos[0].lab_no}</div>`));
+  check('rv-j-01: the report-start page shows the sample code and the laboratory number', startPage.includes(`<dt>Sample code</dt><dd><span class="mono">${labNos[1].sample_code}</span><small>`) && startPage.includes(`<dt>Lab no.</dt><dd><span class="mono">${labNos[1].lab_no}</span><small>`));
+  check('rv-j-01: the samples waiting for a report show it too', (await adm.text('/admin/certificates')).includes(`${labNos[0].sample_code}<div class="sub nowrap" title="Laboratory number, printed on the report as Sample no.">lab no. ${labNos[0].lab_no}</div>`));
   const begun = await startReport(labNos[0].id);
   check('rv-j-01: the editor names it in its header, and its Task field starts with it', begun.html.includes(`${labNos[0].sample_code} · lab no. ${labNos[0].lab_no}`) && new RegExp(`name="task_no"[^>]*value="${labNos[0].lab_no}"|value="${labNos[0].lab_no}"[^>]*name="task_no"`).test(begun.html));
   // an order received before this version has no number yet: the order page gives it one
@@ -435,6 +435,104 @@ try {
   check('rv-j-01: an order received before numbers were given out gets one when its page is opened', /^S-[2-9A-HJKMNP-Z]{6}$/.test(olderNo) && pageI.includes(`lab no. ${olderNo}`), olderNo);
   // content-11: the editor speaks of the Report ID only
   check('content-11: the editor help text and its read-only field say "Report ID"', begun.html.includes('Anyone can verify the report with its Report ID.') && begun.html.includes('<span>Report ID <small>(made automatically)</small></span>') && !/Verification key/i.test(begun.html));
+
+  // ==== fourth round: work queues, history, export, revoked report page, next step, settings, editor, tables ====
+  // f4-11: the next step says who moved the order to "in transit"
+  const byLab = await newOrder('', 1), byCustomer = await newOrder('', 1);
+  await moves(byLab, 'paid', 'in_transit');
+  await move(byCustomer, 'paid');
+  await lab(`await require('./src/orders').setStatus(require('./src/db').get('SELECT id FROM orders WHERE order_no = ?', ${q(byCustomer)}).id, 'in_transit', { actor: 'customer', carrier: 'DHL', note: 'Marked as shipped by the customer' });`);
+  const nextText = async (no) => decode(((await adm.text(`/admin/orders/${no}`)).match(/id="next">\s*<div><b>[^<]*<\/b><span>([^<]*)<\/span>/) || [])[1] || '');
+  check('f4-11: an order the lab moved to "in transit" does not say the customer shipped it', (await nextText(byLab)) === 'The lab marked the order as in transit. Mark it as received when the sample arrives.', await nextText(byLab));
+  check('f4-11: an order the customer marked as shipped still says so, with the carrier', (await nextText(byCustomer)) === 'The customer marked the sample as shipped with DHL. Mark it as received when it arrives.', await nextText(byCustomer));
+
+  // an order with an add-on and a payment reference, through the lab to a report that is corrected, revoked, replaced and revoked again
+  const f4 = await lab(`const { get } = require('./src/db'); const o = require('./src/orders');
+    const test = get("SELECT * FROM tests WHERE slug = 'retatrutide'"); const addon = get("SELECT slug, name, price_cents FROM addons WHERE slug = 'endotoxin'");
+    const order = o.createOrder({ email: 'f4@example.test', notes: '', subtotal: test.price_cents + addon.price_cents, pay: { method: 'crypto', asset: 'USDT', amount: '123.45', address: 'T-test', network: 'TRC-20' },
+      lines: [{ test, addons: [addon], declared_amount: '10 mg', lot: '', manufacturer: '', line_cents: test.price_cents + addon.price_cents }] });
+    console.log(order.order_no);`);
+  await move(f4, 'paid', { reference: '0xF4TX' });
+  await moves(f4, 'received', 'analysis_complete');
+  const [f4Sample] = await sampleIds(f4);
+  const f4First = await publish((await startReport(f4Sample)).key);
+  const f4Fix = await publish(`revise-${f4First.id}`, { change_note: 'Purity re-integrated.' });
+  check('f4: the order is published and its report corrected', f4First.ok && f4Fix.ok && (await one('SELECT status FROM orders WHERE order_no = ?', f4)).status === 'certificate_issued');
+  const queues = async () => {
+    const d = await adm.text('/admin'), o = await adm.text('/admin/orders');
+    return {
+      badge: Number((d.match(/Orders<i title="Orders waiting for you">(\d+)<\/i>/) || [])[1] || 0),
+      open: Number((d.match(/<a class="kp" href="\/admin\/orders\?status=open"><div><b>(\d+)<\/b>/) || [])[1]),
+      due: Number((d.match(/<b>(\d+)<\/b><span>Report due<\/span>/) || [])[1]),
+      toWrite: Number((o.match(/<b>(\d+)<\/b><span>Reports to write<\/span>/) || [])[1]),
+      done: Number((o.match(/>Done<small>(\d+)<\/small>/) || [])[1]),
+    };
+  };
+  const listed = async (status) => (await adm.text(`/admin/orders?status=${status}`)).includes(`href="/admin/orders/${f4}"`);
+  const q0 = await queues();
+  const inDone = await listed('certificate_issued');
+  let r4 = await adm.post(`/admin/certificates/${f4First.id}/revoke`, { _csrf: csrf, reason: 'Sample mix-up at intake' });
+  const q1 = await queues();
+  check('f4-7: an order whose only report was revoked counts as work: nav badge, open orders, report due, reports to write', q1.badge === q0.badge + 1 && q1.open === q0.open + 1 && q1.due === q0.due + 1 && q1.toWrite === q0.toWrite + 1, `${JSON.stringify(q0)} -> ${JSON.stringify(q1)}`);
+  check('f4-7: it leaves "Done", and the filters behind the tiles list it', inDone && q1.done === q0.done - 1 && !(await listed('certificate_issued'))
+    && await listed('revoked') && await listed('reports') && await listed('open'), `${JSON.stringify(q1)}`);
+  check('f4-7: no extra tab crowds the tab row; the "revoked" filter is named as a filter', !(await adm.text('/admin/orders')).includes('>Report revoked<small>') && (await adm.text('/admin/orders?status=revoked')).includes('<span class="sr">Filter: </span>Report revoked<small>'));
+  const dash4 = await adm.text('/admin');
+  check('f4-7: "Report due" on the dashboard names the replacement and links to the reports to write', /<a href="\/admin\/orders\?status=reports" class="has"><b>\d+<\/b><span>Report due<\/span><small title="[^"]+">incl\. \d+ replacements?<\/small><\/a>/.test(dash4)
+    && (await adm.text('/admin/orders')).includes('<a class="go" href="/admin/orders?status=reports">Write now</a>'));
+  check('f4-7: the "Reports to write" filter is named in the tab row', (await adm.text('/admin/orders?status=reports')).includes('<span class="sr">Filter: </span>Reports to write<small>'));
+  // f4-14: the export says what the admin shows and carries the identifiers
+  const csv4 = (await adm.text('/admin/orders.csv')).trim().split('\r\n');
+  const head4 = csv4[0].split(','), row4 = csv4.find((l) => l.startsWith(f4)).split(',');
+  const col = (name) => row4[head4.indexOf(name)];
+  const f4Lab = (await one('SELECT s.lab_no FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.order_no = ?', f4)).lab_no;
+  check('f4-14: the CSV has lab_numbers, reports, addons and pay_reference columns', ['lab_numbers', 'reports', 'addons', 'pay_reference'].every((c) => head4.includes(c)), csv4[0]);
+  check('f4-14: a revoked order reads report_revoked, with its payment reference, laboratory number, add-on and report state', col('status') === 'report_revoked' && col('pay_reference') === '0xF4TX' && col('lab_numbers') === f4Lab
+    && col('addons') === 'Endotoxin (LAL)' && col('reports') === `${f4First.id}:revoked`, row4.join(','));
+  // f4-16: the page of the revoked report
+  let cert4 = await adm.text(`/admin/certificates/${f4First.id}`);
+  check('f4-16: the revocation reason ends with a full stop, as on the public page', /<div class="errors"><b>Revoked on [^<]+\.<\/b>Sample mix-up at intake\. /.test(cert4), (cert4.match(/<div class="errors">[\s\S]{0,200}/) || [''])[0]);
+  check('f4-16: no instrument report can be attached to or detached from a revoked report', !cert4.includes('name="report_pdf"') && !cert4.includes('report?remove=1') && cert4.includes('so its instrument report stays as it was'));
+  r4 = await adm.post(`/admin/certificates/${f4First.id}/report?remove=1`, { _csrf: csrf });
+  check('f4-16: the server refuses it too', flashOf(await adm.text(loc(r4))) === 'This report is revoked, so its instrument report can no longer be changed.');
+  check('f4-16: the revoked report offers to write its replacement', new RegExp(`<form class="inline" method="post" action="/admin/certificates/new"><input type="hidden" name="_csrf" value="[^"]+"><input type="hidden" name="sample" value="${f4Sample}"><button class="btn lime" type="submit" data-once>[\\s\\S]*?Write replacement</button>`).test(cert4));
+  const f4Second = await publish((await startReport(f4Sample)).key);
+  cert4 = await adm.text(`/admin/certificates/${f4First.id}`);
+  check('f4-16: once replaced, it links to the replacement instead', f4Second.ok && cert4.includes(`It was replaced by <a class="lnk" href="/admin/certificates/${f4Second.id}">${f4Second.id}</a>.`) && cert4.includes(`<a class="btn ghost" href="/admin/certificates/${f4Second.id}">`) && !cert4.includes('Write replacement'));
+  check('f4-7: with the replacement published the order is done again', JSON.stringify(await queues()) === JSON.stringify(q0), JSON.stringify(await queues()));
+  await adm.post(`/admin/certificates/${f4Second.id}/revoke`, { _csrf: csrf, reason: 'Wrong vial analysed' });
+  // f4-12: the order page lists every report and its history every report event
+  const page4 = await adm.text(`/admin/orders/${f4}`);
+  const hist4 = [...((page4.match(/<div class="log">[\s\S]*?<\/section>/) || [''])[0]).matchAll(/<div><i><\/i>([\s\S]*?)<time/g)].map((m) => decode(m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()));
+  const at = (t) => hist4.findIndex((h) => h === t);
+  check('f4-12: the admin history shows every report issued, corrected and revoked, newest first', at(`Report revoked ${f4Second.id} · Reason: Wrong vial analysed.`) === 0 && at(`Replacement report issued ${f4Second.id}`) === 1
+    && at(`Report revoked ${f4First.id} · Reason: Sample mix-up at intake.`) === 2 && at(`Report corrected ${f4First.id} · revision 2 · Purity re-integrated.`) === 3
+    && at(`Report issued ${f4First.id}`) > at('Report published All reports published') && hist4[hist4.length - 1] === 'Order placed', JSON.stringify(hist4));
+  check('f4-12: the sample lists both reports with their state, each linked', page4.includes(`· reports <a class="lnk nowrap" href="/admin/certificates/${f4First.id}">${f4First.id}</a> revoked, <a class="lnk nowrap" href="/admin/certificates/${f4Second.id}">${f4Second.id}</a> revoked</span>`)
+    && page4.includes(`<a class="lnk mono" href="/admin/certificates/${f4First.id}">`));
+
+  // f4-18: a settings field that is not accepted is marked where it is
+  const setPage = await adm.text('/admin/settings');
+  const values = Object.fromEntries([...setPage.matchAll(/<input name="(\w+)" type="(?:text|number|email)" value="([^"]*)"/g)].map((m) => [m[1], decode(m[2])]));
+  r4 = await adm.post('/admin/settings', { _csrf: csrf, ...values, contact_email: 'not-an-email' });
+  const bad4 = await r4.text();
+  check('f4-18: the invalid field has aria-invalid, its message next to it and the focus', r4.status === 422 && /<label class="f c6 bad"><span>Contact email<\/span>\s*<input name="contact_email" type="email" value="not-an-email"[^>]* aria-invalid="true" aria-describedby="err-contact_email" autofocus>\s*<span class="err" id="err-contact_email">Contact email is not a valid email address\.<\/span>/.test(bad4)
+    && (bad4.match(/aria-invalid="true"/g) || []).length === 1, (bad4.match(/<label class="f c6 bad">[\s\S]{0,400}/) || ['no bad field'])[0]);
+
+  // f4-13: a fresh draft shows no verdict yet
+  const fresh4 = await newOrder('', 1);
+  await moves(fresh4, 'paid', 'received');
+  const freshPage = (await startReport((await sampleIds(fresh4))[0])).html;
+  check('f4-13: the preview of a draft without results says "Pending", with no PASS and no outcome marks', freshPage.includes('<div class="pv pending">') && freshPage.includes('data-b="verdict_title">Pending</b>') && freshPage.includes('No results entered yet.')
+    && !/<span class="out">PASS<\/span>/.test(freshPage) && /<span class="wait">[\s\S]*?<span id="count">No results entered yet<\/span>/.test(freshPage));
+
+  // f4-8: every admin list turns into cards on a phone, with the state in its own cell
+  for (const url of ['/admin', '/admin/emails', '/admin/audit', '/admin/certificates', '/admin/tests', '/admin/tests/addons', '/admin/tests/categories', `/admin/orders/${f4}`, `/admin/certificates/${f4First.id}`, '/admin/security']) {
+    const html = await adm.text(url);
+    const tables = html.match(/<table class="tbl\b[^"]*"/g) || [];
+    check(`f4-8: the tables of ${url.replace(/ORD-\w+|VD-[\w-]+/, '…')} use the card layout on phones`, tables.length > 0 && tables.every((t) => /\bcards\b/.test(t)), tables.join(' '));
+  }
+  check('f4-8: the dashboard keeps the "Sample report" and "Revoked" marks in the state cell of its cards', /<td class="st">(<span class="tag bad">Revoked<\/span>|<span class="tag line">Sample report<\/span>)/.test(dash4));
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
 } finally {

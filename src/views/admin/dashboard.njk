@@ -12,7 +12,7 @@
   </div>
 
   <nav class="pipe" aria-label="Orders per stage">
-    {% for s in stages %}<a href="/admin/orders?status={{ s.status }}"{% if s.n %} class="has"{% endif %}><b>{{ s.n }}</b><span>{{ labels[s.status] }}</span></a>{% endfor %}
+    {% for s in stages %}<a href="/admin/orders?status={{ s.filter }}"{% if s.n %} class="has"{% endif %}><b>{{ s.n }}</b><span>{{ labels[s.status] }}</span>{% if s.replace %}<small title="A report was revoked and the sample needs a replacement">incl. {{ s.replace }} replacement{{ '' if s.replace == 1 else 's' }}</small>{% endif %}</a>{% endfor %}
   </nav>
 
   <div class="odet">
@@ -20,14 +20,14 @@
       <section class="sec flush">
         <header><h2>Recent orders</h2><a class="more" href="/admin/orders">All orders</a></header>
         {% if recent.length %}
-        <div class="scrollx"><table class="tbl">
+        <div class="scrollx"><table class="tbl cards">
           <thead><tr><th>Order</th><th>Placed</th><th>Status</th><th>Payment</th><th class="num">Total</th></tr></thead>
           <tbody>{% for o in recent %}<tr>
             <td class="mono nowrap"><a href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a>{% if o.is_demo %} <span class="tag line">Example</span>{% endif %}</td>
-            <td class="nowrap">{{ o.created_at | datetime }}</td>
-            <td>{{ m.status(o.status, labels, stt, o.status == 'certificate_issued' and o.n_revoked) }}</td>
-            <td class="mono">{{ o.pay_method }}{% if o.pay_asset %} · {{ o.pay_asset }}{% endif %}</td>
-            <td class="num mono">{{ o.total_cents | money }}</td>
+            <td class="nowrap" data-l="Placed">{{ o.created_at | datetime }}</td>
+            <td class="st">{{ m.status(o.status, labels, stt, o.status == 'certificate_issued' and o.n_revoked) }}</td>
+            <td class="mono" data-l="Payment">{{ o.pay_method }}{% if o.pay_asset %} · {{ o.pay_asset }}{% endif %}</td>
+            <td class="num mono" data-l="Total">{{ o.total_cents | money }}</td>
           </tr>{% endfor %}</tbody>
         </table></div>
         {% else %}<p class="pad muted">No orders yet.</p>{% endif %}
@@ -36,14 +36,14 @@
       <section class="sec flush">
         <header><h2>Latest reports</h2><a class="more" href="/admin/certificates">All reports</a></header>
         {% if latestCerts.length %}
-        <div class="scrollx"><table class="tbl">
+        <div class="scrollx"><table class="tbl cards">
           <thead><tr><th>Report</th><th>Sample</th><th>Published</th><th>Purity</th><th>State</th></tr></thead>
           <tbody>{% for c in latestCerts %}<tr>
             <td class="mono"><a href="/admin/certificates/{{ c.public_id }}">{{ c.public_id }}</a></td>
-            <td><b>{{ c.substance }}</b> {{ c.declared }}</td>
-            <td class="nowrap">{{ c.created_at | date }}</td>
-            <td class="mono">{% if c.purity != null %}{{ c.purity | fixed(2) }} %{% else %}—{% endif %}</td>
-            <td>{% if c.status == 'revoked' %}<span class="tag bad">Revoked</span>{% elif c.is_demo %}<span class="tag line">Sample report</span>{% else %}<span class="tag ok">Published</span>{% endif %}</td>
+            <td class="full"><b>{{ c.substance }}</b> {{ c.declared }}</td>
+            <td class="nowrap" data-l="Published">{{ c.created_at | date }}</td>
+            <td class="mono" data-l="Purity">{% if c.purity != null %}{{ c.purity | fixed(2) }} %{% else %}—{% endif %}</td>
+            <td class="st">{% if c.status == 'revoked' %}<span class="tag bad">Revoked</span>{% elif c.is_demo %}<span class="tag line">Sample report</span>{% else %}<span class="tag ok">Published</span>{% endif %}</td>
           </tr>{% endfor %}</tbody>
         </table></div>
         {% else %}<p class="pad muted">No reports yet.</p>{% endif %}

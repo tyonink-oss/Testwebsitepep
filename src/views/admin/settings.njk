@@ -19,7 +19,8 @@
         {% elif f.type == 'bool' %}
         <label class="check"><input type="checkbox" name="{{ f.key }}" value="1" {% if v[f.key] == '1' %}checked{% endif %}> {{ f.label }}</label>
         {% elif f.type == 'textarea' %}
-        <label class="f"><span>{{ f.label }}</span><textarea name="{{ f.key }}" rows="4" maxlength="{{ f.max }}">{{ v[f.key] }}</textarea>{% if f.hint %}<span class="help">{{ f.hint }}</span>{% endif %}</label>
+        {% set fe = fieldErrors[f.key] %}
+        <label class="f{% if fe %} bad{% endif %}"><span>{{ f.label }}</span><textarea name="{{ f.key }}" rows="4" maxlength="{{ f.max }}"{% if fe %} aria-invalid="true" aria-describedby="err-{{ f.key }}"{% if f.key == firstBad %} autofocus{% endif %}{% endif %}>{{ v[f.key] }}</textarea>{% if fe %}<span class="err" id="err-{{ f.key }}">{{ fe }}</span>{% endif %}{% if f.hint %}<span class="help">{{ f.hint }}</span>{% endif %}</label>
         {% elif f.type == 'secret' %}
         <div class="f c6"><label class="f"><span>{{ f.label }}</span>
           <input name="{{ f.key }}" type="password" value="" maxlength="{{ f.max }}" autocomplete="new-password" class="mono" placeholder="{% if stored[f.key] %}•••••••• stored · type to replace{% else %}not set{% endif %}"></label>
@@ -27,8 +28,10 @@
           {% if stored[f.key] and not env[f.key] %}<label class="check"><input type="checkbox" name="clear_{{ f.key }}" value="1"> Remove the stored value</label>{% endif %}
         </div>
         {% else %}
-        <label class="f {% if not f.wide %}c6{% endif %}"><span>{{ f.label }}</span>
-          <input name="{{ f.key }}" type="{% if f.type == 'number' %}number{% elif f.type == 'email' %}email{% else %}text{% endif %}" value="{{ v[f.key] }}" {% if f.type == 'number' %}min="{{ f.min }}" max="{{ f.max }}"{% else %}maxlength="{{ f.max }}"{% endif %} {% if f.mono %}class="mono"{% endif %} autocomplete="off" spellcheck="false">
+        {% set fe = fieldErrors[f.key] %}
+        <label class="f {% if not f.wide %}c6{% endif %}{% if fe %} bad{% endif %}"><span>{{ f.label }}</span>
+          <input name="{{ f.key }}" type="{% if f.type == 'number' %}number{% elif f.type == 'email' %}email{% else %}text{% endif %}" value="{{ v[f.key] }}" {% if f.type == 'number' %}min="{{ f.min }}" max="{{ f.max }}"{% else %}maxlength="{{ f.max }}"{% endif %} {% if f.mono %}class="mono"{% endif %} autocomplete="off" spellcheck="false"{% if fe %} aria-invalid="true" aria-describedby="err-{{ f.key }}"{% if f.key == firstBad %} autofocus{% endif %}{% endif %}>
+          {% if fe %}<span class="err" id="err-{{ f.key }}">{{ fe }}</span>{% endif %}
           {% if f.wallet %}<span class="help">{% if v[f.key].startsWith('REPLACE-IN-ADMIN') %}<b style="color:var(--red)">Placeholder.</b> {% endif %}Leave empty to not offer this asset. Check every character: payments to a wrong address cannot be recovered.</span>
           {% elif env[f.key] %}<span class="help">Supplied through the environment. A different value typed here takes over.</span>
           {% elif f.hint %}<span class="help">{{ f.hint }}</span>{% endif %}

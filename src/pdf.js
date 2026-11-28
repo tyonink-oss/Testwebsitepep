@@ -179,6 +179,7 @@ function drawQr(doc, text, x, y, size) {
 // Outcome marks: a pass is the light wash with accent text and a faint accent border, a fail is solid red,
 // "reported only" is grey.
 function outcomeBadge(doc, outcome, xRight, y) {
+  if (!outcome) return;                                 // a draft row without a result has no outcome yet
   const w = 33, h = 11.5, x = xRight - w;
   if (outcome === 'FAIL') doc.roundedRect(x, y, w, h, RADIUS.chip).fill(C.red);
   else if (outcome === 'PASS') {
@@ -232,6 +233,19 @@ function notice(doc, R, y) {
   return y + h + 8;
 }
 
+// The title breaks only between words and never inside its brackets: "Tirzepatide (100 mg/mL)" moves "(100 mg/mL)"
+// to the next line as a whole instead of leaving "(100 mg/" behind. Each line is set by hand and fits the width; a
+// single word or bracket wider than the line still wraps inside the room it has.
+function titleLines(doc, title, size, width) {
+  const lines = [];
+  for (const unit of String(title || '').match(/\([^()]*\)\S*|\S+/g) || []) {
+    const joined = lines.length ? `${lines[lines.length - 1]} ${unit}` : '';
+    if (joined && widthOf(doc, joined, { font: 'bold', size }) <= width) lines[lines.length - 1] = joined;
+    else lines.push(unit);
+  }
+  return lines.join('\n');
+}
+
 function titleStrip(doc, R, y, ctx) {
   // result strip, right
   const cells = [{ label: 'Result', value: R.verdict_title, box: true }];
@@ -254,9 +268,11 @@ function titleStrip(doc, R, y, ctx) {
   let cx = sx;
   for (const c of cells) {
     // a copy that is revoked or did not verify never shows a coloured verdict; the fill follows the rounded strip
-    if (c.box) doc.save().roundedRect(sx, sy, stripW, stripH, RADIUS.box).clip().rect(cx, sy, c.w, stripH).fill(R.state === 'invalid' || R.state === 'revoked' ? C.ink2 : R.overall === 'FAIL' ? C.red : C.accent).restore();
-    label(doc, c.label, cx + padX, sy + 9, { color: c.box ? C.onAccent : C.muted });
-    put(doc, c.value, cx + padX, sy + 19 + (c.box ? 0 : (13 - c.size) * 0.7), { font: 'bold', size: c.size, color: c.box ? C.white : C.ink });
+    // a draft without any result yet shows no verdict: the box stays grey and says "Pending"
+    const pending = c.box && R.overall === 'PENDING';
+    if (c.box) doc.save().roundedRect(sx, sy, stripW, stripH, RADIUS.box).clip().rect(cx, sy, c.w, stripH).fill(pending ? C.soft : R.state === 'invalid' || R.state === 'revoked' ? C.ink2 : R.overall === 'FAIL' ? C.red : C.accent).restore();
+    label(doc, c.label, cx + padX, sy + 9, { color: pending ? C.muted : c.box ? C.onAccent : C.muted });
+    put(doc, c.value, cx + padX, sy + 19 + (c.box ? 0 : (13 - c.size) * 0.7), { font: 'bold', size: c.size, color: pending ? C.ink2 : c.box ? C.white : C.ink });
     if (!c.box && cx > sx + cells[0].w + 0.5) vrule(doc, cx, sy, sy + stripH);
     cx += c.w;
   }
@@ -265,8 +281,8 @@ function titleStrip(doc, R, y, ctx) {
   // title and numbers, left
   const tw = FULL - stripW - 18;
   let size = 20;
-  while (size > 12 && measure(doc, R.title, { font: 'bold', size, width: tw, lineGap: 0 }) > size * 2.6) size -= 1;
-  const th = put(doc, R.title, M, sy + 1, { font: 'bold', size, width: tw, lineGap: 0 });
+  while (size > 12 && measure(doc, titleLines(doc, R.title, size, tw), { font: 'bold', size, width: tw, lineGap: 0 }) > size * 2.6) size -= 1;
+  const th = put(doc, titleLines(doc, R.title, size, tw), M, sy + 1, { font: 'bold', size, width: tw, lineGap: 0 });
   let ix = M;
   let iy = sy + 1 + th + 3, bottom = iy;
   const LINE = 11, lineGap = LINE - doc.font('mono').fontSize(7.6).currentLineHeight();

@@ -6,13 +6,13 @@
   {% include "admin/_tabs.njk" %}
   <div class="odet">
     <section class="sec flush">
-      <div class="scrollx"><table class="tbl">
+      <div class="scrollx"><table class="tbl cards">
         <thead><tr><th>Name</th><th>Slug</th><th class="num">Tests</th><th class="num">Sort</th><th></th></tr></thead>
         <tbody>{% for c in rows %}<tr {% if edit and edit.id == c.id %}class="current"{% endif %}>
           <td><a href="/admin/tests/categories/{{ c.id }}"><b>{{ c.name }}</b></a>{% if c.blurb %}<div class="sub">{{ c.blurb }}</div>{% endif %}</td>
-          <td class="mono">{{ c.slug }}</td>
-          <td class="num mono"><a href="/admin/tests?category={{ c.id }}">{{ c.n_tests }}</a></td>
-          <td class="num mono">{{ c.sort }}</td>
+          <td class="mono" data-l="Slug">{{ c.slug }}</td>
+          <td class="num mono" data-l="Tests"><a href="/admin/tests?category={{ c.id }}">{{ c.n_tests }}</a></td>
+          <td class="num mono" data-l="Sort">{{ c.sort }}</td>
           <td class="ract"><form method="post" action="/admin/tests/categories/{{ c.id }}/delete" data-confirm="Delete the category &quot;{{ c.name }}&quot;? {{ 'Its test stays' if c.n_tests == 1 else 'Its ' ~ c.n_tests ~ ' tests stay' }} in the catalog without a category."><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm danger" type="submit">Delete</button></form></td>
         </tr>{% else %}<tr><td colspan="5" class="muted">No categories yet.</td></tr>{% endfor %}</tbody>
       </table></div>
