@@ -17,7 +17,7 @@
       {% endif %}
         {% if t.kind == 'blind' %}
         <div class="mini m1"><small>Identity</small><b>What is it?</b>Matched against reference standards</div>
-        <div class="mini m2"><small>Quantity</small><b>How much is in it?</b>Quantified once identified</div>
+        {% if 'Quantity' in t.gets %}<div class="mini m2"><small>Quantity</small><b>How much is in it?</b>Quantified once identified</div>{% else %}<div class="mini m2"><small>Result</small><b>What is it called?</b>The compound named, no amount</div>{% endif %}
         <div class="mini m3"><small>Unexpected</small><b>Anything else?</b>Reported as well</div>
         {% elif t.kind == 'blend' %}
         <div class="mini m1"><small>Identity</small><b>Is every component there?</b>Each one confirmed by mass</div>
@@ -41,7 +41,7 @@
           <div class="trio">
             {% if t.kind == 'blind' %}
             <div><span class="ic">{{ icon('scan-search') }}</span><h4>Identification</h4><p>The sample is screened first. Nothing needs to be declared.</p></div>
-            <div><span class="ic">{{ icon('scale') }}</span><h4>Quantity</h4><p>What was found is quantified against reference standards.</p></div>
+            {% if 'Quantity' in t.gets %}<div><span class="ic">{{ icon('scale') }}</span><h4>Quantity</h4><p>What was found is quantified against reference standards.</p></div>{% else %}<div><span class="ic">{{ icon('fingerprint-pattern') }}</span><h4>Result</h4><p>The compound identified, without an amount.</p></div>{% endif %}
             <div><span class="ic">{{ icon('file-check') }}</span><h4>Signed report</h4><p>One report per sample, with a QR code anyone can check.</p></div>
             {% elif t.kind == 'blend' %}
             <div><span class="ic">{{ icon('fingerprint-pattern') }}</span><h4>Identity</h4><p>Each declared component is separated and confirmed by its mass.</p></div>
@@ -69,7 +69,7 @@
           {% if t.cas or t.formula or t.mol_weight %}
           <div><small>CAS</small><b>{{ t.cas or 'n/a' }}</b></div><div><small>Formula</small><b class="f"{% if t.formula %} title="{{ t.formula }}"{% endif %}>{{ (formulaHtml | safe) if formulaHtml else 'n/a' }}</b></div><div><small>Mol. weight</small><b>{% if t.mol_weight %}{{ t.mol_weight | fixed(2) }} Da{% else %}n/a{% endif %}</b></div>
           {% else %}
-          <div><small>Type</small><b>{{ 'Blind screening' if t.kind == 'blind' else ('Blend' if t.kind == 'blend' else 'Single compound') }}</b></div><div><small>Turnaround</small><b>{{ t.turnaround_days }} days</b></div><div><small>Report</small><b>Signed, with QR</b></div>
+          <div><small>Type</small><b>{{ 'Blind screening' if t.kind == 'blind' else ('Blend' if t.kind == 'blend' else 'Single compound') }}</b></div><div><small>Turnaround</small><b>{{ t.turnaround_days }} working days</b></div><div><small>Report</small><b>Signed, with QR</b></div>
           {% endif %}
         </div>
 
@@ -126,7 +126,7 @@
           {% if t.sample_requirement %}<li><b>What to send:</b> {{ t.sample_requirement }}</li>{% endif %}
           <li>After payment your order page shows the lab address and a code for each sample.</li>
           <li>Write the sample code on the vial or on the bag. No name is needed.</li>
-          <li>Pack it padded in a rigid box and use a tracked service.</li>
+          <li>Wrap it in padding, post it in a rigid box or a padded envelope, and use a tracked service.</li>
         </ul>
         <p style="margin-top:16px"><a class="link" href="/send-sample">How to send a sample {{ icon('arrow-up-right') }}</a></p>
         {% if example %}<div class="note" style="margin-top:18px">{{ icon('file-search') }}<span><b>Want to see the result first?</b> <a href="/verify/{{ example.public_id }}">Open {{ 'a sample report' if example.is_demo else 'a published report' }}</a>{% if example.is_demo %}. It is example data and marked as such.{% else %} for {{ example.substance }}.{% endif %}</span></div>{% endif %}

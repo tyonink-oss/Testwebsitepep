@@ -327,7 +327,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 // Ink on white, one accent for the button.
 const MAIL = { ink: '#0d0f0e', accent: '#3d8957', muted: '#6f736c', line: '#dfe1da' };
 function emailHtml(S, heading, paragraphs, action) {
-  const company = S.company_name ? [S.company_name, S.company_address, S.company_reg && `Reg. ${S.company_reg}`].filter(Boolean).map(esc).join(' · ') : 'Company details coming soon';
+  const company = esc(certs.companyLine(S));
   const body = paragraphs.map((t) => `<p style="margin:0 0 16px">${esc(t)}</p>`).join('');
   const button = action ? `<p style="margin:24px 0"><a href="${esc(action.url)}" style="display:inline-block;background:${MAIL.accent};color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:10px;font-weight:bold">${esc(action.label)}</a></p>
 <p style="margin:0 0 16px;color:${MAIL.muted};font-size:13px;word-break:break-all">If the button does not work, copy this address into your browser:<br>${esc(action.url)}</p>` : '';
@@ -337,12 +337,12 @@ function emailHtml(S, heading, paragraphs, action) {
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid ${MAIL.line};border-radius:10px">
 <tr><td style="padding:22px 32px;border-bottom:1px solid ${MAIL.line};font-size:18px;font-weight:bold;letter-spacing:-.02em;color:${MAIL.ink}">${esc(S.brand_name)}</td></tr>
 <tr><td style="padding:26px 32px 8px"><h1 style="margin:0 0 16px;font-size:22px;line-height:1.2;letter-spacing:-.02em;color:${MAIL.ink}">${esc(heading)}</h1>${body}${button}</td></tr>
-<tr><td style="padding:18px 32px 22px;border-top:1px solid ${MAIL.line};color:${MAIL.muted};font-size:12px;line-height:1.5">${esc(S.brand_name)} is an independent testing service. We sell no substances.<br>${company}</td></tr>
+<tr><td style="padding:18px 32px 22px;border-top:1px solid ${MAIL.line};color:${MAIL.muted};font-size:12px;line-height:1.5">${esc(S.brand_name)} is an independent testing laboratory. We do not sell, manufacture or distribute any compounds.<br>${company}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 function send(to, kind, subject, heading, paragraphs, action) {
   const S = settings();
-  const text = `${heading}\n\n${paragraphs.join('\n\n')}${action ? `\n\n${action.label}:\n${action.url}` : ''}\n\n${S.brand_name}\n`;
+  const text = `${heading}\n\n${paragraphs.join('\n\n')}${action ? `\n\n${action.label}:\n${action.url}` : ''}\n\n--\n${S.brand_name} · ${certs.companyLine(S)}\n`;
   // Not awaited by the caller on purpose: how long the mail server takes must not show in the response time.
   return mail.deliver({ to, subject: `${S.brand_name}: ${subject}`, html: emailHtml(S, heading, paragraphs, action), text, kind })
     .catch((e) => { console.error('[accounts] mail failed:', e.message); return null; });

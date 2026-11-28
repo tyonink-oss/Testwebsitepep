@@ -1,5 +1,6 @@
 {% extends "layout.njk" %}
 {% set mainClass = "inner" %}
+{% set metaDescription = "What the site stores about an order or an account, what it does not collect, and how to have your data removed." %}
 {% block main %}
 <div class="wrap">
   <div class="phead">
@@ -8,19 +9,21 @@
   </div>
   <div class="read prose">
     <h2>What is collected</h2>
-    <p>An order consists of the tests you chose, what you declared about each sample, and an order ID. An email address is stored only if you enter one. No name, no postal address and no account are required. If you create an account, it holds your email address and a password hash, and links your orders to it.</p>
+    <p>An order consists of the tests you chose, what you declared about each sample, the optional note for the lab, and an order ID. An email address is stored only if you enter one. If you mark the order as shipped, the carrier and tracking number you enter are stored, and that step is logged with your IP address. No name, no postal address and no account are required.</p>
+    <p>If you create an account, it holds your email address, an optional name and a password hash, and links your orders to it. If you switch on two-step sign-in, its secret and your recovery codes (stored as hashes) are kept with the account.</p>
+    <p>A message sent through the <a href="/contact">contact form</a> (name, email address, order ID and message) is kept in our outbox, like every email the site sends. To limit abuse, sign-ins, orders, lookups and contact messages are counted per IP address in memory; these counters are not stored and reset when the server restarts.</p>
     <h2>What is not collected</h2>
     <p>This site sets one cookie, which holds the contents of your order until checkout and, when you sign in, your session. There are no advertising cookies, no third-party analytics and no tracking pixels. Fonts, scripts and images are served from this site.</p>
     <h2>Payments</h2>
     <p>Card payments, when offered, are handled on Stripe's payment page; card numbers never reach this site. Crypto payments are matched by amount and carry no personal data from us.</p>
-    <h2>Certificates</h2>
-    <p>A certificate contains the sample facts and results, not who ordered it. It can be opened by anyone who has its ID and is listed publicly only when publication is chosen. The site counts how often a certificate is looked up; it does not record who looked.</p>
+    <h2>Reports</h2>
+    <p>A report contains the sample facts and results, not who ordered it. It can be opened by anyone who has its ID and is listed publicly only when publication is chosen. The site counts how often a report is looked up; it does not record who looked.</p>
     <h2>Parcels</h2>
     <p>The return address on your parcel is not recorded against your order.</p>
     <h2>Retention and your rights</h2>
-    <p>Order records are kept for as long as accounting rules require. You can ask for the email address on an order to be removed; use the <a href="/contact">contact form</a> and quote the order ID.</p>
+    <p>Order records are kept for as long as accounting rules require. You can ask for the email address on an order to be removed; use the <a href="/contact">contact form</a> and quote the order ID. You can delete your account yourself under <a href="/account/security#delete">Account &gt; Security</a>: this removes your name, email address and password, while your orders and reports stay reachable with their IDs.</p>
     <h2>Controller</h2>
-    <p>{% if S.company_name %}{{ S.company_name }}, {{ S.company_address }}.{% else %}Company details coming soon.{% endif %}</p>
+    <p>{% if S.company_name %}{{ company.line }}{% else %}Company details coming soon.{% endif %}</p>
   </div>
 </div>
 {% endblock %}

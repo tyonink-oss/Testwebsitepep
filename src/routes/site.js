@@ -121,7 +121,7 @@ router.get('/test/:slug', (req, res) => {
   const edit = line ? { index: i, declared_amount: line.amt || '', lot: line.lot || '', manufacturer: line.mfr || '', addons: line.a || [] } : null;
   const addons = store.listAddons();
   res.render('test', {
-    title: `${t.name} analysis`, t, addons, related, edit, metaDescription: t.summary,
+    title: t.kind === 'blind' || / (Test|Blend)$/.test(t.name) ? t.name : `${t.name} test`, t, addons, related, edit, metaDescription: t.summary,
     openMore: !!edit && addons.slice(5).some((a) => edit.addons.includes(a.slug)),   // a chosen add-on must not sit in the folded part
     formulaHtml: t.formula ? esc(t.formula).replace(/(\d+)/g, '<sub>$1</sub>') : '',
     example: exampleReport(t.name), coins: payments.methods().crypto, stats: store.liveStats(),
@@ -173,7 +173,7 @@ router.get('/results', (req, res) => {
 });
 
 // ---- content pages ------------------------------------------------------------------------
-const pages = { about: 'About', method: 'Method', 'send-sample': 'Send your sample', faq: 'Questions', terms: 'Terms of service', privacy: 'Privacy' };
+const pages = { about: 'About', method: 'The lab', 'send-sample': 'Send your sample', faq: 'Questions', terms: 'Terms of service', privacy: 'Privacy' };
 for (const [slug, title] of Object.entries(pages)) {
   router.get('/' + slug, (req, res) => res.render('pages/' + slug, { title, spec: certs.SPEC, addons: store.listAddons(), stats: store.liveStats(), example: slug === 'method' || slug === 'faq' ? exampleReport('') : null }));
 }

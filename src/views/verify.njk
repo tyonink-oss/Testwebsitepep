@@ -1,5 +1,6 @@
 {% extends "layout.njk" %}
 {% set mainClass = "inner" %}
+{% set metaDescription = "Check that a report is genuine: enter its report ID or scan its QR code, and its signature is checked against the laboratory's public key." %}
 {% block main %}
 {% set rows = latestPublicResults(6) %}
 <div class="wrap">

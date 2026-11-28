@@ -389,7 +389,7 @@ function sheetModel(data, { isSample } = {}) {
 }
 
 const LEGAL = (brand) => `Issued for research and analytical purposes only. ${brand} does not sell, manufacture or distribute any compounds. Results relate only to the sample as received.`;
-const companyLine = (S) => (S.company_name ? [S.company_name, S.company_address, S.company_reg && `Reg. ${S.company_reg}`, S.company_vat && `VAT ${S.company_vat}`].filter(Boolean).join(' · ') : 'Company details coming soon');
+const { companyLine } = require('./company');
 const verifyUrlOf = (id) => `${config.BASE_URL}/verify/${id}`;
 
 // The `report` object of the sheet partial and the PDF: the sheet model plus what surrounds the data

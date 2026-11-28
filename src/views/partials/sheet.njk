@@ -6,7 +6,7 @@
 <article class="sheet{% if report.state == 'invalid' or report.state == 'revoked' %} is-void{% endif %}" id="sheet">
   <header class="sh-head">
     <a class="sh-logo" href="/" aria-label="{{ report.brand }} home">{% include "partials/logo.njk" %}</a>
-    <div class="sh-doc"><span class="lbl">Certificate of analysis</span><span class="sh-no">{% for t in report.tags %}<span class="sflag{% if t.kind %} {{ t.kind }}{% endif %}">{{ t.text }}</span>{% endfor %}<b data-b="report_no">{{ report.report_no or 'Assigned on publish' }}</b></span></div>
+    <div class="sh-doc"><span class="lbl">Test report</span><span class="sh-no">{% for t in report.tags %}<span class="sflag{% if t.kind %} {{ t.kind }}{% endif %}">{{ t.text }}</span>{% endfor %}<b data-b="report_no">{{ report.report_no or 'Assigned on publish' }}</b></span></div>
   </header>
 
   <section class="sh-title">
@@ -51,7 +51,7 @@
       </dl>
       <div class="vkey">
         <span class="qr">{% if report.qrSvg %}{{ report.qrSvg | safe }}{% else %}<span class="qr-none" aria-hidden="true"></span>{% endif %}</span>
-        <div><span class="lbl">Verification key</span><b data-b="vkey">{{ report.vkey or 'Assigned on publish' }}</b><span class="sigok{% if not report.signature.ok %} {{ report.signature.kind }}{% endif %}">{{ icon(report.signature.icon) }}{{ report.signature.text }}</span><small>Check it at {{ report.verifyHost }}</small></div>
+        <div><span class="lbl">Report ID</span><b data-b="vkey">{{ report.vkey or 'Assigned on publish' }}</b><span class="sigok{% if not report.signature.ok %} {{ report.signature.kind }}{% endif %}">{{ icon(report.signature.icon) }}{{ report.signature.text }}</span><small>Check it at {{ report.verifyHost }}</small></div>
       </div>
     </aside>
   </div>

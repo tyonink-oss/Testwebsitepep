@@ -4,7 +4,7 @@ Paste the block below into GLM on the machine that already serves the site on po
 It leaves that instance alone and adds a second one for the `redesign` branch on port 8091.
 
 ```
-You are working on the machine that already serves the Daltonproof website on http://localhost:8090
+You are working on the machine that already serves the Vialidated website on http://localhost:8090
 from the `main` branch of https://github.com/tyonink-oss/Testwebsitepep.git, with a watcher that
 redeploys on every push. DO NOT change, stop or restart that instance, its directory, its watcher
 or anything listening on port 8090.
@@ -21,9 +21,9 @@ STEPS
 2. Check `node -v`. The app needs Node.js 22.13 or newer (it uses the built-in `node:sqlite`).
    Use the same Node installation as the 8090 instance.
 3. Make a separate checkout next to the existing one, never inside it:
-     git clone --branch redesign --single-branch https://github.com/tyonink-oss/Testwebsitepep.git ~/daltonproof-redesign
-     cd ~/daltonproof-redesign && npm ci
-4. Create ~/daltonproof-redesign/.env with exactly these lines (find <HOST> yourself: the Tailscale
+     git clone --branch redesign --single-branch https://github.com/tyonink-oss/Testwebsitepep.git ~/vialidated-redesign
+     cd ~/vialidated-redesign && npm ci
+4. Create ~/vialidated-redesign/.env with exactly these lines (find <HOST> yourself: the Tailscale
    name or IP of this machine from `tailscale status` / `tailscale ip -4`; use localhost if
    Tailscale is not installed):
      PORT=8091
@@ -35,12 +35,12 @@ STEPS
    new instance automatically has its own data, separate from the 8090 instance. Do not point
    DATA_DIR at the other instance's data.
 5. Start it so that it survives a logout and restarts after a crash:
-     cd ~/daltonproof-redesign && npm start
-   (`npm start` reads .env by itself.) Send its output to ~/daltonproof-redesign/server.log.
+     cd ~/vialidated-redesign && npm start
+   (`npm start` reads .env by itself.) Send its output to ~/vialidated-redesign/server.log.
 6. Add an updater for this checkout only. Every 30 seconds:
-     git -C ~/daltonproof-redesign fetch --quiet origin redesign
+     git -C ~/vialidated-redesign fetch --quiet origin redesign
      if the local HEAD differs from origin/redesign:
-        git -C ~/daltonproof-redesign reset --hard origin/redesign
+        git -C ~/vialidated-redesign reset --hard origin/redesign
         run `npm ci` only when package-lock.json changed in that update
         restart the 8091 instance
    `reset --hard` is safe here because this directory is deploy-only and `data/` and `.env` are
