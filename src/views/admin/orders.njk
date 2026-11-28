@@ -23,7 +23,7 @@
     <div class="at-h"><span>Order</span><span>Placed</span><span>Samples</span><span>Customer</span><span>Payment</span><span>Status</span><span style="text-align:right">Next step</span></div>
     {% for o in rows %}
     <div class="at-r">
-      <a class="id" href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a>
+      {% if o.is_demo %}<span class="id exid"><a href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a><span class="tag line">Example</span></span>{% else %}<a class="id" href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a>{% endif %}
       <span class="dt">{{ o.created_at | datetime | replace(' UTC', '') }}</span>
       <span class="what"><b>{{ o.what }}</b><small>{{ o.sub }}</small></span>
       <span class="who"><span>{{ o.who.main }}</span><small>{{ o.who.sub }}</small></span>

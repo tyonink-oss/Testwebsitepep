@@ -7,7 +7,7 @@
   <div class="phead" style="padding-bottom:18px">
     <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}{% if mine %}<a href="/account">My orders</a>{% else %}<a href="/track">Track an order</a>{% endif %}{{ icon('chevron-right') }}<span>{{ order.order_no }}</span></div>
     <div class="prow">
-      <div><h1>Order <span class="mono" style="font-size:.8em;letter-spacing:-.04em">{{ order.order_no }}</span></h1><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px;color:var(--ink-2)"><span class="sts {{ pill }}">{{ headline }}</span><span>Placed {{ order.created_at | date }} · {{ finished or summary }}</span></div></div>
+      <div><h1>Order <span class="mono" style="font-size:.8em;letter-spacing:-.04em">{{ order.order_no }}</span></h1><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px;color:var(--ink-2)"><span class="sts {{ pill }}">{{ headline }}</span>{% if isExample %}<span class="sampletag2">Example</span>{% endif %}<span>Placed {{ order.created_at | date }} · {{ finished or summary }}</span></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm line ghost" href="/order/{{ order.order_no }}" data-copy="{{ baseUrl }}/order/{{ order.order_no }}">{{ icon('copy') }}<span data-copy-label>Copy tracking link</span></a>{% if st == 'certificate_issued' %}<a class="btn sm line ghost" href="/tests">{{ icon('rotate-cw') }}Order again</a>{% else %}<a class="btn sm line ghost" href="/contact?order={{ order.order_no }}">{{ icon('life-buoy') }}Help</a>{% endif %}</div>
     </div>
   </div>
@@ -19,6 +19,7 @@
 
   <div class="ord">
     <div class="stack">
+      {% if isExample %}<div class="note warn exnote" role="note">{{ icon('info') }}<span><b>Example order: sample data that shows every step. Not a real customer order.</b> Nobody paid for it and no sample was sent. Its report is a sample report, marked as such on the page and in the PDF.</span></div>{% endif %}
       {% if justPlaced %}<div class="note warn" role="status">{{ icon('key-round') }}<span><b>Save your order ID: {{ order.order_no }}.</b> It is all you need to come back to this page{% if order.email %}; we also sent it to your email address{% endif %}. Bookmark the page or write the ID down.</span></div>{% endif %}
 
       {# ---- awaiting payment ---- #}
@@ -112,7 +113,7 @@
               {% for c in r.checks.slice(0, 5) %}<span class="rchip{% if not c.ok %} no{% endif %}">{{ icon('check' if c.ok else 'x') }}{{ c.test }}</span>{% endfor %}
               {% if r.checks.length > 5 %}<span class="rchip">+ {{ r.checks.length - 5 }} more in the report</span>{% endif %}
             </div>
-            <div class="acts"><a class="btn white" href="/verify/{{ r.public_id }}">Open report {{ icon('arrow-right') }}</a><a class="btn white" href="/verify/{{ r.public_id }}/certificate.pdf">{{ icon('download') }}PDF</a></div>
+            <div class="acts"><a class="btn white" href="/verify/{{ r.public_id }}">Open report {{ icon('arrow-right') }}</a><a class="btn white" href="/verify/{{ r.public_id }}/certificate.pdf?download=1" download>{{ icon('download') }}Download PDF</a></div>
           </div>
           <div class="qrbox"><div class="q"><img src="/verify/{{ r.public_id }}/qr.png" alt="QR code that opens report {{ r.public_id }}" width="172" height="172" loading="lazy"></div>{{ r.public_id }}</div>
         </div>

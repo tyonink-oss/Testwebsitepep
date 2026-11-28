@@ -12,6 +12,7 @@
   <div class="aacts">
     <a class="btn ghost" href="/verify/{{ cert.public_id }}" target="_blank" rel="noopener">{{ icon('external-link') }}Public page</a>
     <a class="btn ghost" href="/verify/{{ cert.public_id }}/certificate.pdf" target="_blank" rel="noopener">{{ icon('file-text') }}PDF</a>
+    <a class="btn ghost" href="/verify/{{ cert.public_id }}/certificate.pdf?download=1" download>{{ icon('download') }}Download PDF</a>
     <a class="btn ghost hide-m" href="/verify/{{ cert.public_id }}.json" target="_blank" rel="noopener">{{ icon('braces') }}JSON</a>
     {% if cert.status == 'active' %}<a class="btn lime" href="/admin/certificates/{{ cert.public_id }}/revise">{{ icon('pencil-line') }}{% if hasDraft %}Continue correction{% else %}Correct report{% endif %}</a>{% endif %}
   </div>

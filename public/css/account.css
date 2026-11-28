@@ -72,3 +72,10 @@
 @media (max-width: 620px) {
   .ac-tfa { grid-template-columns: minmax(0, 1fr); } .ac-qr { max-width: 220px; }
 }
+
+/* ---- report cards: the whole card opens the report, the PDF button downloads it ---- */
+.rcard.ac-rc { position: relative; }
+.ac-rca { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-top: 2px; }
+.ac-open { min-height: 44px; } .ac-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.ac-pdf { position: relative; z-index: 1; background: #fff; } .ac-pdf:hover .ico { transform: translateY(2px); }
+.rcard.ac-rc:focus-within { box-shadow: var(--shadow); }

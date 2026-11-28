@@ -71,6 +71,8 @@ router.post('/checkout', async (req, res, next) => {
 });
 
 // ---- tracking by order ID, no account -------------------------------------------------------
+// The tracking page links to the example order while one exists.
+router.use('/track', (req, res, next) => { res.locals.exampleOrderNo = orders.exampleOrderNo(); next(); });
 router.get('/track', (req, res) => {
   const raw = String(req.query.id || '').trim().slice(0, 20);
   if (!raw) return res.render('track', { title: 'Track an order' });
@@ -110,7 +112,7 @@ const EVENT = {
   analysis_complete: 'Analysis complete', certificate_issued: 'Report issued and signed', cancelled: 'Order cancelled', refunded: 'Order refunded',
 };
 // Notes the system writes by itself; anything else was typed by the laboratory for the customer.
-const AUTO_NOTES = new Set(['', 'Order placed', 'Marked as shipped by the customer', 'All certificates issued', 'All reports issued', 'Card payment']);
+const AUTO_NOTES = new Set(['', 'Order placed', 'Marked as shipped by the customer', 'All certificates issued', 'All reports issued', 'All reports published', 'Card payment']);
 const COIN = { BTC: '₿', USDT: '₮', USDC: '$' };
 const shortDay = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const shortTime = (iso) => `${shortDay(iso)} · ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
@@ -176,17 +178,21 @@ function orderView(order, req) {
     justPlaced: req.query.placed === '1', cancelledPay: req.query.cancelled === '1',
     canChoosePublic: !ended && order.status !== 'certificate_issued', anyReport: samples.some((s) => s.report),
     rateText: order.pay_rate && Number(order.pay_rate) > 0 ? `$${Number(order.pay_rate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '',
-    guest: !order.user_id && !req.user, mine: !!(req.user && order.user_id === req.user.id),
+    // the example order is nobody's to keep: it offers no account
+    guest: !order.user_id && !req.user && !order.is_demo, mine: !!(req.user && order.user_id === req.user.id),
+    isExample: !!order.is_demo,
     example: store.certificateRows({ publicOnly: true, limit: 40 }).find((r) => r.is_demo && r.status === 'active') || null,
   };
 }
 
 router.get('/order/:no', async (req, res, next) => {
   try {
+    // /order/example: a link that keeps working whatever number the example order has
+    if (/^example$/i.test(req.params.no)) { const ex = orders.exampleOrderNo(); return res.redirect(302, ex ? `/order/${ex}` : '/track'); }
     const no = orders.normalizeOrderNo(req.params.no);
     if (no && no !== req.params.no) return res.redirect(301, `/order/${no}`);
     let order = no ? get('SELECT * FROM orders WHERE order_no = ?', no) : null;
-    if (!order) return res.status(404).render('track', { title: 'Track an order', query: req.params.no, notFound: true });
+    if (!order) return res.status(404).render('track', { title: 'Track an order', query: req.params.no, notFound: true, exampleOrderNo: orders.exampleOrderNo() });
     if (req.query.session_id && order.pay_method === 'card') {
       try { order = await confirmStripe(order, String(req.query.session_id)); } catch (e) { console.error('[stripe] confirm failed:', e.message); }
     }

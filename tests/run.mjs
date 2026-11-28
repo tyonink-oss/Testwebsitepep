@@ -110,6 +110,30 @@ try {
   const lookup = await (await fetch(BASE + '/verify')).text();
   check('verify page lists the latest public results and marks sample records', lookup.includes(`/verify/${DEMO}`) && lookup.includes('class="smp"'));
 
+  // 1b. the example order: created on first boot with the sample reports, every step done, a signed sample report
+  const ex = JSON.parse(await lab(`const { get, all } = require('./src/db'); const o = get('SELECT * FROM orders WHERE is_demo = 1');
+    const c = o ? get('SELECT c.public_id, c.is_demo, c.is_public FROM certificates c JOIN order_samples s ON s.id = c.sample_id WHERE s.order_id = ?', o.id) : null;
+    console.log(JSON.stringify({ no: o ? o.order_no : '', status: o ? o.status : '', email: o ? o.email : '', amount: o ? o.pay_amount : '', events: o ? all('SELECT status, at FROM order_events WHERE order_id = ? ORDER BY id', o.id) : [],
+      mails: o ? all('SELECT kind, status, body_text FROM emails WHERE order_id = ? ORDER BY id', o.id) : [], cert: c, brand: require('./src/db').setting('brand_name') }));`));
+  check('first boot created the example order, complete with a report', /^ORD-[2-9A-Z]{5}$/.test(ex.no) && ex.status === 'certificate_issued' && !!ex.cert, JSON.stringify({ no: ex.no, status: ex.status }));
+  check('the example order went through all seven steps on dates in the past', ex.events.map((e) => e.status).join() === 'awaiting_payment,paid,in_transit,received,in_analysis,analysis_complete,certificate_issued'
+    && ex.events.every((e, i) => new Date(e.at) < new Date() && (i === 0 || e.at > ex.events[i - 1].at)), ex.events.map((e) => e.at).join(' '));
+  check('the example order is a guest order on a reserved address with an exact USDT amount', ex.email.endsWith('@example.com') && /^\d+\.\d{2}$/.test(ex.amount));
+  check('the example report is a sample report and stays out of the public results', ex.cert && ex.cert.is_demo === 1 && ex.cert.is_public === 0 && !(await (await fetch(`${BASE}/results`)).text()).includes(ex.cert.public_id));
+  check('the example order\'s emails are stored, never sent, and the report email links the PDF', ex.mails.length === 7 && ex.mails.every((m) => m.status === 'stored')
+    && ex.mails.some((m) => m.kind === 'certificate_issued' && m.body_text.includes(`/verify/${ex.cert.public_id}/certificate.pdf?download=1`)));
+  const exPage = await (await fetch(`${BASE}/order/${ex.no}`)).text();
+  check('the example order page says it is example data', exPage.includes('Example order: sample data that shows every step. Not a real customer order.'));
+  check('the example order page lists every step', ['Order placed', 'Payment confirmed', 'Marked as sent', 'Sample received at the lab', 'Analysis started', 'Analysis complete', 'Report issued and signed'].every((t) => exPage.includes(t))
+    && (exPage.match(/class="sp done"/g) || []).length === 6 && exPage.includes('Step 7 of 7'));
+  check('the example order page links its report and the PDF download', exPage.includes(`href="/verify/${ex.cert.public_id}"`) && exPage.includes(`href="/verify/${ex.cert.public_id}/certificate.pdf?download=1" download`));
+  check('the example order offers no account to keep it in', !exPage.includes(`/signup?order=${ex.no}`));
+  const trackPage = await (await fetch(`${BASE}/track`)).text();
+  const exLink = await fetch(`${BASE}/order/example`, { redirect: 'manual' });
+  check('the tracking page links to the example order, and /order/example finds it', trackPage.includes(`href="/order/${ex.no}"`) && trackPage.includes('See an example order') && exLink.status === 302 && exLink.headers.get('location') === `/order/${ex.no}`);
+  const exReport = await (await fetch(`${BASE}/verify/${ex.cert.public_id}`)).text();
+  check('the example report verifies and is marked as a sample report', exReport.includes('This report is genuine.') && exReport.includes('<span class="sflag">Sample report</span>') && exReport.includes('Private customer') && exReport.includes('Not stated by the client'));
+
   // 2. dead links: every internal href on the main pages resolves
   const seen = new Set();
   for (const u of ['/', '/tests', '/test/retatrutide', '/cart', '/track', '/verify', '/results', '/method', '/faq', '/about', '/send-sample', '/contact', '/terms', '/privacy', `/verify/${DEMO}`]) {
@@ -246,12 +270,63 @@ try {
     check('QR code printed in the PDF decodes to the verify address', !!hit && hit.data === want, hit ? hit.data : 'not found');
   }
 
+  // 9b. PDF downloads: a clear file name, attachment on request, HEAD and Content-Length
+  const brandFile = ex.brand.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  r = await fetch(`${BASE}/verify/${ex.cert.public_id}/certificate.pdf?download=1`);
+  const dlBody = Buffer.from(await r.arrayBuffer());
+  check('?download=1 answers as an attachment named <Brand>-report-<ID>.pdf', r.headers.get('content-type') === 'application/pdf'
+    && r.headers.get('content-disposition') === `attachment; filename="${brandFile}-report-${ex.cert.public_id}.pdf"`, r.headers.get('content-disposition'));
+  check('the PDF carries a Content-Length that matches the file', Number(r.headers.get('content-length')) === dlBody.length && dlBody.subarray(0, 5).toString() === '%PDF-', `${r.headers.get('content-length')} vs ${dlBody.length}`);
+  r = await fetch(`${BASE}/verify/${ex.cert.public_id}/certificate.pdf`, { method: 'HEAD' });
+  check('a HEAD request answers with the same headers and no body', r.status === 200 && r.headers.get('content-type') === 'application/pdf' && Number(r.headers.get('content-length')) > 20000
+    && r.headers.get('content-disposition') === `inline; filename="${brandFile}-report-${ex.cert.public_id}.pdf"` && (await r.arrayBuffer()).byteLength === 0);
+  const revName = async (q) => (await fetch(`${BASE}/verify/${certId}/certificate.pdf${q}`, { method: 'HEAD' })).headers.get('content-disposition');
+  check('a later revision adds -rev<N> to the name, revision 1 does not', (await revName('?download=1')) === `attachment; filename="${brandFile}-report-${certId}-rev2.pdf"` && (await revName('?rev=1')) === `inline; filename="${brandFile}-report-${certId}.pdf"`, await revName('?download=1'));
+  check('the PDF of a report that does not exist is 404', (await fetch(`${BASE}/verify/${PREFIX}-AAAAAA-AAAA/certificate.pdf`, { method: 'HEAD' })).status === 404);
+
   // 10. emails went out over SMTP at each step, only for the order that gave an address
   await sleep(600);
   const subjects = inbox.map((m) => (m.raw.match(/^Subject: (.*)$/m) || [])[1] || '');
   check('emails are delivered through SMTP', inbox.length >= 6, `${inbox.length} messages: ${subjects.join(' | ')}`);
   check('order confirmation, payment and report emails were sent', ['received', 'Payment confirmed', 'test report is ready'].every((k) => subjects.some((s) => s.includes(k))), subjects.join(' | '));
   check('every email went to the address on the order', inbox.every((m) => m.to.includes('customer@example.test')));
+
+  // 10b. purge removes the example order with its report; the dashboard button, the demo function and npm run demo bring it back
+  const adm = new Jar();
+  await adm.post('/admin/login', { email: ENV.ADMIN_EMAIL, password: ENV.ADMIN_PASSWORD });
+  let dash = await (await adm.get('/admin')).text();
+  const csrf = (dash.match(/name="_csrf" value="([^"]+)"/) || [])[1] || '';
+  check('the dashboard links the example order and offers no second one', dash.includes(`/admin/orders/${ex.no}`) && !dash.includes('action="/admin/samples/example-order"'));
+  const exAdmin = await (await adm.get(`/admin/orders/${ex.no}`)).text();
+  const adminList = await (await adm.get('/admin/orders')).text();
+  check('the admin marks the example order as such', exAdmin.includes('Example order: sample data that shows every step.') && /exid"><a href="\/admin\/orders\/ORD-[A-Z0-9]{5}">ORD-[A-Z0-9]{5}<\/a><span class="tag line">Example<\/span>/.test(adminList));
+  check('the admin report page offers the PDF and its download', (await (await adm.get(`/admin/certificates/${ex.cert.public_id}`)).text()).includes(`/verify/${ex.cert.public_id}/certificate.pdf?download=1" download`));
+  r = await adm.post('/admin/samples/purge', { _csrf: csrf });
+  const left = JSON.parse(await lab(`const { get } = require('./src/db'); const n = (s, ...p) => get(s, ...p).n;
+    console.log(JSON.stringify({ orders: n('SELECT COUNT(*) AS n FROM orders WHERE is_demo = 1'), demo: n('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1'),
+      samples: n("SELECT COUNT(*) AS n FROM order_samples WHERE sample_code LIKE ?", '${ex.no}-%'), events: n('SELECT COUNT(*) AS n FROM order_events WHERE order_id NOT IN (SELECT id FROM orders)'),
+      mails: n("SELECT COUNT(*) AS n FROM emails WHERE to_addr = ?", '${ex.email}'), real: n("SELECT COUNT(*) AS n FROM orders WHERE order_no = ?", '${orderNo}') }));`));
+  check('purge removes the example order with its samples, history, emails and report', r.status === 302 && left.orders === 0 && left.demo === 0 && left.samples === 0 && left.events === 0 && left.mails === 0 && left.real === 1, JSON.stringify(left));
+  check('after the purge the example order and its report are gone from the site', (await fetch(`${BASE}/order/${ex.no}`)).status === 404 && (await fetch(`${BASE}/verify/${ex.cert.public_id}`)).status === 404
+    && !(await (await fetch(`${BASE}/track`)).text()).includes('See an example order') && (await fetch(`${BASE}/order/example`, { redirect: 'manual' })).headers.get('location') === '/track');
+  dash = await (await adm.get('/admin')).text();
+  check('the dashboard then offers to add the example order', dash.includes('action="/admin/samples/example-order"') && dash.includes('Add the example order'));
+  r = await adm.post('/admin/samples/example-order', { _csrf: csrf });
+  const again = await lab(`console.log(require('./src/orders').exampleOrderNo());`);
+  check('the dashboard button adds it again and the audit log records it', r.status === 302 && r.headers.get('location') === `/admin/orders/${again}` && (await fetch(`${BASE}/order/${again}`)).status === 200
+    && (await lab(`console.log(require('./src/db').get("SELECT COUNT(*) AS n FROM audit WHERE action = 'samples.example_order'").n);`)) === '1');
+  r = await adm.post('/admin/samples/example-order', { _csrf: 'wrong' });
+  check('adding the example order needs the form token', r.status === 403);
+  const redo = JSON.parse(await lab(`const seed = require('./src/seed'); seed.purgeSampleData(); const a = seed.seedExampleOrder(); const b = seed.seedExampleOrder(); console.log(JSON.stringify({ a, b }));`));
+  const redoPage = redo.a ? await (await fetch(`${BASE}/order/${redo.a.orderNo}`)).text() : '';
+  check('the demo function recreates the example order once, complete with its report', !!redo.a && redo.b === null && redoPage.includes('Report issued and signed') && redoPage.includes(`/verify/${redo.a.publicId}/certificate.pdf?download=1`));
+  await lab(`require('./src/seed').purgeSampleData();`);
+  const demoScript = () => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'scripts/demo.js'], { cwd: ROOT, env: ENV, encoding: 'utf8' });
+  const made = demoScript(), kept = demoScript();
+  const madeNo = (made.stdout.match(/Example order (ORD-[A-Z0-9]{5}) created/) || [])[1] || '';
+  check('npm run demo adds the example order to an install without one, and only once', made.status === 0 && !!madeNo && (await fetch(`${BASE}/order/${madeNo}`)).status === 200
+    && kept.status === 0 && kept.stdout.includes('exists already'), made.stdout + made.stderr + kept.stdout);
+  check('the real order is untouched by all of this', (await (await fetch(`${BASE}/order/${orderNo}/status.json`)).json()).status === 'certificate_issued');
 
   // 11. admin is closed to visitors
   r = await fetch(`${BASE}/admin`, { redirect: 'manual' });

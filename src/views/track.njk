@@ -10,6 +10,7 @@
     {% if notFound %}<div class="note warn vmsg" id="tmsg" role="alert">{{ icon('circle-alert') }}<span><b>No order matches “{{ query }}”.</b> An order ID looks like ORD-XXXXX: five characters after the dash, never the letters I, L or O and never the digits 0 or 1. Capitals, spaces and the dash do not matter.</span></div>{% endif %}
     {% if error %}<div class="note warn vmsg" id="tmsg" role="alert">{{ icon('circle-alert') }}<span>{{ error }}</span></div>{% endif %}
     <div class="vhint"><span>{{ icon('user-round-x') }}No account needed</span><span>{{ icon('key-round') }}The order ID is all you need</span><span>{{ icon('eye-off') }}Shows no personal details</span></div>
+    {% if exampleOrderNo %}<p class="exlink"><a href="/order/{{ exampleOrderNo }}">{{ icon('route') }}See an example order</a><span>Sample data that shows every step, from payment to the signed report.</span></p>{% endif %}
   </div>
 
   <div class="three">

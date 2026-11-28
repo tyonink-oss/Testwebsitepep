@@ -187,7 +187,7 @@ it there and in the colour constants at the top of `src/pdf.js`, `src/mail.js` a
 the three logo files in `public/img/site/`.
 
 The photographs are listed in `images.md`. Replace a file in `public/img/site/` under the same name and the
-site uses the new one.
+site uses the new one. The link-preview image (`og.jpg`), the app icons and `public/site.webmanifest` are listed there too.
 
 `/preview` holds the clickable design mockups this build was made from. Delete `public/preview/` before
 opening the service.

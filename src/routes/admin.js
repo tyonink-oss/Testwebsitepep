@@ -200,16 +200,24 @@ router.post('/logout', (req, res) => {
 const OPEN_SQL = "status NOT IN ('cancelled','refunded','certificate_issued')";
 const LAB_STATUSES = ['received', 'in_analysis', 'analysis_complete'];
 
+// The example order is sample data: it never counts as revenue or towards the turnaround.
 function revenueSince(sinceIso) {
   return get(`SELECT COALESCE(SUM(o.total_cents), 0) AS cents, COUNT(*) AS n FROM orders o
     JOIN (SELECT order_id, MIN(at) AS at FROM order_events WHERE status = 'paid' GROUP BY order_id) p ON p.order_id = o.id
-    WHERE o.status NOT IN ('refunded','cancelled') AND p.at >= ?`, sinceIso);
+    WHERE o.status NOT IN ('refunded','cancelled') AND o.is_demo = 0 AND p.at >= ?`, sinceIso);
+}
+function realTurnaround() {
+  const d = get(`SELECT AVG(julianday(i.at) - julianday(r.at)) AS d FROM orders o
+    JOIN order_events r ON r.order_id = o.id AND r.status = 'received'
+    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued' WHERE o.is_demo = 0`).d;
+  return d ? Math.round(d * 10) / 10 : null;
 }
 function setupChecklist(S, a) {
   const m = payments.methods(S);
   const demo = get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n;
+  const exampleNo = orders.exampleOrderNo();
   return {
-    demo,
+    demo, exampleNo,
     items: [
       { ok: !!(S.company_name && S.company_address && S.contact_email), label: 'Company details', todo: 'Company name, address or contact email is missing. The public pages, reports and emails show "Company details coming soon" until they are filled in.', href: '/admin/settings#company' },
       { ok: !!S.lab_address, label: 'Laboratory shipping address', todo: 'Customers cannot be told where to send samples.', href: '/admin/settings#laboratory' },
@@ -217,7 +225,7 @@ function setupChecklist(S, a) {
       { ok: S.wallets_are_placeholders !== '1', label: 'Wallet addresses', todo: 'The wallet addresses are still placeholders. Payments sent to them are lost.', href: '/admin/settings#payments' },
       { ok: !!S.smtp_host, label: 'Outgoing mail (SMTP)', todo: 'SMTP is not configured. Messages are only stored in the outbox and never reach the customer.', href: '/admin/settings#mail' },
       { ok: !!a.totp_enabled, label: 'Two-factor sign-in', todo: 'The admin account is protected by a password only.', href: '/admin/security' },
-      { ok: demo === 0, label: 'Sample reports', todo: `${demo} sample report${demo === 1 ? ' is' : 's are'} still present. Remove them before real results are published.`, purge: true },
+      { ok: demo === 0, label: 'Sample reports', todo: `${demo} sample report${demo === 1 ? ' is' : 's are'} still present${exampleNo ? ', and the example order' : ''}. Remove them before real results are published.`, purge: true },
     ],
   };
 }
@@ -235,7 +243,7 @@ router.get('/', (req, res) => {
     open: get(`SELECT COUNT(*) AS n FROM orders WHERE ${OPEN_SQL}`).n,
     stages: ['awaiting_payment', 'paid', 'in_transit', 'received', 'in_analysis', 'analysis_complete'].map((s) => ({ status: s, n: byStatus[s] || 0 })),
     revenue: { today: revenueSince(dayStart), month: revenueSince(new Date(Date.now() - 30 * 86400000).toISOString()), all: revenueSince('') },
-    turnaround: live.turnaround, target: live.target,
+    turnaround: realTurnaround(), target: live.target,
     recent: all(`SELECT o.*, (SELECT COUNT(*) FROM order_samples WHERE order_id = o.id) AS n_samples FROM orders o ORDER BY o.id DESC LIMIT 8`),
     latestCerts: store.certificateRows({ limit: 6 }),
     realCerts: live.analysed,
@@ -246,13 +254,30 @@ router.get('/', (req, res) => {
 router.post('/samples/purge', (req, res, next) => {
   try {
     const files = all("SELECT lab_report_file AS f FROM certificates WHERE is_demo = 1 AND lab_report_file != ''").map((r) => r.f);
-    const n = seed.purgeSampleData();
+    const { reports: n, orders: o } = seed.purgeSampleData();
     for (const f of files) removeReportFile(f);
-    // corrections that were being drafted for a removed sample report go with it
-    for (const d of certs.drafts.list()) if (d.mode === 'revise' && !get('SELECT 1 AS x FROM certificates WHERE public_id = ?', d.public_id)) discardDraft(d);
-    log(req, 'samples.purge', 'certificate', '', `${n} sample reports removed`);
-    req.flash('ok', `${n} sample report${n === 1 ? '' : 's'} removed.`);
+    // corrections that were being drafted for a removed sample report go with it, and so do drafts for a sample of the example order
+    for (const d of certs.drafts.list()) {
+      if ((d.mode === 'revise' && !get('SELECT 1 AS x FROM certificates WHERE public_id = ?', d.public_id))
+        || (d.mode === 'order' && !get('SELECT 1 AS x FROM order_samples WHERE id = ?', d.sample_id))) discardDraft(d);
+    }
+    const what = `${n} sample report${n === 1 ? '' : 's'}${o ? ` and the example order` : ''}`;
+    log(req, 'samples.purge', 'certificate', '', `${what} removed`);
+    req.flash('ok', `${what.charAt(0).toUpperCase()}${what.slice(1)} removed.`);
     res.redirect(localPath(req.body.back, '/admin'));
+  } catch (e) { next(e); }
+});
+
+// Adds the example order (one order through every step, with a sample report) when there is none.
+router.post('/samples/example-order', (req, res, next) => {
+  try {
+    const existing = orders.exampleOrderNo();
+    if (existing) { req.flash('warn', `The example order ${existing} exists already.`); return res.redirect(`/admin/orders/${existing}`); }
+    const made = seed.seedExampleOrder();
+    if (!made) { req.flash('err', 'No example order was created: none of the tests it uses (semaglutide, tirzepatide, retatrutide, BPC-157) is active in the catalog.'); return res.redirect('/admin'); }
+    log(req, 'samples.example_order', 'order', made.orderNo, `Example order added, with sample report ${made.publicId}`);
+    req.flash('ok', `Example order ${made.orderNo} added, with sample report ${made.publicId}. Purge sample reports removes it again.`);
+    res.redirect(`/admin/orders/${made.orderNo}`);
   } catch (e) { next(e); }
 });
 

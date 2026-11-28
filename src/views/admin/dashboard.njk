@@ -23,7 +23,7 @@
         <div class="scrollx"><table class="tbl">
           <thead><tr><th>Order</th><th>Placed</th><th>Status</th><th>Payment</th><th class="num">Total</th></tr></thead>
           <tbody>{% for o in recent %}<tr>
-            <td class="mono"><a href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a></td>
+            <td class="mono nowrap"><a href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a>{% if o.is_demo %} <span class="tag line">Example</span>{% endif %}</td>
             <td class="nowrap">{{ o.created_at | datetime }}</td>
             <td>{{ m.status(o.status, labels, stt) }}</td>
             <td class="mono">{{ o.pay_method }}{% if o.pay_asset %} · {{ o.pay_asset }}{% endif %}</td>
@@ -60,7 +60,7 @@
             <div><b>{{ i.label }}</b>{% if not i.ok %}<p>{{ i.todo }}</p>{% endif %}<span class="sr">{% if i.ok %}done{% else %}needs attention{% endif %}</span></div>
             {% if not i.ok %}
               {% if i.purge %}
-              <form method="post" action="/admin/samples/purge" data-confirm="Remove all {{ check.demo }} sample reports? Their public pages stop working. This cannot be undone.">
+              <form method="post" action="/admin/samples/purge" data-confirm="Remove all {{ check.demo }} sample reports{% if check.exampleNo %} and the example order {{ check.exampleNo }}{% endif %}? Their public pages stop working. This cannot be undone.">
                 <input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm danger" type="submit">Remove</button>
               </form>
               {% else %}<a class="btn sm ghost" href="{{ i.href }}">Fix</a>{% endif %}
@@ -75,6 +75,16 @@
           <dt>Real reports</dt><dd>{{ realCerts }}</dd>
           <dt>Sample reports</dt><dd>{{ check.demo }}</dd>
         </dl>
+      </section>
+      <section class="sec" id="example">
+        <header><h2>Example order</h2>{% if check.exampleNo %}<span class="tag line">Example</span>{% endif %}</header>
+        {% if check.exampleNo %}
+        <p class="help">Order <a class="mono" href="/admin/orders/{{ check.exampleNo }}">{{ check.exampleNo }}</a> went through every step, from payment to a signed sample report. It is sample data, marked as such everywhere; “Remove” under Sample reports deletes it with them.</p>
+        <div class="exbtns"><a class="btn sm ghost" href="/admin/orders/{{ check.exampleNo }}">Open in admin</a><a class="btn sm ghost" href="/order/{{ check.exampleNo }}" target="_blank" rel="noopener">{{ icon('external-link') }}Customer view</a></div>
+        {% else %}
+        <p class="help">One order that goes through every step, from payment to a signed sample report, so the whole flow can be clicked through. It is marked as example data everywhere and removed with the sample reports.</p>
+        <form class="exbtns" method="post" action="/admin/samples/example-order"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm lime" type="submit" data-once>{{ icon('plus') }}Add the example order</button></form>
+        {% endif %}
       </section>
     </aside>
   </div>

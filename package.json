@@ -11,6 +11,7 @@
     "dev": "node --watch-path=src --watch-path=server.js --disable-warning=ExperimentalWarning server.js",
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "seed": "node --disable-warning=ExperimentalWarning scripts/seed.js",
+    "demo": "node --disable-warning=ExperimentalWarning scripts/demo.js",
     "test": "node --disable-warning=ExperimentalWarning tests/run.mjs && node --disable-warning=ExperimentalWarning tests/accounts.mjs",
     "test:site": "node --disable-warning=ExperimentalWarning tests/run.mjs",
     "test:accounts": "node --disable-warning=ExperimentalWarning tests/accounts.mjs"

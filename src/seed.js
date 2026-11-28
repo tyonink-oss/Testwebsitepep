@@ -5,6 +5,9 @@ const { slugify, mulberry32, seedFrom, hashPassword } = require('./util');
 const config = require('./config');
 const catalog = require('./catalog');
 const certs = require('./certs');
+const orders = require('./orders');
+const store = require('./store');
+const mail = require('./mail');
 
 const day = 86400000;
 const isoDay = (d) => d.toISOString().slice(0, 10);
@@ -117,6 +120,110 @@ function seedSampleCertificates() {
   return made;
 }
 
+// ---- the example order ----------------------------------------------------------------------
+// One guest order that went through every step, from payment to a signed report, so the whole flow can be
+// clicked through. It is created through the same functions as a real order (cart lines, createOrder, the
+// status moves, issueCertificate) with its dates spread over the two weeks before it is made. It is marked
+// is_demo on the order and on the report, its emails are stored in the outbox and never sent, and
+// "Purge sample reports" removes it with everything that belongs to it.
+const EXAMPLE = {
+  orderNo: 'ORD-EXAMP',
+  email: 'example@example.com',                    // reserved domain (RFC 2606): nothing can ever arrive there
+  slugs: ['semaglutide', 'tirzepatide', 'retatrutide', 'bpc-157'],
+  addons: ['heavy-metals', 'endotoxin'],
+  declared: '10 mg', lot: 'SG2410-07', purity: 99.31, content: 10.18, endotoxin: '0.06 EU/mg',
+  address: 'EXAMPLE-ORDER-NO-REAL-WALLET', carrier: 'Tracked mail', tracking: 'EXAMPLE-0001',
+  note: 'Example order: sample data that shows every step. Not a real customer order. "Remove" under Sample reports on the dashboard deletes it with the sample reports.',
+  actor: 'example data',
+};
+const exampleExists = () => !!get('SELECT 1 AS x FROM orders WHERE is_demo = 1 LIMIT 1');
+
+// The exact USDT amount, as the checkout asks for it (payments.quoteCrypto): the total lowered by 1 to 99
+// cents, a figure no open order uses. Drawn from a fixed seed, so a fresh install always shows the same one.
+function exampleQuote(totalCents) {
+  const start = 1 + Math.floor(mulberry32(seedFrom('example-order:amount'))() * 99);
+  for (let i = 0; i < 99; i++) {
+    const k = ((start + i - 1) % 99) + 1;
+    const amount = ((totalCents - k) / 100).toFixed(2);
+    if (totalCents - k > 0 && !get("SELECT 1 AS x FROM orders WHERE status = 'awaiting_payment' AND pay_method = 'crypto' AND pay_asset = 'USDT' AND pay_amount = ?", amount)) return { amount, adjustCents: -k };
+  }
+  return { amount: ((totalCents - 1) / 100).toFixed(2), adjustCents: -1 };
+}
+
+// Returns { orderNo, publicId }, or null when an example order exists already or no suitable test is in the catalog.
+function seedExampleOrder({ now: nowMs = Date.now() } = {}) {
+  if (exampleExists()) return null;
+  const test = EXAMPLE.slugs.map((slug) => get('SELECT * FROM tests WHERE slug = ? AND active = 1 AND mol_weight IS NOT NULL', slug)).find(Boolean);
+  if (!test) return null;
+  // the cart line exactly as the test page puts it in the session, priced from the catalog as it stands
+  const lines = store.cartLines([{ t: test.id, a: EXAMPLE.addons, amt: EXAMPLE.declared, lot: EXAMPLE.lot, mfr: '' }]);
+  if (!lines.length) return null;
+  const subtotal = store.subtotal(lines);
+  const quote = exampleQuote(subtotal);
+  // a realistic two weeks: placed 17 days ago, report issued 4 days ago
+  const at = (daysAgo, h, m) => { const d = new Date(nowMs - daysAgo * day); d.setUTCHours(h, m, 0, 0); return d.toISOString(); };
+  const T = { placed: at(17, 9, 42), paid: at(17, 11, 8), shipped: at(16, 14, 25), received: at(10, 10, 5), analysis: at(9, 8, 40), complete: at(5, 16, 20), issued: at(4, 11, 15) };
+
+  // Each step runs in its own transaction, as it does for a real order; a failure half-way removes the rest again.
+  try {
+    const order = orders.createOrder({
+      email: EXAMPLE.email, notes: '', lines, subtotal, orderNo: EXAMPLE.orderNo, isDemo: true, at: T.placed,
+      pay: { method: 'crypto', asset: 'USDT', amount: quote.amount, adjustCents: quote.adjustCents, rate: '1.00', address: EXAMPLE.address, network: setting('usdt_network') || 'TRC-20 (Tron)' },
+    });
+    run('UPDATE orders SET admin_note = ? WHERE id = ?', EXAMPLE.note, order.id);
+    mail.storeOrderEmail(order.id, 'placed', T.placed);
+    const step = (status, when, extra = {}) => { orders.applyStatus(order.id, status, { actor: EXAMPLE.actor, at: when, ...extra }); mail.storeOrderEmail(order.id, status, when); };
+    step('paid', T.paid, { reference: 'Example payment, no real transaction' });
+    step('in_transit', T.shipped, { carrier: EXAMPLE.carrier, tracking: EXAMPLE.tracking, note: 'Marked as shipped by the customer' });
+    step('received', T.received);
+    step('in_analysis', T.analysis);
+    step('analysis_complete', T.complete);
+
+    // The report: the editor's starting values for this sample, filled in as the laboratory would.
+    const sample = orders.samplesOf(order.id)[0];
+    const base = certs.reportDefaults(sample.id);
+    const values = {
+      Identity: `${test.name}, ${(test.mol_weight + 0.02).toFixed(1)} Da`, Purity: `${EXAMPLE.purity.toFixed(2)} %`, Content: `${EXAMPLE.content.toFixed(2)} mg`,
+      'Arsenic (As)': 'Not detected', 'Cadmium (Cd)': 'Not detected', 'Lead (Pb)': 'Not detected', 'Mercury (Hg)': 'Not detected', Endotoxin: EXAMPLE.endotoxin,
+    };
+    const rows = base.rows.map((r) => ({ ...r, result: values[r.test] || r.result || 'Not detected', outcome: 'PASS' }));
+    const peaks = certs.samplePeaks(test.name, EXAMPLE.purity, `example-order:${test.slug}`);
+    const minor = peaks.filter((p) => p.area_pct < 5).sort((a, b) => b.area_pct - a.area_pct)[0];
+    const brand = setting('brand_name') || config.BRAND_NAME;
+    const report = {
+      ...base, d_issued: T.issued.slice(0, 10),
+      sample: `${base.sample}, lyophilised powder`, description: VIAL, rows,
+      comments: `All results within specification.${minor ? ` Largest single impurity: ${minor.area_pct.toFixed(2)} % (${minor.name.charAt(0).toLowerCase()}${minor.name.slice(1)}).` : ''}`,
+      analyst: setting('report_released_by') || 'Laboratory analyst', analyst_role: `${brand} laboratory`,
+      hplc: certs.normaliseHplc({ peaks, seed: seedFrom(`example-order:${test.slug}:trace`) }),
+    };
+    const publicId = certs.issueCertificate({ sampleId: sample.id, report, isDemo: true, isPublic: false, issuedAt: T.issued, dates: { analysed_on: report.d_analysed } });
+    // the order completes as it does when the last report of an order is published
+    step('certificate_issued', T.issued, { note: 'All reports published' });
+    return { orderNo: order.order_no, publicId };
+  } catch (e) {
+    removeExampleOrders();
+    throw e;
+  }
+}
+
+// Removes every example order with its samples, status history, emails, report drafts and reports.
+// Payment details live on the order row itself, so they go with it. Returns the number of orders removed.
+function removeExampleOrders() {
+  return tx(() => {
+    const ids = all('SELECT id FROM orders WHERE is_demo = 1').map((o) => o.id);
+    if (!ids.length) return 0;
+    const inList = ids.map(() => '?').join(',');
+    const samples = all(`SELECT id FROM order_samples WHERE order_id IN (${inList})`, ...ids).map((s) => s.id);
+    for (const id of samples) certs.drafts.remove(`sample-${id}`);
+    run(`DELETE FROM cert_revisions WHERE certificate_id IN (SELECT c.id FROM certificates c JOIN order_samples s ON s.id = c.sample_id WHERE c.is_demo = 1 AND s.order_id IN (${inList}))`, ...ids);
+    run(`DELETE FROM certificates WHERE is_demo = 1 AND sample_id IN (SELECT id FROM order_samples WHERE order_id IN (${inList}))`, ...ids);
+    run(`DELETE FROM emails WHERE order_id IN (${inList})`, ...ids);
+    run(`DELETE FROM orders WHERE id IN (${inList})`, ...ids);            // samples and events go with it (ON DELETE CASCADE)
+    return ids.length;
+  });
+}
+
 function ensureAdmin(email, password) {
   if (!email || !password || get('SELECT 1 AS x FROM admin WHERE id = 1')) return false;
   run('INSERT INTO admin (id, email, pass_hash, created_at) VALUES (1, ?, ?, ?)', email.trim().toLowerCase(), hashPassword(password), now());
@@ -132,15 +239,26 @@ function placeholderWallets() {
   if (!get("SELECT value FROM settings WHERE key = 'btc_usd_rate' AND value != ''")) setSetting('btc_usd_rate', '100000');
 }
 
+// samples: the sample reports and the example order (SEED_SAMPLE_CERTIFICATES switches both).
 function seedAll({ samples = true, wallets = false } = {}) {
   seedCatalog();
   const made = samples ? seedSampleCertificates() : 0;
+  let example = null;
+  // the example order is a convenience: if it cannot be made, the site still starts (npm run demo can retry)
+  if (samples) { try { example = seedExampleOrder(); } catch (e) { console.error('[seed] the example order was not created:', e.message); } }
   if (wallets) placeholderWallets();
-  return { tests: get('SELECT COUNT(*) AS n FROM tests').n, addons: get('SELECT COUNT(*) AS n FROM addons').n, sampleCertificates: made };
+  return { tests: get('SELECT COUNT(*) AS n FROM tests').n, addons: get('SELECT COUNT(*) AS n FROM addons').n, sampleCertificates: made, exampleOrder: example ? example.orderNo : '' };
 }
 
-// Removes every sample certificate in one step, before real results are published.
+// Removes every sample certificate and the example order in one step, before real results are published.
+// Returns { reports, orders }: the number of sample reports and of example orders removed.
 function purgeSampleData() {
+  const reports = get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n;
+  const removedOrders = removeExampleOrders();
+  purgeSampleReports();
+  return { reports, orders: removedOrders };
+}
+function purgeSampleReports() {
   return tx(() => {
     const n = get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n;
     run('DELETE FROM cert_revisions WHERE certificate_id IN (SELECT id FROM certificates WHERE is_demo = 1)');
@@ -157,4 +275,4 @@ function purgeSampleData() {
   });
 }
 
-module.exports = { seedAll, seedCatalog, seedSampleCertificates, ensureAdmin, placeholderWallets, purgeSampleData };
+module.exports = { seedAll, seedCatalog, seedSampleCertificates, seedExampleOrder, exampleExists, removeExampleOrders, ensureAdmin, placeholderWallets, purgeSampleData, EXAMPLE_ORDER_NO: EXAMPLE.orderNo };

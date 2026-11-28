@@ -59,14 +59,31 @@ router.get('/verify/:id/qr.png', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-router.get('/verify/:id/certificate.pdf', (req, res) => {
+// The name a saved PDF gets: "<Brand>-report-<ID>.pdf", and "-rev<N>" for a later revision. The brand is the
+// one in the settings (BRAND_NAME until it is changed there), reduced to letters, digits and dashes.
+function pdfFileName(publicId, rev) {
+  const brand = String(setting('brand_name') || config.BRAND_NAME).normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'Lab';
+  return `${brand}-report-${publicId}${rev > 1 ? `-rev${rev}` : ''}.pdf`;
+}
+
+// ?download=1 asks the browser to save the file instead of showing it. The PDF is made in memory first, so the
+// response carries a Content-Length and a HEAD request answers with the same headers and no body.
+router.get('/verify/:id/certificate.pdf', (req, res, next) => {
   const c = certs.loadCertificate(req.params.id.toUpperCase());
   if (!c) return res.status(404).render('error', { title: 'Report not found', code: 404, message: 'No report exists with that ID.' });
   const rev = pickRevision(c, req.query.rev);
   if (!rev.data) return res.status(409).render('error', { title: 'Report not available', code: 409, message: 'The stored data of this report cannot be read, so no PDF can be made from it.' });
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `${req.query.download === '1' ? 'attachment' : 'inline'}; filename="${c.cert.public_id}-rev${rev.rev}.pdf"`);
-  certificatePdf({ rev, cert: c.cert, latest: c.current.rev }).pipe(res);
+  const doc = certificatePdf({ rev, cert: c.cert, latest: c.current.rev });
+  const chunks = [];
+  doc.on('data', (b) => chunks.push(b));
+  doc.on('error', next);
+  doc.on('end', () => {
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `${req.query.download === '1' ? 'attachment' : 'inline'}; filename="${pdfFileName(c.cert.public_id, rev.rev)}"`);
+    res.setHeader('Cache-Control', 'no-cache');
+    res.send(Buffer.concat(chunks));
+  });
 });
 
 // A file attached to the record by the laboratory (instrument report or raw data).

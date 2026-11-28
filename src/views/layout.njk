@@ -4,12 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% if title %}{{ title }} · {% endif %}{{ brand }}{% if not title %} · Independent lab testing for peptides, SARMs, steroids and more{% endif %}</title>
-<meta name="description" content="{{ metaDescription or 'Independent lab testing for peptides, SARMs, steroids and pharma compounds. Identity, purity and content, delivered as a signed report that anyone can verify.' }}">
+{% set metaDesc = metaDescription or 'Independent lab testing for peptides, SARMs, steroids and pharma compounds. Identity, purity and content, delivered as a signed report that anyone can verify.' %}
+<meta name="description" content="{{ metaDesc }}">
 {% if noindex %}<meta name="robots" content="noindex">{% endif %}
-<meta name="theme-color" content="#f4f5f2">
+<meta property="og:site_name" content="{{ brand }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ title or (brand + ' · Independent lab testing') }}">
+<meta property="og:description" content="{{ metaDesc }}">
+<meta property="og:url" content="{{ baseUrl }}{{ path }}">
+<meta property="og:image" content="{{ baseUrl }}/static/img/site/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ brand }}: See what's inside. Independent lab testing. Signed, verifiable reports.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f5f6f3">
 <link rel="icon" href="/static/img/site/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/static/img/site/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/static/img/site/apple-touch-icon.png">
+<link rel="manifest" href="/static/site.webmanifest">
 <link rel="preload" href="/fonts/geist-var/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/static/css/site.css?v=32">
+<link rel="stylesheet" href="/static/css/site.css?v=33">
 {% block head %}{% endblock %}
 <link rel="stylesheet" href="/static/css/theme.css?v=1">
 <script src="/static/js/site.js?v=31" defer></script>

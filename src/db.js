@@ -199,6 +199,7 @@ function addColumn(table, column, ddl) {
 }
 addColumn('orders', 'user_id', 'INTEGER');                              // set when the customer was signed in
 addColumn('orders', 'allow_public', 'INTEGER NOT NULL DEFAULT 0');      // customer agreed to list the result publicly
+addColumn('orders', 'is_demo', 'INTEGER NOT NULL DEFAULT 0');           // the example order: sample data, removed with the sample reports
 db.exec('CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)');
 // Customer accounts: email verification, a pending change of address, and two-factor bookkeeping.
 addColumn('users', 'email_verified', 'INTEGER NOT NULL DEFAULT 0');

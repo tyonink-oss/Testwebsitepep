@@ -20,6 +20,11 @@ function transport(S) {
 }
 const fromAddress = (S) => S.mail_from || (S.contact_email ? `${S.brand_name} <${S.contact_email}>` : `${S.brand_name} <no-reply@${config.DOMAIN || 'localhost'}>`);
 
+// The outbox entry of a message. `at` dates it; only the example order passes it.
+function record({ to, subject, html, text, kind, orderId = null }, status, error = '', at = '') {
+  const info = run('INSERT INTO emails (order_id, kind, to_addr, subject, html, body_text, status, error, created_at) VALUES (?,?,?,?,?,?,?,?,?)', orderId, kind, to, subject, html, text, status, error, at || now());
+  return { id: Number(info.lastInsertRowid), status, error };
+}
 async function deliver({ to, subject, html, text, kind, orderId = null, replyTo }) {
   const S = settings();
   let status = 'stored', error = '';
@@ -28,8 +33,7 @@ async function deliver({ to, subject, html, text, kind, orderId = null, replyTo 
     try { await t.sendMail({ from: fromAddress(S), to, subject, html, text, replyTo }); status = 'sent'; }
     catch (e) { status = 'failed'; error = String(e.message || e).slice(0, 500); console.error('[mail] send failed:', error); }
   }
-  const info = run('INSERT INTO emails (order_id, kind, to_addr, subject, html, body_text, status, error, created_at) VALUES (?,?,?,?,?,?,?,?,?)', orderId, kind, to, subject, html, text, status, error, now());
-  return { id: Number(info.lastInsertRowid), status, error };
+  return record({ to, subject, html, text, kind, orderId }, status, error);
 }
 
 // ---- layout: ink on white with one accent, table-based so every mail client renders it the same ----
@@ -50,8 +54,16 @@ function layout(S, heading, bodyHtml, preheader = '') {
 const p = (html) => `<p style="margin:0 0 16px">${html}</p>`;
 const mono = (s) => `<span style="font-family:${MONO};font-size:14px">${esc(s)}</span>`;
 const button = (href, label) => `<p style="margin:22px 0 24px"><a href="${esc(href)}" style="display:inline-block;background:${INK};color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:10px;font-family:${FONT};font-size:15px;font-weight:bold">${esc(label)}</a></p>`;
+// The report link and, next to it, the PDF as a direct download.
+const reportButtons = (id) => `<p style="margin:22px 0 24px"><a href="${esc(reportUrl(id))}" style="display:inline-block;background:${INK};color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:10px;font-family:${FONT};font-size:15px;font-weight:bold;margin:0 8px 8px 0">${esc(`Open report ${id}`)}</a><a href="${esc(pdfUrl(id))}" style="display:inline-block;background:#ffffff;color:${INK};text-decoration:none;padding:12px 20px;border:1px solid ${INK};border-radius:10px;font-family:${FONT};font-size:15px;font-weight:bold;margin:0 0 8px">Download PDF</a></p>`;
+// The example order says what it is at the top of every message it stores.
+const EXAMPLE_LINE = 'Example order: sample data that shows every step. Not a real customer order.';
+const exampleNote = (order) => (order && order.is_demo ? `<p style="margin:0 0 18px;padding:10px 14px;border:1px solid ${INK};border-radius:10px;font-size:13px;font-weight:bold">${esc(EXAMPLE_LINE)}</p>` : '');
+const exampleText = (order) => (order && order.is_demo ? `${EXAMPLE_LINE}\n\n` : '');
+const exampleSubject = (order, subject) => (order && order.is_demo ? `[Example] ${subject}` : subject);
 const kv = (rows) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-top:1px solid ${INK}">${rows.map(([k, v]) => `<tr><td style="padding:9px 12px 9px 0;border-bottom:1px solid ${LINE};color:${MUTED};font-size:13px;width:34%;vertical-align:top">${esc(k)}</td><td style="padding:9px 0;border-bottom:1px solid ${LINE};word-break:break-word">${v}</td></tr>`).join('')}</table>`;
 const reportUrl = (id) => `${config.BASE_URL}/verify/${id}`;
+const pdfUrl = (id) => `${reportUrl(id)}/certificate.pdf?download=1`;
 const site = () => config.BASE_URL.replace(/^https?:\/\//, '');
 
 function samplesTable(order, samples) {
@@ -146,9 +158,9 @@ function buildOrderEmail(order, kind) {
   } else if (kind === 'certificate_issued') {
     const done = samples.filter((s) => s.cert && s.cert.status === 'active');
     heading = many ? 'Your test reports are ready' : 'Your test report is ready';
-    const lead = `The test report${many ? 's' : ''} for order ${no} ${many ? 'have' : 'has'} been published. Each report is digitally signed and has its own verification key: anyone you share it with can check at ${site()}/verify that it is genuine. A PDF can be downloaded from the report page.`;
-    html = p(lead.replace(no, id)) + done.map((s) => button(reportUrl(s.cert.public_id), `Open report ${s.cert.public_id}`)).join('') + samplesTable(order, samples);
-    text = `${lead}\n\n${done.map((s) => `${s.test_name}: ${reportUrl(s.cert.public_id)}\nPDF: ${reportUrl(s.cert.public_id)}/certificate.pdf`).join('\n\n')}`;
+    const lead = `The test report${many ? 's' : ''} for order ${no} ${many ? 'have' : 'has'} been published. Each report is digitally signed and has its own verification key: anyone you share it with can check at ${site()}/verify that it is genuine. The PDF can be downloaded directly below.`;
+    html = p(lead.replace(no, id)) + done.map((s) => reportButtons(s.cert.public_id)).join('') + samplesTable(order, samples);
+    text = `${lead}\n\n${done.map((s) => `${s.test_name}: ${reportUrl(s.cert.public_id)}\nPDF: ${pdfUrl(s.cert.public_id)}`).join('\n\n')}`;
     cta = null;
   } else if (kind === 'refunded') {
     heading = 'Order refunded';
@@ -161,11 +173,11 @@ function buildOrderEmail(order, kind) {
     text = `Order ${no} has been cancelled and nothing is due. If you already sent a payment, reply to this message and we will trace it.`;
     cta = ['Open your order', url];
   }
-  const subject = SUBJECTS[kind](order);
+  const subject = exampleSubject(order, SUBJECTS[kind](order));
   return {
     subject,
-    html: layout(S, heading, html + (cta ? button(cta[1], cta[0]) : ''), subject),
-    text: `${heading}\n\n${text}\n\n${cta ? `${cta[0]}: ${cta[1]}` : `Your order: ${url}`}\n\n--\n${S.brand_name} · ${companyLine(S)}\n`,
+    html: layout(S, heading, exampleNote(order) + html + (cta ? button(cta[1], cta[0]) : ''), subject),
+    text: `${heading}\n\n${exampleText(order)}${text}\n\n${cta ? `${cta[0]}: ${cta[1]}` : `Your order: ${url}`}\n\n--\n${S.brand_name} · ${companyLine(S)}\n`,
   };
 }
 
@@ -178,14 +190,14 @@ async function sendReportEmail(orderId, publicId, { revised = false, note = '' }
   const what = sample ? `${sample.test_name} (sample ${sample.sample_code})` : 'your sample';
   const url = reportUrl(publicId);
   const heading = revised ? 'Your test report was corrected' : 'A test report is ready';
-  const subject = revised ? `${order.order_no}: report ${publicId} was corrected` : `${order.order_no}: the report for ${sample ? sample.test_name : 'your sample'} is ready`;
+  const subject = exampleSubject(order, revised ? `${order.order_no}: report ${publicId} was corrected` : `${order.order_no}: the report for ${sample ? sample.test_name : 'your sample'} is ready`);
   const lead = revised
     ? `The test report for ${what} of order ${order.order_no} has been corrected. The earlier version stays on record; the report page shows the current revision and what was changed.${note ? ` Correction: ${note}` : ''}`
     : `The test report for ${what} of order ${order.order_no} has been published. It is digitally signed: anyone you share it with can check at ${site()}/verify that it is genuine. The reports for the other samples of this order follow as they are completed.`;
   return deliver({
     to: order.email, subject, kind: revised ? 'report_revised' : 'report_ready', orderId: order.id,
-    html: layout(S, heading, p(esc(lead)) + kv([['Report', mono(publicId)], ['Order', mono(order.order_no)]]) + button(url, `Open report ${publicId}`), subject),
-    text: `${heading}\n\n${lead}\n\nReport: ${url}\nPDF: ${url}/certificate.pdf\nYour order: ${config.BASE_URL}/order/${order.order_no}\n\n--\n${S.brand_name} · ${companyLine(S)}\n`,
+    html: layout(S, heading, exampleNote(order) + p(esc(lead)) + kv([['Report', mono(publicId)], ['Order', mono(order.order_no)]]) + reportButtons(publicId), subject),
+    text: `${heading}\n\n${exampleText(order)}${lead}\n\nReport: ${url}\nPDF: ${pdfUrl(publicId)}\nYour order: ${config.BASE_URL}/order/${order.order_no}\n\n--\n${S.brand_name} · ${companyLine(S)}\n`,
   });
 }
 
@@ -194,6 +206,14 @@ async function sendOrderEmail(orderId, kind) {
   if (!order || !order.email || !SUBJECTS[kind]) return null;
   const m = buildOrderEmail(order, kind);
   return deliver({ to: order.email, subject: m.subject, html: m.html, text: m.text, kind, orderId: order.id });
+}
+
+// The same message, written to the outbox only and never sent: the emails of the example order, dated `at`.
+function storeOrderEmail(orderId, kind, at = '') {
+  const order = get('SELECT * FROM orders WHERE id = ?', orderId);
+  if (!order || !order.email || !SUBJECTS[kind]) return null;
+  const m = buildOrderEmail(order, kind);
+  return record({ to: order.email, subject: m.subject, html: m.html, text: m.text, kind, orderId: order.id }, 'stored', '', at);
 }
 
 async function sendContact(form) {
@@ -215,4 +235,4 @@ async function resend(emailId) {
   return deliver({ to: e.to_addr, subject: e.subject, html: e.html, text: e.body_text, kind: e.kind, orderId: e.order_id });
 }
 
-module.exports = { sendOrderEmail, sendReportEmail, sendContact, sendTest, resend, deliver, buildOrderEmail, ORDER_EMAIL_KINDS: Object.keys(SUBJECTS) };
+module.exports = { sendOrderEmail, storeOrderEmail, sendReportEmail, sendContact, sendTest, resend, deliver, buildOrderEmail, ORDER_EMAIL_KINDS: Object.keys(SUBJECTS) };

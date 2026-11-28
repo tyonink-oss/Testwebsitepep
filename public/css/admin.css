@@ -173,3 +173,9 @@ pre.pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family
   .jump { overflow-x: auto; flex-wrap: nowrap; } .jump a { flex: none; }
 }
 @media (max-width: 1180px) { .confirm.detail aside { order: 0; } }
+
+/* example order: its tag in the order list and its panel on the dashboard */
+.at-r .exid { display: grid; justify-items: start; gap: 4px; } .at-r .exid .tag { font-family: var(--sans); font-size: .68rem; padding: 2px 6px; }
+.exbtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; } .sec .exbtns + .help, .sec .help + .exbtns { margin-top: 12px; }
+.sec .help a.mono { font-size: .78rem; }
+.tbl td.mono .tag { font-family: var(--sans); margin-left: 4px; }
