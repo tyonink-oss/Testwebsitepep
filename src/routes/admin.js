@@ -21,8 +21,9 @@ const router = express.Router();
 
 // ---- small helpers ------------------------------------------------------------------------
 const SESSION_MS = 12 * 60 * 60 * 1000;
-const clean = (v, n = 200) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
-const text = (v, n = 4000) => String(v ?? '').replace(/\r\n?/g, '\n').trim().slice(0, n);
+// Only a string is read as text; anything else (a list, or an object built from a crafted field name) reads as empty.
+const clean = (v, n = 200) => (typeof v === 'string' ? v : '').trim().replace(/\s+/g, ' ').slice(0, n);
+const text = (v, n = 4000) => (typeof v === 'string' ? v : '').replace(/\r\n?/g, '\n').trim().slice(0, n);
 const int = (v, d = 0) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; };
 const today = () => now().slice(0, 10);
 function safeEqual(a, b) {
@@ -774,9 +775,10 @@ const REPORT_NAME = /^[a-f0-9]{32}\.pdf$/;
 const MAX_TRACE_POINTS = 5000;
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 2, fields: 700, fieldSize: 2 * 1024 * 1024 } });
-// Multer runs after the session and CSRF checks (the token travels in the query string for multipart forms).
+// Multer runs after the session and CSRF checks (the token travels in the query string for multipart forms). Its
+// fields pass the same filter as every other form (src/util.js stringFields): strings and lists of strings only.
 const withUpload = (mw) => (req, res, next) => mw(req, res, (err) => {
-  if (!err) return next();
+  if (!err) { util.stringFields(req.body); return next(); }
   const big = err.code === 'LIMIT_FILE_SIZE' || err.code === 'LIMIT_FIELD_VALUE';
   const why = err.code === 'LIMIT_FILE_SIZE' ? 'The file is larger than 10 MB.' : err.code === 'LIMIT_FIELD_VALUE' ? 'The pasted text is too large.' : 'The upload could not be read.';
   if (req.query.ajax === '1') return res.status(big ? 413 : 400).json({ ok: false, errors: [why] });

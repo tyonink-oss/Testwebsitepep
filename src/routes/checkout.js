@@ -335,4 +335,5 @@ async function stripeWebhook(req, res) {
   res.json({ received: true });
 }
 
-module.exports = { router, stripeWebhook, turnaroundOfLines };
+// orderMisses is shared with the other routes that resolve an order ID (src/routes/account.js).
+module.exports = { router, stripeWebhook, turnaroundOfLines, orderMisses };

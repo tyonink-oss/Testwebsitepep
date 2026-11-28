@@ -41,7 +41,10 @@ app.use((req, res, next) => {
 
 // ---- static -------------------------------------------------------------------------------
 const staticOpts = { maxAge: config.IS_PROD ? '7d' : 0, index: false };
-app.use('/static', express.static(path.join(__dirname, 'public'), staticOpts));
+const servePublic = express.static(path.join(__dirname, 'public'), staticOpts);
+// public/preview (the design mockups) is never served as plain static files, however the path is spelled.
+const inPreview = (p) => { try { p = decodeURIComponent(p); } catch { return true; } return /^\/preview(\/|$)/i.test(path.posix.normalize(p.replace(/\\/g, '/'))); };
+app.use('/static', (req, res, next) => (inPreview(req.path) ? next() : servePublic(req, res, next)));
 app.use('/media/site', express.static(path.join(config.DATA_DIR, 'uploads', 'site'), staticOpts));
 const fontDir = path.join(__dirname, 'node_modules', '@fontsource');
 app.use('/fonts/geist-var', express.static(path.join(__dirname, 'node_modules', '@fontsource-variable', 'geist', 'files'), { maxAge: '365d', immutable: true, index: false }));
@@ -49,8 +52,9 @@ app.use('/fonts/archivo-var', express.static(path.join(__dirname, 'node_modules'
 for (const pkg of ['doto', 'geist-sans', 'geist-mono']) {
   app.use(`/fonts/${pkg}`, express.static(path.join(fontDir, pkg, 'files'), { maxAge: '365d', immutable: true, index: false }));
 }
-// Design prototypes of the redesign directions (static, self-contained). Made-up figures: kept out of search engines.
-app.use('/preview', (req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); next(); }, express.static(path.join(__dirname, 'public', 'preview'), { index: 'index.html', maxAge: 0 }));
+// Design prototypes of the redesign directions (static, self-contained). Made-up figures: kept out of search engines,
+// and not served at all in production (NODE_ENV=production), where /preview answers 404.
+if (!config.IS_PROD) app.use('/preview', (req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); next(); }, express.static(path.join(__dirname, 'public', 'preview'), { index: 'index.html', maxAge: 0 }));
 app.get('/healthz', (req, res) => res.type('text/plain').send('ok'));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/static/img/site/favicon.svg'));
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nDisallow: /track?\nDisallow: /account\nDisallow: /signin\nDisallow: /signup\nDisallow: /forgot\nDisallow: /reset/\nDisallow: /preview\nSitemap: ${config.BASE_URL}/sitemap.xml\n`));
@@ -59,18 +63,9 @@ app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\
 app.post('/webhooks/stripe', express.raw({ type: 'application/json', limit: '1mb' }), (req, res, next) => require('./src/routes/checkout').stripeWebhook(req, res, next));
 
 app.use(express.urlencoded({ extended: true, limit: '400kb' }));
-// A form field is a string, or a list of strings for a repeated name. Anything else qs can build from a crafted
-// body (an object such as message[toString]=1, which makes String() throw) is dropped and reads as an empty field.
-const PROTO_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
-app.use((req, res, next) => {
-  if (req.body && typeof req.body === 'object') {
-    for (const k of Object.keys(req.body)) {
-      const v = req.body[k];
-      if (PROTO_KEYS.has(k) || !(typeof v === 'string' || (Array.isArray(v) && v.every((x) => typeof x === 'string')))) delete req.body[k];
-    }
-  }
-  next();
-});
+// A form field is a string, or a list of strings for a repeated name; anything else is dropped (src/util.js).
+// The admin's multipart forms get the same filter after multer.
+app.use((req, res, next) => { util.stringFields(req.body); next(); });
 
 // ---- sessions -----------------------------------------------------------------------------
 // The cookie carries only a random session ID with its signature; the data lives in the sessions table, under
@@ -83,7 +78,17 @@ const TOUCH_MS = 60 * 60 * 1000;                           // a visit extends th
 const cookieFor = (id) => `${COOKIE}=${encodeURIComponent(util.signValue(id))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_IDLE_MS / 1000}${SECURE ? '; Secure' : ''}`;
 const clearCookie = `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${SECURE ? '; Secure' : ''}`;
 const sessionKey = (id) => util.sha256(`session:${id}`);
-const newSessions = util.rateLimiter(300, 10 * 60 * 1000); // new rows per connection, so a script cannot fill the disk
+// New rows per connection, so a script cannot fill the disk. High enough for many guests behind one address (an
+// office, a carrier's NAT); a guest who arrives after it is used up is told so (see /cart/add below), not dropped.
+const NEW_SESSIONS_MAX = 1000;
+const newSessions = util.rateLimiter(NEW_SESSIONS_MAX, 10 * 60 * 1000);
+let newSessionsWarned = 0;
+function sessionsFull() {                                  // logged once per window; the address itself is not logged
+  if (Date.now() - newSessionsWarned < 10 * 60 * 1000) return;
+  newSessionsWarned = Date.now();
+  console.warn(`[sessions] A connection started ${NEW_SESSIONS_MAX} sessions in 10 minutes; new visitors from it get none for now.`);
+}
+const newSessionAllowed = (ip) => newSessions(ip) || (sessionsFull(), false);
 function loadSession(id) {
   if (!/^[A-Za-z0-9_-]{32}$/.test(id)) return null;
   const row = get('SELECT data, updated_at, expires_at FROM sessions WHERE id = ?', sessionKey(id));
@@ -119,6 +124,9 @@ app.use((req, res, next) => {
   req.regenerateSession = () => { if (id) ended = id; id = ''; moved = true; before = null; };
   // Signing out: the row is deleted; whatever is set afterwards (the flash message) starts a new session.
   req.destroySession = () => { if (id) ended = id; id = ''; moved = false; req.session = {}; before = '{}'; };
+  // Whether what this request stores can be kept: false only for a visitor without a session while this connection
+  // has used up its new sessions.
+  req.canKeepSession = () => !!id || moved || !newSessions.blocked(req.ip) || (sessionsFull(), false);
   const writeHead = res.writeHead;
   res.writeHead = function patched(...args) {
     if (ended) { dropSession(ended); ended = ''; }
@@ -128,7 +136,7 @@ app.use((req, res, next) => {
       if (id) { dropSession(id); id = ''; }                // nothing left to keep
     } else if (after !== before) {
       if (id) saveSession(id, after, false);
-      else if (moved || newSessions(req.ip)) { id = util.token(24); saveSession(id, after, true); issue = true; }
+      else if (moved || newSessionAllowed(req.ip)) { id = util.token(24); saveSession(id, after, true); issue = true; }
       if (id && found && Date.now() - found.updatedAt > TOUCH_MS) issue = true;
     } else if (id && Date.now() - found.updatedAt > TOUCH_MS) {
       touchSession(id); issue = true;                      // a fresh Max-Age, so the browser keeps it as long as the server
@@ -153,17 +161,20 @@ app.use((req, res, next) => {
 });
 
 // Cross-site form posts are rejected. A browser marks them with Sec-Fetch-Site, and its Origin (or Referer) must
-// name this host: "null" (a page with no-referrer, a sandboxed frame, a data: URL) or anything unreadable does not.
-// A request with neither header comes from a non-browser client and is let through.
+// name this host, as the Host header or the public address (BASE_URL) has it, so a proxy that does not pass the
+// original Host still works: "null" (a page with no-referrer, a sandboxed frame, a data: URL) or anything unreadable
+// does not. A request with neither header comes from a non-browser client and is let through. A refused post gets
+// the site's error page once the template context is ready (below), and changes nothing.
+const PUBLIC_HOST = (() => { try { return new URL(config.BASE_URL).host; } catch { return ''; } })();
 app.use((req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
-  const blocked = () => res.status(403).send('Cross-site request blocked');
+  const blocked = () => { req.crossSite = true; next(); };
   if (req.headers['sec-fetch-site'] === 'cross-site') return blocked();
   const src = req.headers.origin || req.headers.referer || '';
   if (!src) return next();
   let host = '';
   try { host = new URL(src).host; } catch { /* malformed header */ }
-  if (!host || host !== req.headers.host) return blocked();
+  if (!host || (host !== req.headers.host && host !== PUBLIC_HOST)) return blocked();
   next();
 });
 
@@ -197,9 +208,23 @@ app.use((req, res, next) => {
   res.locals.company = { line: company.companyLine(S), parts: company.companyParts(S) };
   res.locals.footerPay = [...pay.crypto.map((c) => c.asset), pay.card && 'Card', pay.bank && 'Bank transfer'].filter(Boolean);
   res.locals.hasSampleData = !!get('SELECT 1 AS x FROM certificates WHERE is_demo = 1 LIMIT 1');
-  if (req.session.flash) delete req.session.flash;
+  if (req.session.flash && !req.crossSite) delete req.session.flash;
   req.flash = (type, text) => { req.session.flash = { type, text }; };
   next();
+});
+
+// A cross-site post refused above gets the site's error page; nothing in the session changes.
+app.use((req, res, next) => {
+  if (!req.crossSite) return next();
+  res.locals.flash = null;                                 // a waiting message stays for the next page
+  res.status(403).render('error', { title: 'Form not accepted', code: 403, noindex: true, message: 'This form was not sent from a page of this site, so nothing was changed. Open the page on this site, reload it and send the form again.' });
+});
+// A new visitor's first sample needs a session. When this connection has used up its new sessions (above), the
+// visitor is told so instead of finding an empty order.
+app.post('/cart/add', (req, res, next) => {
+  if (req.canKeepSession()) return next();
+  res.set('Retry-After', '600');
+  res.status(429).render('error', { title: 'Try again in a few minutes', code: 429, noindex: true, message: 'Too many new visitors came from this connection in the last few minutes, so the sample was not added to an order. Wait a few minutes and add it again.' });
 });
 
 // ---- routes -------------------------------------------------------------------------------

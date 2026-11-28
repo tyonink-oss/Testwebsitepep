@@ -13,8 +13,9 @@ const { normalizeCertId, rateLimiter } = require('../util');
 const { limiter } = require('../accounts');
 
 const lookupLimit = rateLimiter(40, 10 * 60 * 1000);
-// The report page, its JSON and its PDF are limited per connection: strictly for IDs that match no report (40 per
-// 10 minutes, counted together with the form above), generously for real reports. Only a miss under the limit is logged.
+// Every route that takes a report ID (the page, its JSON, PDF, QR image and attachment) is limited per connection:
+// strictly for IDs that match no report (40 per 10 minutes, counted together with the form above), generously for
+// real reports. Only a miss under the limit is logged.
 const verifyMisses = limiter(40, 10 * 60 * 1000);
 const verifyLookups = rateLimiter(300, 10 * 60 * 1000);
 const TOO_MANY = 'Too many lookups from this connection. Wait a few minutes and try again.';
@@ -22,6 +23,7 @@ function verifyGate(req, res, next) {
   if (!verifyMisses.blocked(req.ip) && verifyLookups(req.ip)) return next();
   res.set('Retry-After', '600');
   if (req.path.endsWith('.json')) return res.status(429).json({ error: 'rate_limited' });
+  if (req.path.endsWith('.png')) return res.status(429).end();
   res.status(429).render('verify', { title: 'Verify a report', prefix: prefix(), recent: [], query: String(req.params.id || '').slice(0, 40), error: TOO_MANY });
 }
 // A look-up is counted at most once per connection, report and day, so reloading the page does not raise its
@@ -79,11 +81,11 @@ router.get('/verify/:id.json', verifyGate, (req, res) => {
   });
 });
 
-router.get('/verify/:id/qr.png', async (req, res, next) => {
+router.get('/verify/:id/qr.png', verifyGate, async (req, res, next) => {
   try {
     const c = get('SELECT public_id FROM certificates WHERE public_id = ?', req.params.id.toUpperCase());
     noindex(res);
-    if (!c) return res.status(404).end();
+    if (!c) { verifyMisses.hit(req.ip); return res.status(404).end(); }
     res.type('png').set('Cache-Control', 'public, max-age=3600').send(await qr.png(`${config.BASE_URL}/verify/${c.public_id}`));
   } catch (e) { next(e); }
 });
@@ -117,11 +119,12 @@ router.get('/verify/:id/certificate.pdf', verifyGate, (req, res, next) => {
 });
 
 // A file attached to the record by the laboratory (instrument report or raw data).
-router.get('/verify/:id/attachment', (req, res) => {
+// Any 404 here counts as a miss: an unknown ID and a report without a file get the same answer.
+router.get('/verify/:id/attachment', verifyGate, (req, res) => {
   const c = get('SELECT * FROM certificates WHERE public_id = ?', req.params.id.toUpperCase());
   const file = c && c.lab_report_file ? path.join(config.DATA_DIR, 'uploads', 'lab-reports', path.basename(c.lab_report_file)) : '';
   noindex(res);
-  if (!file || !fs.existsSync(file)) return res.status(404).render('error', { title: 'Attachment not found', code: 404, message: 'No file is attached to this report.' });
+  if (!file || !fs.existsSync(file)) { verifyMisses.hit(req.ip); return res.status(404).render('error', { title: 'Attachment not found', code: 404, message: 'No file is attached to this report.' }); }
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${c.public_id}-instrument-report.pdf"`);
   fs.createReadStream(file).pipe(res);
