@@ -8,7 +8,7 @@
     <div class="kp"><div><b class="money">{{ revenue.today.cents | money }}</b><span>Revenue today</span><small>{{ revenue.today.n }} paid · UTC day</small></div></div>
     <div class="kp"><div><b class="money">{{ revenue.month.cents | money }}</b><span>Revenue, 30 days</span><small>{{ revenue.month.n }} paid orders</small></div></div>
     <div class="kp"><div><b class="money">{{ revenue.all.cents | money }}</b><span>Revenue, all time</span><small>{{ revenue.all.n }} paid orders, refunds excluded</small></div></div>
-    <div class="kp"><div><b>{% if turnaround != null %}{{ turnaround | fixed(1) }}<small>days</small>{% else %}—{% endif %}</b><span>Average turnaround</span><small>Received to report · target {{ target }} days</small></div></div>
+    <div class="kp"><div><b>{% if turnaround != null %}{% if turnaround < 1 %}&lt; 1<small>working day</small>{% else %}{{ turnaround | fixed(1) }}<small>working day{{ '' if turnaround == 1 else 's' }}</small>{% endif %}{% else %}—{% endif %}</b><span>Average turnaround</span><small>Received to report · target {{ target }}</small></div></div>
   </div>
 
   <nav class="pipe" aria-label="Orders per stage">
@@ -25,7 +25,7 @@
           <tbody>{% for o in recent %}<tr>
             <td class="mono nowrap"><a href="/admin/orders/{{ o.order_no }}">{{ o.order_no }}</a>{% if o.is_demo %} <span class="tag line">Example</span>{% endif %}</td>
             <td class="nowrap">{{ o.created_at | datetime }}</td>
-            <td>{{ m.status(o.status, labels, stt) }}</td>
+            <td>{{ m.status(o.status, labels, stt, o.status == 'certificate_issued' and o.n_revoked) }}</td>
             <td class="mono">{{ o.pay_method }}{% if o.pay_asset %} · {{ o.pay_asset }}{% endif %}</td>
             <td class="num mono">{{ o.total_cents | money }}</td>
           </tr>{% endfor %}</tbody>
@@ -60,7 +60,7 @@
             <div><b>{{ i.label }}</b>{% if not i.ok %}<p>{{ i.todo }}</p>{% endif %}<span class="sr">{% if i.ok %}done{% else %}needs attention{% endif %}</span></div>
             {% if not i.ok %}
               {% if i.purge %}
-              <form method="post" action="/admin/samples/purge" data-confirm="Remove all {{ check.demo }} sample reports{% if check.exampleNo %} and the example order {{ check.exampleNo }}{% endif %}? Their public pages stop working. This cannot be undone.">
+              <form method="post" action="/admin/samples/purge" data-confirm="{{ 'Remove the 1 sample report' if check.demo == 1 else 'Remove all ' ~ check.demo ~ ' sample reports' }}{% if check.exampleNo %} and the example order {{ check.exampleNo }}{% endif %}? {{ 'Its public page stops' if check.demo == 1 and not check.exampleNo else 'Their public pages stop' }} working. This cannot be undone.">
                 <input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sm danger" type="submit">Remove</button>
               </form>
               {% else %}<a class="btn sm ghost" href="{{ i.href }}">Fix</a>{% endif %}
@@ -70,9 +70,10 @@
         </ul>
       </section>
       <section class="sec">
-        <header><h2>Published results</h2></header>
+        <header><h2>Reports issued</h2></header>
         <dl class="kv">
-          <dt>Real reports</dt><dd>{{ realCerts }}</dd>
+          <dt>Real reports</dt><dd>{{ realCerts.issued }}{% if realCerts.revoked %} <small>{{ realCerts.revoked }} revoked</small>{% endif %}</dd>
+          <dt>Listed publicly</dt><dd>{{ realCerts.listed }}</dd>
           <dt>Sample reports</dt><dd>{{ check.demo }}</dd>
         </dl>
       </section>

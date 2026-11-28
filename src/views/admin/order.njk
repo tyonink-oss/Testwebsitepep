@@ -4,7 +4,7 @@
 <div class="ahead">
   <div>
     <div class="crumb"><a href="/admin/orders">Orders</a>{{ icon('chevron-right') }}<span>{{ order.order_no }}</span></div>
-    <h1><span class="mono" style="font-size:.9em">{{ order.order_no }}</span> <span class="stt {{ stt[order.status] }}" style="font-size:.8rem">{{ labels[order.status] }}</span>{% if order.is_demo %} <span class="tag line">Example</span>{% endif %}</h1>
+    <h1><span class="mono" style="font-size:.9em">{{ order.order_no }}</span> {% if revoked %}<span class="stt bad" style="font-size:.8rem">Report revoked</span>{% else %}<span class="stt {{ stt[order.status] }}" style="font-size:.8rem">{{ labels[order.status] }}</span>{% endif %}{% if order.is_demo %} <span class="tag line">Example</span>{% endif %}</h1>
   </div>
   <div class="aacts">
     <a class="btn ghost" href="/order/{{ order.order_no }}" target="_blank" rel="noopener">{{ icon('external-link') }}Customer view</a>

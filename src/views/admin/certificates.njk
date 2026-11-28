@@ -10,7 +10,7 @@
       <thead><tr><th>Sample</th><th>Test</th><th>Declared</th><th>Order</th><th>Stage</th><th></th></tr></thead>
       <tbody>{% for s in waiting %}<tr>
         <td class="mono">{{ s.sample_code }}</td><td><b>{{ s.test_name }}</b></td><td>{{ s.declared_amount or '—' }}</td>
-        <td class="mono"><a href="/admin/orders/{{ s.order_no }}">{{ s.order_no }}</a></td><td>{{ m.status(s.status, labels, stt) }}</td>
+        <td class="mono"><a href="/admin/orders/{{ s.order_no }}">{{ s.order_no }}</a></td><td>{{ m.status(s.status, labels, stt, s.status == 'certificate_issued') }}</td>
         <td class="ract">{{ m.writeReport(s.id, s.hasDraft, csrf, 'btn sm ' ~ ('lime' if (s.status == 'analysis_complete' or s.hasDraft) else 'ghost'), 'Continue report' if s.hasDraft else 'Write report') }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
@@ -36,7 +36,7 @@
   {% endif %}
 
   <form class="fbar" method="get" action="/admin/certificates" role="search">
-    <label class="f grow"><span>Report number, title, sample code or order</span><input name="q" type="search" value="{{ f.q }}" data-search></label>
+    <label class="f grow"><span>Report ID, title, sample code or order</span><input name="q" type="search" value="{{ f.q }}" data-search></label>
     <label class="f"><span>Type</span><select name="type" data-autosubmit><option value="">All</option><option value="real" {% if f.type == 'real' %}selected{% endif %}>Real results</option><option value="sample" {% if f.type == 'sample' %}selected{% endif %}>Sample reports</option></select></label>
     <label class="f"><span>Status</span><select name="status" data-autosubmit><option value="">All</option><option value="active" {% if f.status == 'active' %}selected{% endif %}>Published</option><option value="revoked" {% if f.status == 'revoked' %}selected{% endif %}>Revoked</option></select></label>
     <button class="btn sm" type="submit">Filter</button>
@@ -68,9 +68,9 @@
   {% if demo %}
   <section class="sec danger" style="margin-top:18px">
     <header><h2>Sample reports</h2></header>
-    <p style="font-size:.92rem;color:var(--ink-2);margin-bottom:12px">{{ demo }} sample report{{ ' is' if demo == 1 else 's are' }} stored. They are marked “Sample report” wherever they appear. Remove them before real results are published.{% if exampleNo %} The example order {{ exampleNo }} is removed with them, with its history and emails.{% endif %} Real orders are not changed.</p>
-    <form method="post" action="/admin/samples/purge" data-confirm="Remove all {{ demo }} sample reports{% if exampleNo %} and the example order {{ exampleNo }}{% endif %}? Their public pages stop working. This cannot be undone.">
-      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/certificates"><button class="btn sm danger" type="submit">Remove all sample reports{% if exampleNo %} and the example order{% endif %}</button>
+    <p style="font-size:.92rem;color:var(--ink-2);margin-bottom:12px">{{ demo }} sample report{{ ' is' if demo == 1 else 's are' }} stored. {{ 'It is' if demo == 1 else 'They are' }} marked “Sample report” wherever {{ 'it appears' if demo == 1 else 'they appear' }}. Remove {{ 'it' if demo == 1 else 'them' }} before real results are published.{% if exampleNo %} The example order {{ exampleNo }} is removed with {{ 'it' if demo == 1 else 'them' }}, with its history and emails.{% endif %} Real orders are not changed.</p>
+    <form method="post" action="/admin/samples/purge" data-confirm="{{ 'Remove the 1 sample report' if demo == 1 else 'Remove all ' ~ demo ~ ' sample reports' }}{% if exampleNo %} and the example order {{ exampleNo }}{% endif %}? {{ 'Its public page stops' if demo == 1 and not exampleNo else 'Their public pages stop' }} working. This cannot be undone.">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/certificates"><button class="btn sm danger" type="submit">{{ 'Remove the sample report' if demo == 1 else 'Remove all sample reports' }}{% if exampleNo %} and the example order{% endif %}</button>
     </form>
   </section>
   {% endif %}

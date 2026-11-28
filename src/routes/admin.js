@@ -253,7 +253,7 @@ function setupChecklist(S, a) {
       { ok: S.wallets_are_placeholders !== '1', label: 'Wallet addresses', todo: 'The wallet addresses are still placeholders. Payments sent to them are lost.', href: '/admin/settings#payments' },
       { ok: !!S.smtp_host, label: 'Outgoing mail (SMTP)', todo: 'SMTP is not configured. Messages are only stored in the outbox and never reach the customer.', href: '/admin/settings#mail' },
       { ok: !!a.totp_enabled, label: 'Two-factor sign-in', todo: 'The admin account is protected by a password only.', href: '/admin/security' },
-      { ok: demo === 0, label: 'Sample reports', todo: `${demo} sample report${demo === 1 ? ' is' : 's are'} still present${exampleNo ? ', and the example order' : ''}. Remove them before real results are published.`, purge: true },
+      { ok: demo === 0, label: 'Sample reports', todo: `${demo} sample report${demo === 1 ? ' is' : 's are'} still present${exampleNo ? ', and the example order' : ''}. Remove ${demo === 1 && !exampleNo ? 'it' : 'them'} before real results are published.`, purge: true },
     ],
   };
 }
@@ -272,9 +272,13 @@ router.get('/', (req, res) => {
     stages: ['awaiting_payment', 'paid', 'in_transit', 'received', 'in_analysis', 'analysis_complete'].map((s) => ({ status: s, n: byStatus[s] || 0 })),
     revenue: { today: revenueSince(dayStart), month: revenueSince(new Date(Date.now() - 30 * 86400000).toISOString()), all: revenueSince('') },
     turnaround: realTurnaround(), target: live.target,
-    recent: all(`SELECT o.*, (SELECT COUNT(*) FROM order_samples WHERE order_id = o.id) AS n_samples FROM orders o ORDER BY o.id DESC LIMIT 8`),
+    // n_revoked: samples whose report was revoked and not replaced, so the order is shown as "Report revoked"
+    recent: all(`SELECT o.*, (SELECT COUNT(*) FROM order_samples WHERE order_id = o.id) AS n_samples, (SELECT COUNT(*) FROM order_samples s WHERE s.order_id = o.id
+      AND EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'revoked') AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active')) AS n_revoked
+      FROM orders o ORDER BY o.id DESC LIMIT 8`),
     latestCerts: store.certificateRows({ limit: 6 }),
-    realCerts: live.analysed,
+    // every real report ever issued (revoked ones included, and said so), and how many of them are listed publicly
+    realCerts: get(`SELECT COUNT(*) AS issued, COALESCE(SUM(status = 'revoked'), 0) AS revoked, COALESCE(SUM(status = 'active' AND is_public = 1), 0) AS listed FROM certificates WHERE is_demo = 0`),
     check, todoCount: check.items.filter((i) => !i.ok).length,
   });
 });
@@ -363,7 +367,8 @@ router.get('/orders', (req, res) => {
   const total = get(`SELECT COUNT(*) AS n FROM orders o WHERE ${f.where}`, ...f.params).n;
   const rows = all(`SELECT o.*, u.email AS user_email FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE ${f.where} ORDER BY o.id DESC LIMIT ? OFFSET ?`, ...f.params, per, offset);
   const samples = rows.length ? all(`SELECT s.id, s.order_id, s.test_name, s.addons,
-      (SELECT public_id FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active' ORDER BY c.id DESC LIMIT 1) AS cert
+      (SELECT public_id FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active' ORDER BY c.id DESC LIMIT 1) AS cert,
+      EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'revoked') AS revoked
     FROM order_samples s WHERE s.order_id IN (${rows.map(() => '?').join(',')}) ORDER BY s.id`, ...rows.map((o) => o.id)) : [];
   const drafted = new Set(certs.drafts.list().filter((d) => d.mode === 'order').map((d) => d.sample_id));
   for (const o of rows) {
@@ -374,6 +379,7 @@ router.get('/orders', (req, res) => {
     o.who = o.user_email ? { main: o.user_email, sub: 'account' } : { main: 'Guest', sub: o.email || 'no email' };
     o.pay = { line: payLine(o), ...payState(o) };
     o.next = nextStep(o, mine, drafted);
+    o.revoked = o.status === 'certificate_issued' && mine.some((s) => !s.cert && s.revoked);
   }
   const n = {};
   for (const r of all('SELECT status, COUNT(*) AS n FROM orders GROUP BY status')) n[r.status] = r.n;
@@ -386,8 +392,13 @@ router.get('/orders', (req, res) => {
   const tabs = [{ status: '', label: 'All', n: all_ }].concat(orders.FLOW.map((s) => ({ status: s, label: s === 'certificate_issued' ? 'Done' : LABELS[s], n: count(s) })))
     .concat(['cancelled', 'refunded'].filter((s) => count(s) || f.status === s).map((s) => ({ status: s, label: LABELS[s], n: count(s) })))
     .map((t) => ({ ...t, href: `/admin/orders${qs(t.status)}`, on: f.status === t.status }));
+  // A filter that no tab shows (a tile, or "Open orders" on the dashboard) is named in the tab row, with a link that clears it.
+  const groupCount = (list) => list.reduce((sum, s) => sum + count(s), 0);
+  const group = f.status === 'open' ? { label: 'Open orders', n: all_ - groupCount(['cancelled', 'refunded', 'certificate_issued']), stages: 'Not cancelled, refunded or completed' }
+    : Object.hasOwn(STATUS_GROUPS, f.status) ? { label: f.status === 'onway' ? 'Paid, sample on its way' : 'In the lab', n: groupCount(STATUS_GROUPS[f.status]), stages: STATUS_GROUPS[f.status].map((s) => LABELS[s]).join(' and ') } : null;
+  if (group) group.clear = `/admin/orders${qs('')}`;
   res.render('admin/orders', {
-    title: 'Orders', rows, f, tabs, pg: pager(req, total, p, per), exportQs: u.toString(), back: `/admin/orders${u.toString() ? `?${u.toString()}` : ''}`,
+    title: 'Orders', rows, f, tabs, group, pg: pager(req, total, p, per), exportQs: u.toString(), back: `/admin/orders${u.toString() ? `?${u.toString()}` : ''}`,
     kp: {
       awaiting: count('awaiting_payment'), onway: count('paid') + count('in_transit'), lab: count('received') + count('in_analysis'),
       reports: get(`SELECT COUNT(*) AS n FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.status = 'analysis_complete'
@@ -452,6 +463,7 @@ router.get('/orders/:no', (req, res) => {
   const moves = orders.allowed(order.status).filter((s) => s !== 'paid' || order.status !== 'awaiting_payment');
   res.render('admin/order', {
     title: `Order ${order.order_no}`, order, samples, events: events.slice().reverse(), steps, closed,
+    revoked: order.status === 'certificate_issued' && samples.some((s) => !s.activeCert && s.cert && s.cert.status === 'revoked'),
     next: (() => { const n = nextBox(order, samples); if (n.move) n.moveLabel = MOVE_LABELS[n.move]; return n; })(),
     moves: moves.map((s) => ({ status: s, label: MOVE_LABELS[s], danger: s === 'refunded' || s === 'cancelled', blocked: s === 'certificate_issued' && !allCertified(order.id) })),
     canPay: order.status === 'awaiting_payment',
@@ -1360,6 +1372,7 @@ router.get('/certificates/:id', (req, res) => {
   if (!loaded) return notFound(res, 'That report');
   const cur = loaded.current;
   const sample = loaded.cert.sample_id ? get('SELECT s.*, o.order_no, o.status AS order_status, o.allow_public, o.email FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.id = ?', loaded.cert.sample_id) : null;
+  if (sample) sample.revoked = sample.order_status === 'certificate_issued' && loaded.cert.status === 'revoked' && !activeCertOf(sample.id);
   res.render('admin/cert_detail', {
     title: id, cert: loaded.cert, revisions: loaded.revisions.slice().reverse(), cur, data: cur ? cur.data : null,
     report: cur && cur.data ? certs.sheetView(cur.data, { cert: loaded.cert, rev: cur, latest: cur.rev, open: true }) : null,
@@ -1381,7 +1394,7 @@ router.post('/certificates/:id/public', (req, res) => {
     return res.redirect(`/admin/certificates/${cert.public_id}`);
   }
   certs.setPublic(cert.public_id, flag, req.admin.email, req.ip);
-  req.flash('ok', flag ? 'The report is now listed in the public results.' : 'The report is no longer listed. It can still be verified by anyone who has the key.');
+  req.flash('ok', flag ? 'The report is now listed in the public results.' : 'The report is no longer listed. It can still be verified by anyone who has the Report ID.');
   res.redirect(`/admin/certificates/${cert.public_id}`);
 });
 
@@ -1428,7 +1441,7 @@ const WALLET_KEYS = ['btc_address', 'usdt_address', 'usdc_address'];
 const SETTING_GROUPS = [
   { id: 'brand', title: 'Brand', fields: [
     { key: 'brand_name', label: 'Brand name', max: 60, required: true },
-    { key: 'cert_prefix', label: 'Report number prefix', max: 3, required: true, hint: '1 to 3 letters. Used for reports published from now on; existing numbers keep theirs.' },
+    { key: 'cert_prefix', label: 'Report ID prefix', max: 3, required: true, hint: '1 to 3 letters. Used for reports published from now on; existing Report IDs keep theirs.' },
   ] },
   { id: 'company', title: 'Company', note: 'Shown in the footer, on the legal pages and on every report and email.', fields: [
     { key: 'company_name', label: 'Legal name', max: 120 },
@@ -1520,7 +1533,7 @@ router.post('/settings', (req, res, next) => {
       if (f.wallet && /\s/.test(v)) errors.push(`${f.label} must not contain spaces.`);
     }
     next_.cert_prefix = next_.cert_prefix.toUpperCase();
-    if (next_.cert_prefix && !/^[A-Z]{1,3}$/.test(next_.cert_prefix)) errors.push('The report number prefix must be 1 to 3 letters.');
+    if (next_.cert_prefix && !/^[A-Z]{1,3}$/.test(next_.cert_prefix)) errors.push('The Report ID prefix must be 1 to 3 letters.');
     if (next_.btc_usd_rate && !(Number(next_.btc_usd_rate.replace(',', '.')) > 0)) errors.push('The BTC/USD rate must be a positive number, or empty.');
     else if (next_.btc_usd_rate) next_.btc_usd_rate = String(Number(next_.btc_usd_rate.replace(',', '.')));
     if (errors.length) return settingsView(res, 422, publicValues({ ...cur, ...next_ }), errors);
