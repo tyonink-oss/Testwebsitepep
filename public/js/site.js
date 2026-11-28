@@ -138,6 +138,21 @@
     window.addEventListener('pageshow', function (e) { if (e.persisted) reset(); });   // back to a page kept in memory
   });
 
+  // ---- a form sent back with errors: its summary takes focus, and each of its links goes to the field ----------
+  var errsum = $('[data-errsum]');
+  if (errsum) {
+    errsum.focus();
+    errsum.addEventListener('click', function (e) {
+      var a = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+      var t = a && doc.getElementById(a.getAttribute('href').slice(1));
+      if (!t) return;
+      e.preventDefault();
+      var field = /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) ? t : ($('input:checked', t) || $('input', t) || t);
+      (field.closest('label') || t).scrollIntoView({ block: 'center' });
+      field.focus({ preventScroll: true });
+    });
+  }
+
   // ---- copy buttons ---------------------------------------------------------------------------
   function legacyCopy(text) {
     var ta = doc.createElement('textarea'), ok = false;

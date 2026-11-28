@@ -85,16 +85,25 @@ try {
 
   // ---- 2. markup ------------------------------------------------------------------------------
   const home = await (await fetch(BASE + '/')).text();
-  check('stylesheet and script versions are bumped on the site', /site\.css\?v=52/.test(home) && /theme\.css\?v=52/.test(home) && /site\.js\?v=52/.test(home));
+  check('stylesheet and script versions are bumped on the site', /site\.css\?v=53/.test(home) && /theme\.css\?v=52/.test(home) && /site\.js\?v=53/.test(home));
   const report = await (await fetch(BASE + '/verify/VD-DEMO-2025')).text();
-  check('the report page loads the new theme.css', /theme\.css\?v=52/.test(report) && /doc\.css\?v=52/.test(report) && /report\.js\?v=52/.test(report));
+  check('the report page loads the new theme.css', /theme\.css\?v=52/.test(report) && /doc\.css\?v=52/.test(report) && /report\.js\?v=53/.test(report));
   const adminLogin = await (await fetch(BASE + '/admin/login')).text();
   check('the admin loads the new theme.css', /theme\.css\?v=52/.test(adminLogin) && /admin\.css\?v=52/.test(adminLogin) && /admin\.js\?v=52/.test(adminLogin));
   const signinPage = await (await fetch(BASE + '/signin')).text();
   check('the account pages load the new account.css and account.js', /account\.css\?v=52/.test(signinPage) && /account\.js\?v=52/.test(signinPage));
   const versions = readdirSync(path.join(ROOT, 'src/views'), { recursive: true }).filter((f) => f.endsWith('.njk'))
-    .flatMap((f) => [...readFileSync(path.join(ROOT, 'src/views', f), 'utf8').matchAll(/\.(?:css|js)\?v=(\d+)/g)].map((m) => `${f}:${m[1]}`));
-  check('every stylesheet and script in the templates carries one version, 52', versions.length >= 14 && versions.every((v) => v.endsWith(':52')), versions.filter((v) => !v.endsWith(':52')).join(', '));
+    .flatMap((f) => [...readFileSync(path.join(ROOT, 'src/views', f), 'utf8').matchAll(/\/([a-z]+\.(?:css|js))\?v=(\d+)/g)].map((m) => ({ f, asset: m[1], v: m[2] })));
+  // a changed file is bumped in every template that links it: one version per file, 52 or 53
+  const byAsset = {}; for (const x of versions) (byAsset[x.asset] = byAsset[x.asset] || new Set()).add(x.v);
+  check('every stylesheet and script carries one version in all templates, 52 or 53', versions.length >= 14 && Object.values(byAsset).every((set) => set.size === 1) && versions.every((x) => x.v === '52' || x.v === '53'), JSON.stringify(Object.fromEntries(Object.entries(byAsset).map(([k, set]) => [k, [...set]]))));
+  check('f4: site.css, site.js and report.js changed and carry version 53', ['site.css', 'site.js', 'report.js'].every((a) => byAsset[a] && byAsset[a].size === 1 && byAsset[a].has('53')));
+  // f4-4: the "On this page" nav of a test page holds only in-page links; the example report follows it, marked as another page
+  const testPage = await (await fetch(BASE + '/test/retatrutide')).text();
+  const tabs = (testPage.match(/<div class="tabs">[\s\S]*?<\/div>/) || [''])[0];
+  const onPage = (tabs.match(/<nav aria-label="On this page">([\s\S]*?)<\/nav>/) || ['', ''])[1];
+  check('f4-4: the "On this page" nav links only to sections of the page', [...onPage.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).join() === '#what,#method,#sample', tabs.slice(0, 300));
+  check('f4-4: the example report link follows that nav, with an arrow that says it opens another page', /<\/nav><a href="\/verify\/[A-Z0-9-]+">Example report <svg class="ico"[^>]*>[\s\S]*?<\/svg><\/a><\/div>$/.test(tabs), tabs.slice(-300));
   // reg-9: a scroll that reaches the end of the menu stays in it; content-n8: the report page keeps targets below its header
   check('reg-9: the height-capped menu contains its own scrolling', /\.mnav \{ max-height: calc\(100vh - 76px\); max-height: calc\(100dvh - 76px\); overflow-y: auto; overscroll-behavior: contain; \}/.test(site));
   const doc = readFileSync(path.join(ROOT, 'public/css/doc.css'), 'utf8');
@@ -488,6 +497,62 @@ try {
         check(`reg-7: "2.5 working days" stays inside the account card at ${w}px`, !!sid && !!m && m.text === '2.5 working days' && m.overflow <= 0 && m.gap >= 0 && m.page <= w, JSON.stringify(m));
         await c2.close();
       }
+    }
+
+    // f4-1: catalog names wrap instead of losing the words that tell variants apart; "Working days" fits its column
+    const { devices } = require('playwright');
+    for (const [label, opts] of [['1440px', { viewport: { width: 1440, height: 900 } }], ['iPhone 13', devices['iPhone 13']], ['320px', { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true }]]) {
+      const c2 = await browser.newContext(opts); const q = await c2.newPage();
+      for (const u of ['/tests', '/tests/blind-screening']) {
+        await q.goto(BASE + u); await q.evaluate(() => document.fonts.ready);
+        const m = await q.evaluate(() => ({
+          cut: [...document.querySelectorAll('.rname b, .rname small')].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1).map((b) => b.textContent),
+          head: [...new Set([...document.querySelectorAll('.lhead > span')].filter((x) => x.offsetHeight).map((x) => x.offsetHeight))],
+          wide: document.documentElement.scrollWidth - innerWidth,
+          steroid: [...document.querySelectorAll('.rname b')].filter((b) => /^Blind Steroid Screening/.test(b.textContent)).length,
+        }));
+        check(`f4-1: every catalog name and alias on ${u} is shown in full at ${label}`, m.cut.length === 0 && m.wide <= 0 && m.head.length <= 1 && (u === '/tests' || m.steroid === 4), JSON.stringify(m));
+      }
+      await c2.close();
+    }
+
+    // f4-2: a checkout sent back with errors focuses its summary, and the summary's link leads to the field
+    {
+      const c2 = await browser.newContext(devices['iPhone 13']); const q = await c2.newPage();
+      await q.goto(BASE + '/test/retatrutide'); await q.click('form[data-test-form] button[type=submit]'); await q.waitForURL('**/cart');
+      await q.goto(BASE + '/checkout'); await q.click('aside.sum button[type=submit]'); await q.waitForLoadState('load'); await sleep(200);
+      const a = await q.evaluate(() => ({ focus: document.activeElement.id, links: [...document.querySelectorAll('[data-errsum] a')].map((x) => x.getAttribute('href')), y: scrollY }));
+      check('f4-2: after a refused checkout the error summary has focus and links the declaration', a.focus === 'co-errors' && a.links.join() === '#co-confirm', JSON.stringify(a));
+      await q.click('[data-errsum] a[href="#co-confirm"]'); await sleep(400);
+      const b = await q.evaluate(() => { const r = document.getElementById('co-confirm').closest('label').getBoundingClientRect(); return { focus: document.activeElement.id, top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight }; });
+      check('f4-2: the link focuses the declaration box and brings it into view', b.focus === 'co-confirm' && b.top >= 0 && b.bottom <= b.vh, JSON.stringify(b));
+      await q.keyboard.press('Space');
+      check('f4-2: the focused box can be ticked at once', await q.isChecked('#co-confirm'));
+      await c2.close();
+    }
+
+    // f4-3: on a phone the icon-only copy button turns into a check mark, and screen readers hear "Link copied"
+    {
+      const c2 = await browser.newContext({ ...devices['iPhone 13'], permissions: ['clipboard-read', 'clipboard-write'] }); const q = await c2.newPage();
+      await q.goto(BASE + '/verify/VD-DEMO-2025');
+      await q.click('a[data-copy]'); await sleep(250);
+      const m = await q.evaluate(async () => ({ icon: document.querySelector('a[data-copy] svg').innerHTML, label: getComputedStyle(document.querySelector('[data-copy-label]')).display, said: [...document.querySelectorAll('[role="status"]')].map((x) => x.textContent).join('|'), clip: await navigator.clipboard.readText() }));
+      check('f4-3: the copied link is confirmed on the phone by a check icon and a polite status message', m.label === 'none' && m.icon.includes('M20 6 9 17l-5-5') && m.said.includes('Link copied') && m.clip.endsWith('/verify/VD-DEMO-2025'), JSON.stringify(m).slice(0, 300));
+      await sleep(2300);
+      check('f4-3: the link icon and an empty status come back afterwards', await q.evaluate(() => !document.querySelector('a[data-copy] svg').innerHTML.includes('M20 6 9 17l-5-5') && ![...document.querySelectorAll('[role="status"]')].some((x) => x.textContent === 'Link copied')));
+      await c2.close();
+    }
+
+    // f4-5: "Edit" in the order opens the test page at its order panel, which says that a sample is being edited
+    {
+      const c2 = await browser.newContext(devices['iPhone 13']); const q = await c2.newPage();
+      for (const amt of ['10 mg', '20 mg']) { await q.goto(BASE + '/test/retatrutide'); await q.fill('input[name=declared_amount]', amt); await q.click('form[data-test-form] button[type=submit]'); await q.waitForURL('**/cart'); }
+      await q.locator('a.rm', { hasText: 'Edit' }).nth(1).click(); await q.waitForLoadState('load'); await sleep(300);
+      const m = await q.evaluate(() => { const n = document.querySelector('.editnote'); const r = n ? n.getBoundingClientRect() : null; return { text: n ? n.textContent.replace(/\s+/g, ' ').trim() : '', top: r && Math.round(r.top), vh: innerHeight }; });
+      check('f4-5: the edit page opens at a note naming the sample being edited', m.text.startsWith('Editing a sample in your order: Retatrutide, declared 20 mg.') && m.top >= 0 && m.top < m.vh / 2, JSON.stringify(m));
+      await q.click('.editnote a'); await q.waitForURL('**/cart');
+      check('f4-5: its Cancel link goes back to the order, which still holds both samples', (await q.locator('a.rm', { hasText: 'Edit' }).count()) === 2);
+      await c2.close();
     }
   }
 } catch (e) {

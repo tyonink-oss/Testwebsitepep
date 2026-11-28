@@ -961,7 +961,8 @@ function reviseDraft(loaded) {
   if (sid && r.task_no === `#${String(sid).padStart(5, '0')}`) r.task_no = certs.labNumber(sid);
   return baseDraft(`revise-${loaded.cert.public_id}`, 'revise', {
     sample_id: loaded.cert.sample_id || 0, public_id: loaded.cert.public_id, form: formFromReport(r), trace: (r.hplc && r.hplc.trace) || [], trace_name: r.hplc && r.hplc.trace ? 'trace of the current revision' : '',
-    seed: r.hplc ? r.hplc.seed : null, email_customer: false, is_public: !!loaded.cert.is_public,
+    // a correction changes what the customer was told: they are emailed unless the laboratory unticks it
+    seed: r.hplc ? r.hplc.seed : null, email_customer: true, is_public: !!loaded.cert.is_public,
   });
 }
 const editorUrl = (draft) => (draft.mode === 'order' ? `/admin/certificates/new?sample=${draft.sample_id}` : draft.mode === 'revise' ? `/admin/certificates/${draft.public_id}/revise` : `/admin/certificates/edit?key=${draft.key}`);
@@ -1336,7 +1337,8 @@ router.post('/certificates/issue', async (req, res, next) => {
       } else certs.drafts.remove(key);
       log(req, 'certificate.revise', 'certificate', id, `Revision ${rev}: ${draft.form.change_note}${draft.report_file ? ' (instrument report replaced)' : ''}`);
       if (send) mailed = await mail.sendReportEmail(ctx.order.id, id, { revised: true, note: draft.form.change_note });
-      req.flash('ok', `Revision ${rev} of ${id} is signed and published.${mailed ? mailNote(mailed) : ''}`);
+      const told = mailed ? mailNote(mailed) : !ctx.order ? '' : ctx.email ? ' The customer was not emailed; the correction is listed on their order page.' : ' The order has no email address, so nobody was emailed; the correction is listed on the order page.';
+      req.flash('ok', `Revision ${rev} of ${id} is signed and published.${told}`);
       return res.redirect(`/admin/certificates/${id}`);
     }
 

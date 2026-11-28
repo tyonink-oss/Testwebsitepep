@@ -14,14 +14,26 @@
     b.addEventListener('click', function (e) { e.preventDefault(); window.print(); });
   });
 
-  // Copy the address of this report.
+  // Copy the address of this report. On a phone the button shows only its icon, so the link icon turns into a check
+  // mark while it says "Copied"; a polite status message tells screen readers (the button's aria-label stays the same).
+  var said = doc.createElement('span');
+  said.setAttribute('role', 'status');
+  said.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0';
   Array.prototype.forEach.call(doc.querySelectorAll('[data-copy]'), function (a) {
     var label = a.querySelector('[data-copy-label]') || a;
     var text = label.textContent;
+    var ico = a.querySelector('svg.ico'), shape = ico ? ico.innerHTML : '';
+    if (!said.parentNode) doc.body.appendChild(said);
     a.addEventListener('click', function (e) {
       e.preventDefault();
       var url = a.getAttribute('data-copy');
-      var done = function () { label.textContent = 'Copied'; a.classList.add('done'); setTimeout(function () { label.textContent = text; a.classList.remove('done'); }, 1600); };
+      var done = function () {
+        label.textContent = 'Copied'; a.classList.add('done');
+        if (ico) ico.innerHTML = '<path d="M20 6 9 17l-5-5"/>';
+        said.textContent = ''; setTimeout(function () { said.textContent = 'Link copied'; }, 60);
+        clearTimeout(a._t);
+        a._t = setTimeout(function () { label.textContent = text; a.classList.remove('done'); if (ico) ico.innerHTML = shape; said.textContent = ''; }, 2000);
+      };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link', url); });
       else {
         var t = doc.createElement('textarea'); t.value = url; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';

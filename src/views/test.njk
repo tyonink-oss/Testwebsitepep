@@ -34,7 +34,7 @@
         {% endif %}
       </div>
 
-      <nav class="tabs" aria-label="On this page"><a class="on" href="#what">What you get</a><a href="#method">Method</a><a href="#sample">Sample &amp; shipping</a>{% if example %}<a href="/verify/{{ example.public_id }}">Example report</a>{% endif %}</nav>
+      <div class="tabs"><nav aria-label="On this page"><a class="on" href="#what">What you get</a><a href="#method">Method</a><a href="#sample">Sample &amp; shipping</a></nav>{% if example %}<a href="/verify/{{ example.public_id }}">Example report {{ icon('arrow-up-right') }}</a>{% endif %}</div>
       <div class="prose">
         <div class="psec" id="what">
           <p>{{ t.description }}</p>
@@ -58,10 +58,11 @@
       </div>
     </div>
 
-    <aside class="buy">
+    <aside class="buy" id="buy">
       <form method="post" action="/cart/add" data-test-form data-base="{{ t.price_cents }}">
         <input type="hidden" name="test_id" value="{{ t.id }}">
-        {% if edit %}<input type="hidden" name="replace" value="{{ edit.id }}">{% endif %}
+        {% if edit %}<input type="hidden" name="replace" value="{{ edit.id }}">
+        <div class="note editnote">{{ icon('pencil') }}<span><b>Editing {% if edit.n %}sample {{ edit.n }} of your order{% else %}a sample in your order{% endif %}:</b> {{ t.name }}{% if edit.declared_amount %}, declared {{ edit.declared_amount }}{% endif %}{% if edit.lot %}, lot {{ edit.lot }}{% endif %}. Your changes replace this sample. <a href="/cart">Cancel</a></span></div>{% endif %}
         <a class="ipill" href="/tests/{{ t.category_slug }}">{{ t.category_name }}</a>
         <h1>{{ named }}</h1>
         <p class="muted">{% if t.kind == 'blind' %}We identify what is in the sample{% if 'Quantity' in t.gets %} and how much of it{% endif %}.{% elif t.kind == 'blend' %}Every component identified and quantified.{% elif t.photo == 'oil' %}Identity and concentration.{% else %}Identity, purity and content.{% endif %} Results in about {{ t.turnaround_days }} working day{{ '' if t.turnaround_days == 1 else 's' }}.</p>

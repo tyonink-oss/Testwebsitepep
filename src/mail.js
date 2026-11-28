@@ -203,25 +203,31 @@ function buildOrderEmail(order, kind) {
   };
 }
 
-// One report of an order: sent when it is published while other samples are still open, or when it is corrected.
+// One report of an order: sent when it is published while other samples are still open, when it replaces a revoked
+// report, or when it is corrected.
 async function sendReportEmail(orderId, publicId, { revised = false, note = '' } = {}) {
   const order = get('SELECT * FROM orders WHERE id = ?', orderId);
   if (!order || !order.email) return null;
   const S = settings();
-  const sample = get('SELECT s.test_name, s.sample_code FROM certificates c JOIN order_samples s ON s.id = c.sample_id WHERE c.public_id = ?', publicId);
+  const sample = get('SELECT s.id, s.test_name, s.sample_code, c.id AS cert_id FROM certificates c JOIN order_samples s ON s.id = c.sample_id WHERE c.public_id = ?', publicId);
   const what = sample ? `${sample.test_name} (sample ${sample.sample_code})` : 'your sample';
   const url = reportUrl(publicId);
-  const heading = revised ? 'Your test report was corrected' : 'A test report is ready';
+  // a new report for a sample whose earlier report was revoked replaces that one
+  const replaces = !revised && sample ? (get("SELECT public_id FROM certificates WHERE sample_id = ? AND id < ? AND status = 'revoked' ORDER BY id DESC LIMIT 1", sample.id, sample.cert_id) || {}).public_id || '' : '';
+  // the other samples of the order that still have no valid report
+  const open = !revised && sample ? get("SELECT COUNT(*) AS n FROM order_samples s WHERE s.order_id = ? AND s.id != ? AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active')", order.id, sample.id).n : 0;
+  const heading = revised ? 'Your test report was corrected' : replaces ? 'A replacement test report is ready' : 'A test report is ready';
   const demo = !order.is_demo && isSampleReport(publicId) ? sampleLine([publicId], 1) : '';
-  const plain = revised ? `${order.order_no}: report ${publicId} was corrected` : `${order.order_no}: the report for ${sample ? sample.test_name : 'your sample'} is ready`;
+  const plain = revised ? `${order.order_no}: report ${publicId} was corrected` : `${order.order_no}: the ${replaces ? 'replacement ' : ''}report for ${sample ? sample.test_name : 'your sample'} is ready`;
   const subject = exampleSubject(order, demo ? sampleSubject(plain) : plain);
   const orderUrl = `${config.BASE_URL}/order/${order.order_no}`;
+  const follow = open === 1 ? ' The report for the other sample of this order follows when it is completed.' : open > 1 ? ' The reports for the other samples of this order follow as they are completed.' : '';
   const lead = revised
     ? `The test report for ${what} of order ${order.order_no} has been corrected. The earlier version stays on record; the report page shows the current revision and what was changed.${note ? ` Correction: ${note}` : ''}`
-    : `The test report for ${what} of order ${order.order_no} has been published. It is digitally signed: anyone you share it with can check at ${site()}/verify that it is genuine. The reports for the other samples of this order follow as they are completed.`;
+    : `The test report for ${what} of order ${order.order_no} has been published.${replaces ? ` It replaces report ${replaces}, which was revoked and must not be relied on.` : ''} It is digitally signed: anyone you share it with can check at ${site()}/verify that it is genuine.${follow}`;
   return deliver({
     to: order.email, subject, kind: revised ? 'report_revised' : 'report_ready', orderId: order.id,
-    html: layout(S, heading, exampleNote(order) + (demo ? boxNote(demo) : '') + p(esc(lead)) + kv([['Report ID', mono(publicId)], ['Order', mono(order.order_no)]]) + reportButtons(publicId) + orderLink(orderUrl, order.order_no), subject),
+    html: layout(S, heading, exampleNote(order) + (demo ? boxNote(demo) : '') + p(esc(lead)) + kv([['Report ID', mono(publicId)], ...(replaces ? [['Replaces', `${mono(replaces)} (revoked)`]] : []), ['Order', mono(order.order_no)]]) + reportButtons(publicId) + orderLink(orderUrl, order.order_no), subject),
     text: `${heading}\n\n${exampleText(order)}${demo ? `${demo}\n\n` : ''}${lead}\n\nReport: ${url}\nPDF: ${pdfUrl(publicId)}\nYour order: ${orderUrl}\n\n--\n${S.brand_name} · ${companyLine(S)}\n`,
   });
 }
