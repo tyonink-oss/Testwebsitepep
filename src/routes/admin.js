@@ -235,11 +235,7 @@ function revenueSince(sinceIso) {
     WHERE o.status NOT IN ('refunded','cancelled') AND o.is_demo = 0 AND p.at >= ?`, sinceIso);
 }
 function realTurnaround() {
-  const d = get(`SELECT AVG(julianday(i.at) - julianday(r.at)) AS d FROM orders o
-    JOIN order_events r ON r.order_id = o.id AND r.status = 'received'
-    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued'
-    WHERE o.is_demo = 0 AND NOT EXISTS (SELECT 1 FROM order_samples s JOIN certificates c ON c.sample_id = s.id WHERE s.order_id = o.id AND c.is_demo = 1)`).d;
-  return d ? Math.round(d * 10) / 10 : null;
+  return store.liveStats().turnaround;                     // working days, the same figure as on the home page
 }
 function setupChecklist(S, a) {
   const m = payments.methods(S);

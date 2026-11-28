@@ -38,7 +38,8 @@ function miniChart(hplc) {
     tr: d, ar: `${d} L${X1.toFixed(1)},${Y0.toFixed(1)} L${X0.toFixed(1)},${Y0.toFixed(1)} Z`, x0: X0, x1: X1, y0: Y0,
     xt, yt: [0, 25, 50, 75, 100].map((p) => { const py = Y0 - (p / 100) * (Y0 - Y1); return { y: py.toFixed(1), ly: (py + 3).toFixed(1), label: p }; }),
     wavelength: hplc.wavelength_nm || 220,
-    main: main ? { x: x(main.rt).toFixed(1), lx: (x(main.rt) + (x(main.rt) > 470 ? -8 : 8)).toFixed(1), rt: main.rt, pct: main.area_pct, left: x(main.rt) > 470 } : null,
+    // the peak label goes left of the line from x 380 on, so that it fits at the larger label sizes too (site.css)
+    main: main ? { x: x(main.rt).toFixed(1), lx: (x(main.rt) + (x(main.rt) > 380 ? -8 : 8)).toFixed(1), rt: main.rt, pct: main.area_pct, left: x(main.rt) > 380 } : null,
   };
 }
 
@@ -51,7 +52,10 @@ function exampleReport(testName) {
 // The dark read-out under the hero: only figures that exist in the database, never more than four.
 function readout(stats) {
   const cells = [{ v: stats.tests, k: 'Tests in the catalog' }, { v: stats.addons, k: 'Add-on tests per sample' }];
-  cells.push(stats.turnaround ? { v: stats.turnaround, unit: 'days', k: 'Average turnaround' } : { v: stats.target, unit: 'days', k: 'Turnaround target' });
+  // in working days, as promised everywhere else; an average under one working day is not shown as "0.0"
+  const wd = (n) => (n === 1 ? 'working day' : 'working days');
+  if (stats.turnaround === null || stats.turnaround === undefined) cells.push({ v: stats.target, unit: wd(stats.target), k: 'Turnaround target' });
+  else cells.push(stats.turnaround < 1 ? { v: '< 1', unit: wd(1), k: 'Average turnaround' } : { v: stats.turnaround, unit: wd(stats.turnaround), k: 'Average turnaround' });
   if (stats.analysed > 0) cells.push({ v: stats.analysed.toLocaleString('en-US'), k: stats.analysed === 1 ? 'Sample analysed' : 'Samples analysed' });
   if (stats.in_lab > 0) cells.push({ v: stats.in_lab.toLocaleString('en-US'), k: stats.in_lab === 1 ? 'Sample in the lab now' : 'Samples in the lab now' });
   if (stats.lookups > 0) cells.push({ v: stats.lookups.toLocaleString('en-US'), k: stats.lookups === 1 ? 'Report look-up served' : 'Report look-ups served' });

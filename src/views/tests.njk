@@ -41,7 +41,7 @@
 
       {% if items.length %}
       <div class="list" id="catalog">
-        <div class="lhead"><span></span><span>Test</span><span>CAS</span><span>You get</span><span>Time</span><span style="text-align:right">Price</span><span></span></div>
+        <div class="lhead"><span></span><span>Test</span><span>CAS</span><span>You get</span><span>Working days</span><span style="text-align:right">Price</span><span></span></div>
         {% for t in items %}{% include "partials/row.njk" %}{% endfor %}
       </div>
       <div class="empty" data-filter-empty hidden><h3>No test matches</h3><p>Try another name or CAS number, or press Search to look through the whole catalog. If you do not know what you have, a blind screening identifies it first.</p><a class="btn" href="/tests/blind-screening">See blind screenings {{ icon('arrow-right') }}</a></div>

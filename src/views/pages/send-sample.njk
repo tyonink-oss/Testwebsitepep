@@ -28,7 +28,7 @@
       <h2>5. Ship tracked</h2>
       <p>Use a tracked service and mark the order as sent on your order page; a tracking number is optional. You are responsible for knowing whether the material may be posted from where you are.</p>
       <h2>6. Follow the order</h2>
-      <p>Enter your order ID on the <a href="/track">tracking page</a> at any time. You see each step with its date: payment confirmed, sample in transit, sample received, in analysis, analysis complete, report issued. The target is {{ stats.target }} working days from receipt to report; sterility testing adds 14 days.</p>
+      <p>Enter your order ID on the <a href="/track">tracking page</a> at any time. You see each step with its date: payment confirmed, sample in transit, sample received, in analysis, analysis complete, report issued. The target is {{ stats.target }} working day{{ '' if stats.target == 1 else 's' }} from receipt to report; sterility testing adds 14 days.</p>
       <h2>After the analysis</h2>
       <p>Remaining sample material is kept for 30 days in case a measurement has to be repeated, and is then destroyed. Samples are not returned.</p>
     </div>

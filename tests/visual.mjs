@@ -80,6 +80,8 @@ try {
   check('the report page loads the new theme.css', /theme\.css\?v=50/.test(report));
   const adminLogin = await (await fetch(BASE + '/admin/login')).text();
   check('the admin loads the new theme.css', /theme\.css\?v=50/.test(adminLogin));
+  const signinPage = await (await fetch(BASE + '/signin')).text();
+  check('the account pages load the new account.css and account.js', /account\.css\?v=51/.test(signinPage) && /account\.js\?v=51/.test(signinPage));
   check('visual-02: the menu button carries a menu and a close icon', /data-menu>[^<]*<svg class="ico ico-menu"[\s\S]*?<svg class="ico ico-x"/.test(home));
   const testsPage = await (await fetch(BASE + '/tests')).text();
   const mnav = (html) => (html.match(/<nav class="mnav"[\s\S]*?<\/nav>/) || [''])[0];
@@ -298,6 +300,107 @@ try {
       const fl = await p.evaluate(() => { const f = document.querySelector('.flash.error'); return f ? getComputedStyle(f).backgroundColor : 'none'; });
       check('visual-09 / acc-09: the error flash is the theme red', fl === 'rgb(163, 39, 27)', fl);
       await ctx.close();
+    }
+
+    // visual-02 (second round): a scroll of the page closes the open menu at every width that shows it; opening it
+    // mid-page (the browser shifts the page to keep its place) does not
+    for (const [w, h] of [[320, 568], [390, 844], [1024, 768], [1140, 800]]) {
+      const { ctx, p } = await open(w, h);
+      await p.goto(BASE + '/terms');
+      const hidden = () => p.evaluate(() => document.querySelector('#mnav').hidden);
+      const reopen = async (y) => { await p.evaluate((y) => { document.querySelector('#mnav').hidden = true; document.querySelector('[data-menu]').setAttribute('aria-expanded', 'false'); window.scrollTo(0, y); }, y); await sleep(150); await p.click('[data-menu]'); await sleep(250); };
+      await reopen(1200); await sleep(250);
+      const mid = !(await hidden());
+      await reopen(0); await p.mouse.move(Math.round(w / 2), h - 60); await p.mouse.wheel(0, 900); await sleep(400);
+      const wheel = await hidden();
+      await reopen(0); await p.keyboard.press('PageDown'); await sleep(400);
+      const key = await p.evaluate(() => ({ hidden: document.querySelector('#mnav').hidden, exp: document.querySelector('[data-menu]').getAttribute('aria-expanded') }));
+      check(`visual-02: the menu opened mid-page stays open, and a wheel or PageDown scroll closes it (${w}px)`, mid && wheel && key.hidden && key.exp === 'false', JSON.stringify({ mid, wheel, key }));
+      await ctx.close();
+    }
+    {
+      const { ctx, p } = await open(844, 390);
+      await p.goto(BASE + '/terms'); await p.click('[data-menu]'); await sleep(250);
+      const box = await p.locator('#mnav').boundingBox(); await p.mouse.move(box.x + 40, box.y + 60); await p.mouse.wheel(0, 400); await sleep(400);
+      const m = await p.evaluate(() => { const n = document.querySelector('#mnav'), a = n.querySelectorAll('a'), r = a[a.length - 1].getBoundingClientRect(); return { hidden: n.hidden, scrolled: n.scrollTop > 0, lastBottom: r.bottom, vh: innerHeight }; });
+      check('visual-02: on a short landscape phone the open menu scrolls inside itself and reaches its last link', !m.hidden && m.scrolled && m.lastBottom <= m.vh, JSON.stringify(m));
+      await ctx.close();
+    }
+
+    // content-n8: "Skip to content" and in-page targets land below the sticky header
+    for (const [w, h] of [[390, 844], [1440, 900]]) {
+      const { ctx, p } = await open(w, h);
+      for (const u of ['/test/retatrutide', '/terms']) {
+        await p.goto(BASE + u);
+        await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await sleep(300);
+        const m = await p.evaluate(() => ({ skip: location.hash, main: document.getElementById('main').getBoundingClientRect().top, hb: document.querySelector('header.top').getBoundingClientRect().bottom }));
+        check(`content-n8: "Skip to content" leaves the top of the page below the header on ${u} (${w}px)`, m.skip === '#main' && m.main >= m.hb - 0.5, JSON.stringify(m));
+      }
+      await ctx.close();
+    }
+
+    // content-n10: the report ID placeholder fits the /verify field on small phones
+    for (const w of [320, 360]) {
+      const { ctx, p } = await open(w, 800);
+      await p.goto(BASE + '/verify'); await p.evaluate(() => document.fonts.ready); await sleep(100);
+      const ph = await p.evaluate(() => { const i = document.querySelector('.vform input'); const cs = getComputedStyle(i); const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; c.letterSpacing = cs.letterSpacing; return { text: i.placeholder, need: c.measureText(i.placeholder).width, room: i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), overflow: cs.textOverflow, size: parseFloat(cs.fontSize) }; });
+      check(`content-n10: the /verify placeholder fits at ${w}px`, ph.need <= ph.room && ph.overflow === 'ellipsis' && ph.size >= 16, JSON.stringify(ph));
+      await ctx.close();
+    }
+
+    // content-n11: the home chart labels come out at 10px or more wherever they are shown
+    for (const w of [621, 901, 1024, 1180, 1181, 1440]) {
+      const { ctx, p } = await open(w, 900);
+      await p.goto(BASE + '/');
+      const c = await p.evaluate(() => { const svg = document.querySelector('.chart svg'); const scale = svg.getBoundingClientRect().width / 620; const t = Array.from(svg.querySelectorAll('text')).filter((x) => getComputedStyle(x).display !== 'none'); return { shown: t.length, px: Math.min(...t.map((x) => parseFloat(getComputedStyle(x).fontSize))) * scale }; });
+      check(`content-n11: home chart labels are at least 10px on screen at ${w}px`, c.shown > 0 && c.px >= 10, JSON.stringify(c));
+      await ctx.close();
+    }
+
+    // rv-design-05: a clear ring around the search and ID fields while their input has focus
+    {
+      const { ctx, p } = await open(1440, 900);
+      for (const [u, sel] of [['/', 'form.finder'], ['/tests', 'form.bigsearch'], ['/track', 'form.vform'], ['/verify', 'form.vform'], ['/', 'form.verify']]) {
+        await p.goto(BASE + u);
+        const rest = await p.evaluate((sel) => getComputedStyle(document.querySelector(sel)).outlineStyle, sel);
+        await p.focus(sel + ' input');
+        const f = await p.evaluate((sel) => { const cs = getComputedStyle(document.querySelector(sel)); return { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor, offset: cs.outlineOffset }; }, sel);
+        check(`rv-design-05: ${sel} on ${u} gets a 2px ink ring while its field has focus`, rest === 'none' && f.style === 'solid' && f.width === '2px' && f.color === INK && f.offset === '3px', JSON.stringify(f));
+      }
+      await ctx.close();
+    }
+
+    // rv-design-13: the ring of the public-listing switch follows the pill; rv-design-04: the account tab row
+    {
+      const buyer = new Jar();
+      const cartForm = (await (await buyer.get('/test/retatrutide')).text()).match(/<form[^>]*data-test-form[\s\S]*?<\/form>/);
+      const fields = Object.fromEntries([...((cartForm || [''])[0]).matchAll(/<input[^>]*type="hidden"[^>]*>/g)].map((m) => [(m[0].match(/name="([^"]+)"/) || [])[1], (m[0].match(/value="([^"]*)"/) || [])[1] || '']).filter(([k]) => k));
+      await buyer.post('/cart/add', fields);
+      const coForm = (await (await buyer.get('/checkout')).text()).match(/<form[^>]*action="\/checkout"[\s\S]*?<\/form>/);
+      const coHidden = Object.fromEntries([...((coForm || [''])[0]).matchAll(/<input[^>]*type="hidden"[^>]*>/g)].map((m) => [(m[0].match(/name="([^"]+)"/) || [])[1], (m[0].match(/value="([^"]*)"/) || [])[1] || '']).filter(([k]) => k));
+      const placed = await buyer.post('/checkout', { ...coHidden, email: '', method: 'crypto:USDC', confirm: '1' });
+      const orderNo = ((placed.headers.get('location') || '').match(/ORD-[A-Z0-9]{5}/) || [''])[0];
+      const { ctx, p } = await open(1440, 900);
+      await p.goto(`${BASE}/order/${orderNo}`);
+      await p.keyboard.press('Tab'); await p.focus('button.swib');
+      const sw = await p.evaluate(() => { const b = document.activeElement, s = b.querySelector('.swi'); const cb = getComputedStyle(b), cs = getComputedStyle(s); return { fv: b.matches(':focus-visible'), button: cb.outlineStyle, pill: `${cs.outlineStyle} ${cs.outlineWidth}`, radius: cs.borderRadius }; });
+      check('rv-design-13: the focus ring of the listing switch is drawn on the rounded pill, not on a square box', !!orderNo && sw.fv && sw.button === 'none' && sw.pill === 'solid 2px' && sw.radius === '99px', `${orderNo} ${JSON.stringify(sw)}`);
+      await ctx.close();
+      const member = new Jar();
+      await member.get('/signup');
+      await member.post('/signup', { email: 'tabs@example.test', password: 'a long sentence works', name: 'Tabs' });
+      const sid = member.cookies.get('lv_session');
+      for (const w of [390, 768]) {
+        const c2 = await browser.newContext({ viewport: { width: w, height: 1024 } });
+        await c2.addCookies([{ name: 'lv_session', value: sid, url: BASE }]);
+        const q = await c2.newPage();
+        for (const u of ['/account', '/account/details', '/account/security']) {
+          await q.goto(BASE + u); await sleep(100);
+          const t = await q.evaluate(() => { const nav = document.querySelector('.anav'), on = nav && nav.querySelector('.on'); if (!on) return null; const n = nav.getBoundingClientRect(), r = on.getBoundingClientRect(); return { scroll: nav.scrollLeft, inView: r.left >= n.left && r.right <= n.right }; });
+          check(`rv-design-04: the current account tab is fully in view on ${u} at ${w}px${u === '/account' ? ', with the row unscrolled' : ''}`, !!sid && !!t && t.inView && (u !== '/account' || t.scroll === 0), JSON.stringify(t));
+        }
+        await c2.close();
+      }
     }
   }
 } catch (e) {

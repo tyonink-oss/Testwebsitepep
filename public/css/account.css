@@ -35,6 +35,8 @@
 .anav button .ico { width: 18px; height: 18px; } .anav button:hover { background: var(--soft); }
 .anav .me div { min-width: 0; } .anav .me b { display: block; line-height: 1.25; overflow-wrap: anywhere; } .anav .me small { overflow-wrap: anywhere; line-height: 1.35; margin-top: 2px; }
 .stat3.ac-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* "working days" stays together; on a narrow card it moves below the figure as a whole */
+.statc .num small { display: inline-block; white-space: nowrap; margin-left: 0; }
 .ac-notes { display: grid; gap: 10px; margin-bottom: 26px; } .stat3 + .shead { margin-top: 26px; }
 .shead .link { min-height: 44px; }
 .oitem > div { min-width: 0; } .oitem b { overflow-wrap: anywhere; } .ac-more { font-weight: 500; font-size: .9rem; color: var(--muted); white-space: nowrap; }

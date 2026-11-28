@@ -347,9 +347,7 @@ function noticesFor(list) {
 function overview(userId) {
   const list = ordersOf(userId);
   const reports = reportsOf(userId);
-  const turn = get(`SELECT AVG(julianday(i.at) - julianday(r.at)) AS d FROM orders o
-    JOIN order_events r ON r.order_id = o.id AND r.status = 'received'
-    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued' WHERE o.user_id = ? AND o.is_demo = 0`, userId).d;
+  const turn = store.turnaroundOf('o.user_id = ? AND o.is_demo = 0', userId);   // working days, as on the home page
   const active = list.filter((o) => o.active);
   // Example orders and sample reports never count in the figures.
   return {

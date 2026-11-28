@@ -24,7 +24,12 @@
     });
   });
 
-  // On small screens the account navigation scrolls sideways: keep the current section in view.
+  // On small screens the account navigation scrolls sideways: bring the current section fully into view, measured
+  // against the row itself, and leave the row where it is when the section is already visible.
   var on = doc.querySelector('.anav .on');
-  if (on && on.parentNode.scrollWidth > on.parentNode.clientWidth) on.parentNode.scrollLeft = Math.max(0, on.offsetLeft - 16);
+  if (on && on.parentNode.scrollWidth > on.parentNode.clientWidth) {
+    var nav = on.parentNode, from = on.getBoundingClientRect().left - nav.getBoundingClientRect().left - nav.clientLeft + nav.scrollLeft, to = from + on.offsetWidth;
+    if (from < nav.scrollLeft) nav.scrollLeft = Math.max(0, from - 16);
+    else if (to > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = to - nav.clientWidth + 16;
+  }
 })();

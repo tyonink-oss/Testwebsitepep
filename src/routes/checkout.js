@@ -59,7 +59,8 @@ function turnaround(items) {
   }
   if (!items.length) days = target;
   if (allRush) return { rush: true, hours, days, results: `Results within ${hours} hours of receipt`, short: `within ${hours} h`, arrival: `within ${hours} hours of arrival`, receipt: `within ${hours} hours of receipt` };
-  return { rush: false, days, results: `Results in about ${days} working days`, short: `about ${days} days`, arrival: `about ${days} working days after arrival`, receipt: `about ${days} working days after we receive it` };
+  const wd = days === 1 ? 'working day' : 'working days';
+  return { rush: false, days, results: `Results in about ${days} ${wd}`, short: `about ${days} ${wd.replace(' ', '\u00a0')}`, arrival: `about ${days} ${wd} after arrival`, receipt: `about ${days} ${wd} after we receive it` };
 }
 const turnaroundOfLines = (lines) => turnaround(lines.map((l) => ({ days: l.test.turnaround_days, addons: l.addons.map((a) => a.slug) })));
 const checkoutView = (lines) => ({ title: 'Checkout', lines, subtotal: store.subtotal(lines), addonCount: lines.reduce((n, l) => n + l.addons.length, 0), stats: store.liveStats(), turnaround: turnaroundOfLines(lines), noindex: true });

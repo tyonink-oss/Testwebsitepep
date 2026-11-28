@@ -11,9 +11,10 @@
     <h2>What is collected</h2>
     <p>An order consists of the tests you chose, what you declared about each sample, the optional note for the lab, and an order ID. An email address is stored only if you enter one. If you mark the order as shipped, the carrier and tracking number you enter are stored, and that step is logged with your IP address. No name, no postal address and no account are required.</p>
     <p>If you create an account, it holds your email address, an optional name and a password hash, and links your orders to it. If you switch on two-step sign-in, its secret and your recovery codes (stored as hashes) are kept with the account.</p>
+    <p>The site keeps a session only once you use it for something, such as adding a test to your order, signing in or sending a form. A session is stored on our server and holds the order you are putting together (and, after checkout, the ID of the order you placed), which account is signed in, and the short notices shown after a form is sent. It is deleted after 30 days without a visit, and at once when you sign out.</p>
     <p>A message sent through the <a href="/contact">contact form</a> (name, email address, order ID and message) is kept in our outbox, like every email the site sends. To limit abuse, sign-ins, orders, lookups and contact messages are counted per IP address in memory; these counters are not stored and reset when the server restarts.</p>
     <h2>What is not collected</h2>
-    <p>This site sets one cookie, which holds the contents of your order until checkout and, when you sign in, your session. There are no advertising cookies, no third-party analytics and no tracking pixels. Fonts, scripts and images are served from this site.</p>
+    <p>This site sets one cookie, which holds only a random session ID that links your browser to that session. There are no advertising cookies, no third-party analytics and no tracking pixels. Fonts, scripts and images are served from this site.</p>
     <h2>Payments</h2>
     <p>Card payments, when offered, are handled on Stripe's payment page; card numbers never reach this site. Crypto payments are matched by amount and carry no personal data from us.</p>
     <h2>Reports</h2>

@@ -118,6 +118,23 @@ try {
   check('turnaround is stated in working days, never business days', !/business day/i.test(turnaround) && turnaround.includes('working days'));
   check('the test page states its turnaround in working days', /Turnaround 7 working days/.test(main(await page('/test/blind-peptide-screening'))));
 
+  // 4b. turnaround in working days everywhere, with the singular; the catalog column; privacy and about (content-02, content-11, rv-design-07, content-n4, content-n9, rv-design-02)
+  const readoutOf = (html) => (html.match(/<div class="readout[\s\S]*?<\/section>/) || [''])[0];
+  check('a fresh install reads "5 working days · Turnaround target"', readoutOf(home).includes('<div class="v">5 <small>working days</small></div><div class="k">Turnaround target</div>') && !/<small>days<\/small>/.test(home), readoutOf(home).replace(/\s+/g, ' ').slice(0, 400));
+  await setSetting('turnaround_target_days', '1');
+  const home1 = await page('/');
+  check('a target of one reads "1 working day" on the home read-out, the home steps and the FAQ', home1.includes('<div class="v">1 <small>working day</small></div><div class="k">Turnaround target</div>') && text(home1).includes('About 1 working day after your sample arrives')
+    && main(await page('/faq')).includes('The target is 1 working day from the day your sample arrives') && main(await page('/send-sample')).includes('The target is 1 working day from receipt'));
+  await setSetting('turnaround_target_days', '5');
+  const catalog = await page('/tests');
+  const heads = [home, catalog, await page('/test/retatrutide')].map((h) => (h.match(/<div class="lhead">[\s\S]*?<\/div>/) || [''])[0]);
+  check('the catalog column is headed "Working days" on the home page, /tests and the related tests of a test page', heads.every((h) => h.includes('<span>Working days</span>') && !h.includes('<span>Time</span>')), heads.map((h) => h.slice(0, 120)).join(' | '));
+  check('catalog rows show the number of working days, with the unit for screen readers, and never "N days"', /<span class="rdays">5<span class="sr"> working days<\/span><\/span>/.test(catalog) && /<span class="rdays">7<span class="sr"> working days<\/span><\/span>/.test(catalog) && !/rdays">\d+ days/.test(catalog + home));
+  const priv2 = main(privacy);
+  check('privacy: the cookie holds only a random session ID; the session is kept on the server and deleted after 30 idle days', priv2.includes('holds only a random session ID') && priv2.includes('stored on our server') && priv2.includes('deleted after 30 days without a visit') && !priv2.includes('holds the contents of your order'));
+  const aboutNow = main(await page('/about'));
+  check('about: a report is identified by the laboratory\'s own sample number, not the code given at order time', !aboutNow.includes('Each sample gets a code when you order, and its report names that code') && aboutNow.includes("identified by the laboratory's own sample number") && aboutNow.includes('never shows your order ID'));
+
   // 5. privacy lists what is stored, terms say how to cancel (content-12)
   const priv = main(privacy);
   check('privacy lists the optional name, two-step secret, contact messages, lab note and tracking number', ['optional name', 'two-step sign-in', 'contact form', 'note for the lab', 'tracking number'].every((s) => priv.includes(s)));
@@ -210,6 +227,35 @@ try {
   const lock = JSON.parse(readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
   check('package-lock.json carries the package name', lock.name === 'vialidated' && lock.packages[''].name === 'vialidated');
   check('no file in the package root names the old brand', !/daltonproof/i.test(readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8') + readFileSync(path.join(ROOT, 'glm-redesign-prompt.md'), 'utf8')));
+
+  // 12. the turnaround is measured in working days, and "Samples analysed" counts samples (content-02, content-n4, content-n5, rv-j-04, rv-design-07)
+  const wd = JSON.parse(await lab(`const { workingDays: w } = require('./src/store'); console.log(JSON.stringify([w('2026-11-20T10:00:00Z', '2026-11-23T09:00:00Z'), w('2026-11-24T09:00:00Z', '2026-11-24T17:00:00Z'), w('2026-11-21T10:00:00Z', '2026-11-23T10:00:00Z'), w('2026-11-16T10:00:00Z', '2026-11-20T10:00:00Z'), w('2026-11-16T10:00:00Z', '2026-11-23T10:00:00Z')]));`));
+  check('working days: Friday to Monday is 1, the same day 0, Saturday to Monday 1, Monday to Friday 4, a full week 5', JSON.stringify(wd) === '[1,0,1,4,5]', JSON.stringify(wd));
+  const setTurn = (no, rec, done) => lab(`const { get, run } = require('./src/db'); const id = get('SELECT id FROM orders WHERE order_no = ?', ${q(no)}).id;
+    run("UPDATE order_events SET at = ? WHERE order_id = ? AND status = 'received'", ${q(rec)}, id); run("UPDATE order_events SET at = ? WHERE order_id = ? AND status = 'certificate_issued'", ${q(done)}, id);`);
+  const liveNow = async () => JSON.parse(await lab(`console.log(JSON.stringify(require('./src/store').liveStats()));`));
+  // the only finished real order without a sample report is o2: received on a Friday, reported on the Monday after
+  await setTurn(o2, '2026-11-20T10:00:00.000Z', '2026-11-23T10:00:00.000Z');
+  let live = await liveNow();
+  const r1 = readoutOf(await page('/'));
+  check('a sample received on Friday and reported on Monday took 1 working day, not 3 days', live.turnaround === 1 && r1.includes('<div class="v">1 <small>working day</small></div><div class="k">Average turnaround</div>'), `${live.turnaround} ${r1.replace(/\s+/g, ' ').slice(0, 300)}`);
+  await setTurn(o2, '2026-11-24T09:00:00.000Z', '2026-11-24T15:00:00.000Z');
+  live = await liveNow();
+  const r0 = readoutOf(await page('/'));
+  check('a same-day report reads "< 1 working day" and does not fall back to the target', live.turnaround === 0 && r0.includes('<div class="v">&lt; 1 <small>working day</small></div><div class="k">Average turnaround</div>') && !/0\.0/.test(r0) && !r0.includes('Turnaround target'), r0.replace(/\s+/g, ' ').slice(0, 300));
+  const o4 = await checkout('', 'crypto:USDC', [{ test_id: bpc }]);
+  const o4page = main(await page(`/order/${o4}`));
+  check('the order stepper says "about 5 working days", like the card on the same page', o4page.includes('Report about 5 working days') && !/about \d+ days/.test(o4page), (o4page.match(/Report about[^.]{0,30}/) || [''])[0]);
+  // a revoked report and its replacement are one sample
+  const before = await liveNow();
+  const homeBefore = readoutOf(await page('/'));
+  const firstOfO2 = await lab(`const { get } = require('./src/db'); console.log(get("SELECT c.public_id FROM certificates c JOIN order_samples s ON s.id = c.sample_id JOIN orders o ON o.id = s.order_id WHERE o.order_no = ? AND c.status = 'active' ORDER BY c.id LIMIT 1", ${q(o2)}).public_id);`);
+  await lab(`const c = require('./src/certs'); const { get } = require('./src/db'); const sid = get('SELECT sample_id FROM certificates WHERE public_id = ?', ${q(firstOfO2)}).sample_id;
+    c.revokeCertificate(${q(firstOfO2)}, 'Wrong vial.'); c.issueCertificate({ sampleId: sid, input: { hplc_purity_pct: 98.9, peaks: [{ rt: 7.9, area_pct: 98.9, name: 'Main' }] } });`);
+  const after = await liveNow();
+  const homeAfter = readoutOf(await page('/'));
+  const analysedCell = (h) => (h.match(/<div class="v">(\d+)<\/div><div class="k">Samples? analysed<\/div>/) || [])[1];
+  check('"Samples analysed" counts a revoked report and its replacement as one sample', after.analysed === before.analysed && after.reports === before.reports + 1 && analysedCell(homeAfter) === analysedCell(homeBefore) && Number(analysedCell(homeAfter)) === before.analysed, `${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
 } finally {
