@@ -154,7 +154,7 @@ const fmtDateTime = (iso) => {
 // Fixed-window in-memory rate limiter (per process), good enough for a single-node shop.
 function rateLimiter(max, windowMs) {
   const hits = new Map();
-  return (key) => {
+  const take = (key) => {
     const t = Date.now();
     const e = hits.get(key);
     if (!e || t > e.reset) { hits.set(key, { n: 1, reset: t + windowMs }); return true; }
@@ -162,10 +162,28 @@ function rateLimiter(max, windowMs) {
     if (hits.size > 5000) for (const [k, v] of hits) if (t > v.reset) hits.delete(k);
     return e.n <= max;
   };
+  // Whether the next call would be refused, without counting one.
+  take.blocked = (key) => { const e = hits.get(key); return !!e && Date.now() <= e.reset && e.n >= max; };
+  return take;
+}
+
+// A form field is a string, or a list of strings for a repeated name. Anything else a body parser can build from a
+// crafted body (an object such as message[toString]=1, which makes String() throw) is dropped and reads as an empty
+// field, and so is a field named like a property of every object (__proto__, toString, ...). Used for urlencoded
+// bodies (server.js) and for multipart ones after multer (src/routes/admin.js).
+const PROTO_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
+function stringFields(body) {
+  if (body && typeof body === 'object') {
+    for (const k of Object.keys(body)) {
+      const v = body[k];
+      if (PROTO_KEYS.has(k) || !(typeof v === 'string' || (Array.isArray(v) && v.every((x) => typeof x === 'string')))) delete body[k];
+    }
+  }
+  return body;
 }
 
 module.exports = {
   money, slugify, canonicalJson, newCertId, normalizeCertId, randomChars, token, sha256,
   signValue, unsignValue, parseCookies, hashPassword, checkPassword,
-  totpVerify, totpMatch, totpCode, newTotpSecret, mulberry32, seedFrom, fmtDate, fmtDateTime, rateLimiter,
+  totpVerify, totpMatch, totpCode, newTotpSecret, mulberry32, seedFrom, fmtDate, fmtDateTime, rateLimiter, stringFields,
 };

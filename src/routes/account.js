@@ -8,6 +8,8 @@ const accounts = require('../accounts');
 const { normalizeOrderNo } = require('../orders');
 const qr = require('../qr');
 const { rateLimiter } = require('../util');
+// The per-connection limit on order IDs that match no order, shared with /order/<ID> and /track (src/routes/checkout.js).
+const { orderMisses } = require('./checkout');
 
 const MIN = 60 * 1000;
 // Per connection (IP) unless noted. Sign-in counts failures only; sign-up and reset requests count every attempt.
@@ -23,6 +25,7 @@ const verifyMails = accounts.limiter(3, 60 * MIN);         // per account
 const resetPosts = rateLimiter(30, 10 * MIN);
 
 const TOO_MANY = 'Too many attempts from this connection. Wait a few minutes and try again.';
+const TOO_MANY_LOOKUPS = 'Too many order lookups from this connection. Wait a few minutes and try again.';
 // The per-address and per-account limits say what they are: someone else's failures can cause them.
 const ADDRESS_PAUSED = 'Sign-in for this address is paused for a few minutes after many failed attempts. You can reset your password to continue now.';
 const ACCOUNT_PAUSED = 'Too many attempts for this account. Wait a few minutes and try again.';
@@ -80,11 +83,14 @@ function finish(req, res, user, c) {
   signIn(req, user);
   accounts.claimOrdersByEmail(user);
   if (c.order) {
-    const r = accounts.attachOrder(user, c.order);
+    // the sign-in goes ahead; the order is looked up only within the connection's limit on unknown order IDs
+    const r = orderMisses.blocked(req.ip) ? { ok: false, code: 'paused', orderNo: c.order } : accounts.attachOrder(user, c.order);
+    if (r.code === 'notfound') orderMisses.hit(req.ip);
     if (r.code === 'attached') req.flash('ok', `Order ${r.orderNo} was added to your account.`);
     else if (!r.ok && r.code !== 'invalid') {
       const prev = req.session.flash;                      // after sign-up: keep "Your account is ready" in front
-      req.flash(prev ? prev.type : 'error', `${prev ? `${prev.text} ` : ''}${accounts.attachMessage(r)}`);
+      const text = r.code === 'paused' ? `Order ${r.orderNo} was not added: there were too many order lookups from this connection. Wait a few minutes, then add it under Orders.` : accounts.attachMessage(r);
+      req.flash(prev ? prev.type : 'error', `${prev ? `${prev.text} ` : ''}${text}`);
     }
   }
   res.redirect(303, c.next || '/account');
@@ -270,7 +276,9 @@ router.post('/account/orders/attach', (req, res) => {
   const raw = String(req.body.order || '').trim().slice(0, 20);
   const key = `${req.account.id}|${req.ip}`;
   if (attachFails.blocked(key)) return ordersPage(req, res, { form: { order: raw }, errors: { order: TOO_MANY } }, 429);
+  if (orderMisses.blocked(req.ip)) return ordersPage(req, res, { form: { order: raw }, errors: { order: TOO_MANY_LOOKUPS } }, 429);
   const r = accounts.attachOrder(req.account, raw);
+  if (r.code === 'notfound') orderMisses.hit(req.ip);
   if (r.ok) {
     req.flash('ok', r.code === 'already' ? `Order ${r.orderNo} is already in your account.` : `Order ${r.orderNo} was added to your account.`);
     return res.redirect(303, '/account/orders');

@@ -97,7 +97,7 @@ db.exec('PRAGMA busy_timeout = 5000');
 const one = (sql, ...p) => db.prepare(sql).get(...p);
 const sessionRows = () => one('SELECT COUNT(*) AS n FROM sessions').n;
 const sessionKey = (cookie) => crypto.createHash('sha256').update(`session:${decodeURIComponent(cookie).split('.')[0]}`).digest('hex');
-let second = null;
+let second = null, third = null;
 
 try {
   const testId = one("SELECT id FROM tests WHERE slug = 'bpc-157'").id;
@@ -237,9 +237,9 @@ try {
   // new session rows per connection are capped, so a script cannot fill the disk
   const flood = newIp();
   const fresh = [];
-  for (let i = 0; i < 302; i++) fresh.push(new Jar(flood).post('/cart/add', { test_id: testId }).then((x) => x.headers.getSetCookie().some((c) => /^lv_session=[^;]/.test(c))));
+  for (let i = 0; i < 1002; i++) fresh.push(new Jar(flood).post('/cart/add', { test_id: testId }).then((x) => x.headers.getSetCookie().some((c) => /^lv_session=[^;]/.test(c))));
   const made = (await Promise.all(fresh)).filter(Boolean).length;
-  check('one connection can start at most 300 sessions in 10 minutes', made === 300, String(made));
+  check('one connection can start at most 1000 sessions in 10 minutes', made === 1000, String(made));
   check('a new connection still gets a session', !!(await (async () => { const j = new Jar(); await j.post('/cart/add', { test_id: testId }); return j.sid; })()));
 
   // 3. form bodies (sec-12): objects and JSON never reach the routes
@@ -393,15 +393,149 @@ try {
   check('with DOMAIN set and no NODE_ENV the session cookie is Secure', r.status === 303 && r.headers.getSetCookie().some((c) => /^lv_session=[^;]+;.*; Secure/.test(c)), r.headers.getSetCookie().join(' | '));
   check('and HSTS is sent', /max-age=\d+/.test(r.headers.get('strict-transport-security') || ''));
   check('a plain-http local run sends neither', !(await fetch(`${BASE}/`)).headers.get('strict-transport-security'));
+
+  // 11. many new guests behind one address (security-n6): past the limit the next one is told so, not silently
+  // dropped; a visitor who signs in or already has a session is not affected
+  r = await new Jar(flood).post('/cart/add', { test_id: testId, lot: 'NEXT-GUEST' });
+  body = await r.text();
+  check('past the limit a new guest from that address gets 429 with an explanation, not an empty order', r.status === 429 && body.includes('Too many new visitors came from this connection') && r.headers.get('retry-after') === '600' && r.headers.getSetCookie().length === 0, String(r.status));
+  check('the limit is logged once, without the address', (server.log.match(/\[sessions\]/g) || []).length === 1 && !server.log.includes(flood));
+  const behind = new Jar(flood);
+  r = await behind.post('/signin', attacker);
+  const signedBehind = r.status === 303 && !!behind.sid;
+  r = await behind.post('/cart/add', { test_id: testId, lot: 'BEHIND-NAT' });
+  check('signing in from that address still works, and the signed-in visitor can add a sample', signedBehind && r.status === 302 && (await behind.text('/cart')).includes('BEHIND-NAT'));
+
+  // 12. order IDs through accounts (sec-02, guest-02): sign-in with an order and attaching an order share the
+  // per-connection limit on unknown order IDs with /order and /track
+  const prober = new Jar();
+  const pacct = { email: 'prober@example.test', password: 'prober-password-1' };
+  await prober.post('/signup', pacct);
+  await prober.post('/signout', {});
+  const pmiss = [];
+  for (let i = 0; i < 35; i++) pmiss.push((await prober.get(`/track?id=ORD-${rnd(5)}`)).status);
+  const flashes = [];
+  for (let i = 0; i < 5; i++) {
+    const j = new Jar(prober.ip);
+    r = await j.post('/signin', { ...pacct, order: `ORD-${rnd(5)}` });
+    pmiss.push(r.status);
+    flashes.push(((await j.text('/account')).match(/No order matches ORD-[A-Z0-9]{5}/) || [''])[0]);
+  }
+  check('35 unknown IDs on /track and 5 sign-ins with an unknown order ID are answered normally', pmiss.slice(0, 35).every((s) => s === 404) && pmiss.slice(35).every((s) => s === 303) && flashes.every(Boolean), JSON.stringify(tally(pmiss)));
+  check('the sign-ins counted as misses: /order and /track now answer 429 to that connection', (await prober.get(`/order/ORD-${rnd(5)}`)).status === 429 && (await prober.get(`/track?id=ORD-${rnd(5)}`)).status === 429);
+  const flashFor = async (order) => { const j = new Jar(prober.ip); const res = await j.post('/signin', { ...pacct, order }); return { status: res.status, text: ((await j.text('/account')).match(/Order ORD-[A-Z0-9]{5} was not added[^<]*/) || [''])[0], j }; };
+  const fUnknown = await flashFor(`ORD-${rnd(5)}`), fReal = await flashFor(placedNo);
+  check('a blocked connection still signs in, and is told the order was not looked up', fUnknown.status === 303 && fUnknown.text.includes('too many order lookups from this connection'), fUnknown.text);
+  check('the answer is the same for a real order, so it reveals nothing', fReal.status === 303 && fReal.text.replace(placedNo, 'X') === fUnknown.text.replace(/ORD-[A-Z0-9]{5}/, 'X') && one('SELECT user_id FROM orders WHERE order_no = ?', placedNo).user_id === null, fReal.text);
+  r = await fReal.j.post('/account/orders/attach', { order: placedNo });
+  body = await r.text();
+  check('attaching an order from that connection answers 429 too, for a real order as well', r.status === 429 && body.includes('Too many order lookups from this connection') && (await fReal.j.post('/account/orders/attach', { order: `ORD-${rnd(5)}` })).status === 429);
+  const attacher = new Jar();
+  await attacher.post('/signup', { email: 'attacher@example.test', password: 'attacher-password-1' });
+  const amiss = [];
+  for (let i = 0; i < 31; i++) amiss.push((await attacher.get(`/track?id=ORD-${rnd(5)}`)).status);
+  for (let i = 0; i < 9; i++) amiss.push((await attacher.post('/account/orders/attach', { order: `ORD-${rnd(5)}` })).status);
+  check('unknown IDs on /account/orders/attach are answered with 404', amiss.slice(31).every((s) => s === 404), JSON.stringify(tally(amiss)));
+  check('and count as misses: /order then answers 429 to that connection', (await attacher.get(`/order/ORD-${rnd(5)}`)).status === 429 && (await attacher.post('/account/orders/attach', { order: `ORD-${rnd(5)}` })).status === 429);
+
+  // 13. the QR image and the attachment take a report ID too (sec-08): same gate, a 404 counts as a miss
+  const qscan = newIp();
+  const qget = (url) => fetch(BASE + url, { headers: { 'x-forwarded-for': qscan }, redirect: 'manual' });
+  const q1 = [];
+  for (let i = 0; i < 40; i++) q1.push((await qget(`/verify/VD-${rnd(6)}-${rnd(4)}/qr.png`)).status);
+  check('40 unknown IDs on qr.png are answered with 404', q1.every((s) => s === 404), JSON.stringify(tally(q1)));
+  const q2 = { unknown: (await qget(`/verify/VD-${rnd(6)}-${rnd(4)}/qr.png`)).status, real: (await qget('/verify/VD-DEMO-2025/qr.png')).status, attachment: (await qget('/verify/VD-DEMO-2025/attachment')).status, page: (await qget('/verify/VD-DEMO-2025')).status };
+  check('then qr.png, the attachment and the report page answer 429, even for a real report', Object.values(q2).every((s) => s === 429), JSON.stringify(q2));
+  const ascan = newIp();
+  const a1s = [];
+  for (let i = 0; i < 40; i++) a1s.push((await fetch(`${BASE}/verify/VD-${rnd(6)}-${rnd(4)}/attachment`, { headers: { 'x-forwarded-for': ascan } })).status);
+  r = await fetch(`${BASE}/verify/VD-DEMO-2025`, { headers: { 'x-forwarded-for': ascan } });
+  check('40 attachment misses also block the connection', a1s.every((s) => s === 404) && r.status === 429, `${JSON.stringify(tally(a1s))} then ${r.status}`);
+  r = await fetch(`${BASE}/verify/VD-DEMO-2025/qr.png`, { headers: { 'x-forwarded-for': newIp() } });
+  check('a real QR image still opens from another connection', r.status === 200 && r.headers.get('content-type') === 'image/png');
+
+  // 14. the design mockups (content-06): never served through /static, however the path is spelled
+  const spellings = ['/static/preview/index.html', '/static//preview/index.html', '/static/preview%2Findex.html', '/static/%70review/index.html', '/static/css/..%2Fpreview/index.html', '/static/PREVIEW/index.html', '/static/preview/'];
+  const sp = {};
+  for (const u of spellings) sp[u] = (await fetch(BASE + u, { redirect: 'manual' })).status;
+  check('the mockups are not reachable under /static', Object.values(sp).every((s) => s === 404), JSON.stringify(sp));
+  check('other static files still are', (await fetch(`${BASE}/static/css/theme.css`)).status === 200);
+
+  // 15. a refused cross-site post gets the site's error page and changes nothing (security-n7)
+  const shopper = new Jar();
+  await shopper.post('/cart/add', { test_id: testId, lot: 'FLASH-WAITS' });
+  r = await fetch(`${BASE}/cart/remove`, { method: 'POST', headers: { cookie: shopper.header(), origin: 'https://evil.example', 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': shopper.ip }, body: 'index=0', redirect: 'manual' });
+  body = await r.text();
+  check('a refused cross-site post gets the error page of the site, marked noindex', r.status === 403 && body.includes('Form not accepted') && body.includes('<meta name="robots" content="noindex">') && r.headers.getSetCookie().length === 0, String(r.status));
+  cart = await shopper.text('/cart');
+  check('the cart and the waiting message are untouched', cart.includes('FLASH-WAITS') && /added to your order/.test(cart));
+
+  // 16. admin forms, multipart included (sec-12): only string fields reach the routes; no field name crashes a route
+  const fadm = new Jar(adminIp);
+  r = await fadm.post('/admin/login', ADMIN);
+  const atok = csrfOf(await fadm.text('/admin/security'));
+  check('the admin signs in for the form checks', r.status === 302 && atok.length >= 16, String(r.status));
+  const multi = (url, fields) => { const fd = new FormData(); for (const [k, v] of fields) fd.append(k, v); return fetch(`${BASE}${url}${url.includes('?') ? '&' : '?'}_csrf=${encodeURIComponent(atok)}`, { method: 'POST', headers: { cookie: fadm.header(), origin: BASE, 'x-forwarded-for': fadm.ip }, body: fd, redirect: 'manual' }); };
+  r = await multi('/admin/certificates/save', [['key[toString]', '1']]);
+  check('a multipart field named key[toString] on the report editor no longer gives 500', r.status < 500, String(r.status));
+  r = await fadm.post('/admin/certificates/new', { _csrf: atok, test: String(testId), amount: '10 mg' });
+  const dkey = ((await fadm.text(loc(r))).match(/name="key" value="([^"]+)"/) || [])[1] || '';
+  r = await multi('/admin/certificates/save', [['key', dkey], ['rows_sent', '1'], ['title', 'Kept title'], ['manufacturer[toString]', '1'], ['analyst[a][b]', 'x'], ['__proto__[polluted]', '1'], ['toString', '1'],
+    ['row_test[]', 'Identity'], ['row_method[]', 'LC-MS'], ['row_result[]', 'Matches'], ['row_spec[]', 'Matches'], ['row_outcome[]', 'PASS'],
+    ['row_test[]', 'Purity'], ['row_method[]', 'HPLC'], ['row_result[]', '99 %'], ['row_spec[]', '98 %'], ['row_outcome[]', 'PASS'], ['action', 'draft']]);
+  const saved = JSON.parse((one('SELECT value FROM settings WHERE key = ?', `report_draft:${dkey}`) || { value: '{}' }).value);
+  check('a multipart save keeps repeated fields as lists and drops crafted ones', r.status < 500 && !!dkey && saved.form && saved.form.rows.length === 2 && saved.form.title === 'Kept title' && typeof saved.form.analyst === 'string', `${r.status} ${JSON.stringify(saved.form && { rows: saved.form.rows.length, title: saved.form.title, analyst: saved.form.analyst })}`);
+  const ids = {
+    no: placedNo, test: testId, cert: 'VD-DEMO-2025', cat: one('SELECT id FROM categories LIMIT 1').id, addon: one('SELECT id FROM addons LIMIT 1').id, email: one('SELECT id FROM emails LIMIT 1').id,
+  };
+  const routes = ['/admin/setup', '/admin/login', '/admin/samples/example-order', `/admin/orders/${ids.no}/status`, `/admin/orders/${ids.no}/tracking`, `/admin/orders/${ids.no}/note`, `/admin/orders/${ids.no}/email`,
+    '/admin/tests/new', `/admin/tests/${ids.test}`, '/admin/tests/categories', `/admin/tests/categories/${ids.cat}`, '/admin/tests/addons', `/admin/tests/addons/${ids.addon}`,
+    '/admin/certificates/new', '/admin/certificates/save', '/admin/certificates/issue', '/admin/certificates/discard', `/admin/certificates/${ids.cert}/public`, `/admin/certificates/${ids.cert}/revoke`, `/admin/certificates/${ids.cert}/report`,
+    '/admin/settings', '/admin/settings/test-email', `/admin/emails/${ids.email}/resend`, '/admin/security/password', '/admin/security/totp/start', '/admin/security/totp/cancel', '/admin/security/totp/confirm', '/admin/security/totp/disable',
+    `/admin/tests/addons/${ids.addon}/delete`, `/admin/tests/categories/${ids.cat}/delete`, `/admin/tests/${ids.test}/delete`, '/admin/samples/purge', '/admin/logout'];
+  const names = ['key', 'title', 'name', 'email', 'password', 'current', 'new_password', 'code', 'token', 'q', 'note', 'reason', 'reference', 'carrier', 'tracking', 'admin_note', 'status', 'notify', 'to', 'price', 'slug', 'category_id', 'kind', 'description', 'summary', 'sort', 'active', 'action', 'preset', 'rows_sent', 'row_test', 'row_outcome', 'stamp', 'back', 'amount', 'lot', 'manufacturer', 'test', 'sample', 'is_public', 'allow', 'brand_name', 'smtp_host', 'analyst', 'confirm'];
+  const crafted = (variant) => [...names.map((n) => [variant ? `${n}[a][b]` : `${n}[toString]`, '1']), ['__proto__[polluted]', '1'], ['constructor[prototype][polluted]', '1'], ['toString', '1'], ['valueOf', '1'], ['hasOwnProperty', '1']];
+  const fuzz = {};
+  for (const url of routes) {
+    for (const variant of [0, 1]) {
+      const body = new URLSearchParams([['_csrf', atok], ...crafted(variant)]);
+      const u = await fetch(`${BASE}${url}?_csrf=${encodeURIComponent(atok)}`, { method: 'POST', headers: { cookie: fadm.header(), origin: BASE, 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': fadm.ip }, body, redirect: 'manual' });
+      const m = await multi(url, crafted(variant));
+      for (const st of [u.status, m.status]) if (st >= 500) fuzz[url] = st;
+    }
+  }
+  check(`crafted fields on all ${routes.length} admin form routes, urlencoded and multipart, give no 5xx`, Object.keys(fuzz).length === 0, JSON.stringify(fuzz));
+  check('and nothing in the log is an error', !server.log.includes('[error]'), (server.log.match(/\[error\][^\n]*/) || [''])[0]);
+
+  // 17. production: no mockups at all, and a proxy that does not pass the original Host (security-n7, rv-j-02)
+  const port3 = await freePort();
+  const data3 = mkdtempSync(path.join(tmpdir(), 'lab-security-prod-'));
+  third = startServer({ ...process.env, PORT: String(port3), DATA_DIR: data3, DOMAIN: 'lab.example.com', BASE_URL: '', NODE_ENV: 'production', SEED_SAMPLE_CERTIFICATES: 'false', SMTP_HOST: '' });
+  third.data = data3;
+  await waitUp(`http://127.0.0.1:${port3}`);
+  const P3 = `http://127.0.0.1:${port3}`;
+  const prod = { root: (await fetch(`${P3}/preview/`)).status, index: (await fetch(`${P3}/preview/index.html`)).status, bare: (await fetch(`${P3}/preview`)).status, viaStatic: (await fetch(`${P3}/static/preview/index.html`)).status };
+  check('with NODE_ENV=production /preview answers 404', Object.values(prod).every((s) => s === 404), JSON.stringify(prod));
+  check('and robots.txt still disallows it', (await (await fetch(`${P3}/robots.txt`)).text()).includes('Disallow: /preview\n'));
+  const tid3 = (await (await fetch(`${P3}/test/bpc-157`)).text()).match(/name="test_id" value="(\d+)"/);
+  const viaProxy = (origin) => fetch(`${P3}/cart/add`, { method: 'POST', headers: { origin, 'sec-fetch-site': 'same-origin', 'content-type': 'application/x-www-form-urlencoded' }, body: `test_id=${tid3 ? tid3[1] : 1}`, redirect: 'manual' });
+  r = await viaProxy('https://lab.example.com');
+  check('a same-origin post whose Origin is the public address passes, whatever Host the proxy forwards', r.status === 302 && loc(r).endsWith('/cart'), `${r.status} ${loc(r)}`);
+  r = await fetch(`${P3}/signin`, { method: 'POST', headers: { origin: 'https://lab.example.com', 'content-type': 'application/x-www-form-urlencoded' }, body: 'email=a%40example.test&password=xxxxxxxxxxxx', redirect: 'manual' });
+  check('the sign-in form behind such a proxy is answered normally', r.status === 401, String(r.status));
+  const other = { evil: (await viaProxy('https://evil.example')).status, lookalike: (await viaProxy('https://lab.example.com.evil.example')).status, port: (await viaProxy('https://lab.example.com:8443')).status };
+  check('another origin is still refused there', Object.values(other).every((s) => s === 403), JSON.stringify(other));
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
 } finally {
   server.kill();
   if (second) second.kill();
+  if (third) third.kill();
   await sleep(300);
   try { db.close(); } catch { /* already closed */ }
   try { rmSync(DATA, { recursive: true, force: true }); } catch { /* temp dir is cleaned by the OS otherwise */ }
   if (second) try { rmSync(second.data, { recursive: true, force: true }); } catch { /* idem */ }
+  if (third) try { rmSync(third.data, { recursive: true, force: true }); } catch { /* idem */ }
 }
 
 console.log(results.join('\n'));

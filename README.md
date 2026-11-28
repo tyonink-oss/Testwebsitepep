@@ -57,7 +57,15 @@ Update to a new version: `git pull && docker compose up -d --build`.
 Without Docker: install Node.js 22.13 or newer, `npm ci --omit=dev`, set the variables from `.env.example`
 in the environment and run `npm start` behind any reverse proxy that terminates TLS. Secure cookies and HSTS
 switch on when `DOMAIN` or `BASE_URL` is an https address; `NODE_ENV=production` is still recommended (it
-turns on static-file caching).
+turns on static-file caching and stops serving the design mockups under `/preview`).
+
+The proxy in front must:
+- pass the original `Host` header, or `DOMAIN` / `BASE_URL` must name the public address. Every form is
+  checked against it: a form whose origin matches neither is refused ("Form not accepted"). nginx:
+  `proxy_set_header Host $host;`, Apache: `ProxyPreserveHost On` (Caddy does this by itself).
+- set `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, Apache and
+  Caddy do this by themselves). The app trusts exactly one proxy and counts its rate limits per client address
+  from this header, so run it behind one proxy and do not expose port 8090 to the internet directly.
 
 ## 3. Domain and SSL
 
