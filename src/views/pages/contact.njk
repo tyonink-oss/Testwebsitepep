@@ -12,15 +12,15 @@
       {% if sent %}
       <div class="card2" role="status"><span class="kick">Sent</span><h3 style="margin:14px 0 8px">Message sent.</h3><p class="muted">Thank you. We reply by email, normally within one business day.</p><a class="btn sm ghost" href="/" style="margin-top:16px">Back to the home page</a></div>
       {% else %}
-      {% if errors %}<div class="note warn" role="alert">{{ icon('circle-alert') }}<div><b>The message was not sent.</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}
+      {% if errors %}<div class="note warn" role="alert">{{ icon('circle-alert') }}<div><b>The message was not sent.</b><ul>{% for k, e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}
       <form class="card2" method="post" action="/contact">
         <div class="stack">
           <div class="g2">
-            <label class="fld"><span>Name or alias</span><input class="inp" name="name" type="text" value="{{ form.name }}" autocomplete="name" maxlength="120" required></label>
-            <label class="fld"><span>Email</span><input class="inp" name="email" type="email" value="{{ form.email }}" autocomplete="email" maxlength="160" required></label>
+            <label class="fld{% if errors.name %} bad{% endif %}"><span>Name or alias</span><input class="inp" name="name" type="text" value="{{ form.name }}" autocomplete="name" maxlength="120" required{% if errors.name %} aria-invalid="true"{% endif %}>{% if errors.name %}<span class="err">{{ errors.name }}</span>{% endif %}</label>
+            <label class="fld{% if errors.email %} bad{% endif %}"><span>Email</span><input class="inp" name="email" type="email" value="{{ form.email }}" autocomplete="email" maxlength="160" required{% if errors.email %} aria-invalid="true"{% endif %}>{% if errors.email %}<span class="err">{{ errors.email }}</span>{% endif %}</label>
           </div>
           <label class="fld"><span>Order ID <small>optional</small></span><input class="inp mono" name="order_no" type="text" value="{{ form.order_no }}" placeholder="ORD-XXXXX" maxlength="40" autocomplete="off"></label>
-          <label class="fld"><span>Message</span><textarea class="inp" name="message" rows="6" maxlength="4000" required>{{ form.message }}</textarea></label>
+          <label class="fld{% if errors.message %} bad{% endif %}"><span>Message</span><textarea class="inp" name="message" rows="6" maxlength="4000" required{% if errors.message %} aria-invalid="true"{% endif %}>{{ form.message }}</textarea>{% if errors.message %}<span class="err">{{ errors.message }}</span>{% endif %}</label>
           <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="c-web">Website</label><input id="c-web" name="website" type="text" tabindex="-1" autocomplete="off"></div>
           <div><button class="btn" type="submit">Send message {{ icon('arrow-right') }}</button></div>
         </div>

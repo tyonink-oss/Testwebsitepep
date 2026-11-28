@@ -18,6 +18,7 @@
   </div>
 
   <nav class="fchips" aria-label="Categories"><a{% if not cat %} class="on" aria-current="page"{% endif %} href="/tests">All <small>{{ stats.tests }}</small></a>{% for c in categories %}<a{% if cat and cat.slug == c.slug %} class="on" aria-current="page"{% endif %} href="/tests/{{ c.slug }}">{{ c.name }} <small>{{ c.n }}</small></a>{% endfor %}</nav>
+  {% if type or (types | selectattr('n') | length) %}<nav class="fchips" aria-label="Type">{% for ty in types %}{% if ty.n or type == ty.key %}<a{% if type == ty.key %} class="on" aria-current="true"{% endif %} href="{{ href({ type: '' if type == ty.key else ty.key }) }}">{{ ty.label }} <small>{{ ty.n }}</small>{% if type == ty.key %}{{ icon('x') }}{% endif %}</a>{% endif %}{% endfor %}</nav>{% endif %}
 
   <div class="cat">
     <aside class="fside" aria-label="Filters">

@@ -4,12 +4,13 @@
 /* Three colours: ink, paper and one calm green. Red appears only on a failed result.
    --accent  the green on light surfaces (filled, with --on-accent text)
    --wash    its light tint, for status pills and pass marks
-   --lime    its tint on dark surfaces (the name is kept from the first palette) */
-:root { --accent: #3d8957; --on-accent: #fff; --wash: #e0f0e4; --lime: #cfe8d6; --pass: #3d8957; --ink: #0d0f0e; --dark: #0d0f0e; }
+   --lime    its tint on dark surfaces (the name is kept from the first palette)
+   --accent-strong  a barely darker shade, only behind the white labels of filled buttons (4.5:1 with white) */
+:root { --accent: #3d8957; --accent-strong: #3b8454; --on-accent: #fff; --wash: #e0f0e4; --lime: #cfe8d6; --pass: #3d8957; --ink: #0d0f0e; --dark: #0d0f0e; }
 :root { --green: var(--pass); --green-wash: var(--wash); --ok: var(--accent); --ok-wash: var(--wash); --d-ok: var(--accent); --d-wait: var(--ink); --d-bad: var(--ink); --d-run: #9a9d96; --red: #a3271b; --red-wash: #f6e4e1; }
 
 /* accent on light surfaces: filled, with light text */
-.btn.lime { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn.lime { background: var(--accent-strong); color: var(--on-accent); border-color: var(--accent-strong); }
 .hero h1 em::after { background: var(--accent); height: .07em; }
 .ring::after, .stage2 .ring2 { border-color: var(--accent); }
 .kick::before { background: var(--accent); border-color: var(--accent); } .howb .kick::before, .b.dark .kick::before { background: var(--lime); border-color: var(--lime); }
@@ -31,7 +32,7 @@
 .lg-sq { fill: var(--accent); } .lg-ck { fill: #fff; } .lg-wd { fill: var(--ink); }
 .foot .lg-sq, .abar .lg-sq { fill: #fff; } .foot .lg-ck, .abar .lg-ck { fill: var(--accent); } .foot .lg-wd, .abar .lg-wd { fill: #fff; }
 /* outcome marks: crisp outlines; a fail is the only red on the site */
-.out { background: var(--wash); color: var(--pass); border: 1px solid color-mix(in srgb, var(--pass) 30%, transparent); padding: 2px 8px; } .out.fail { background: var(--red); color: #fff; border-color: var(--red); } .out.info { color: var(--ink-2); }
+.out { background: var(--wash); color: var(--pass); border: 1px solid color-mix(in srgb, var(--pass) 30%, transparent); padding: 2px 8px; } .out.fail { background: var(--red); color: #fff; border-color: var(--red); } .out.info { color: var(--ink-2); } .step .out { color: var(--lime); }
 .vbox { background: var(--pass); } .verdict.fail .vbox { background: var(--red); }
 .sflag { background: transparent; border-color: var(--ink); }
 .rrow select.pass { color: var(--pass); } .stt.done::before { background: var(--accent); } .stt.pay::before, .stt.way::before, .stt.paid::before { background: var(--ink); } .stt.rep::before { background: var(--lime); }

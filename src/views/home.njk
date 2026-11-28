@@ -7,7 +7,7 @@
     <h1 data-r>See what's <em>inside.</em></h1>
     <p class="lede" data-r>Identity, purity and dose for peptides, SARMs, steroids and pharma compounds. Measured in our lab, signed, and verifiable by anyone.</p>
     <form class="finder" data-r action="/tests" method="get" role="search">
-      {{ icon('search') }}<input type="search" name="q" placeholder="Search {{ stats.tests }} tests by name or CAS number" aria-label="Search tests" autocomplete="off" data-search><kbd>/</kbd>
+      {{ icon('search') }}<input type="search" name="q" placeholder="Search {{ stats.tests }} tests by name or CAS number" data-ph-short="Search {{ stats.tests }} tests or CAS" aria-label="Search tests" autocomplete="off" data-search><kbd>/</kbd>
       <button class="btn lime" type="submit" aria-label="Find my test"><span>Find my test</span>{{ icon('arrow-right') }}</button>
     </form>
     <div class="doors" data-r><a href="/track">{{ icon('package-search') }}Track an order</a><a href="/verify">{{ icon('badge-check') }}Verify a report</a><a href="/tests/blind-screening">{{ icon('circle-help') }}Not sure what it is?</a></div>
@@ -127,6 +127,7 @@
           <path class="ar" d="{{ chart.ar }}"/><path class="tr" d="{{ chart.tr }}"/>
           {% if chart.main %}<line class="cur" x1="{{ chart.main.x }}" x2="{{ chart.main.x }}" y1="8" y2="{{ chart.y0 }}"/><text class="pkl" x="{{ chart.main.lx }}" y="20" text-anchor="{{ 'end' if chart.main.left else 'start' }}">{{ chart.main.rt | fixed(2) }} min · {{ chart.main.pct | fixed(2) }} %</text>{% endif %}
         </svg>
+        {% if chart.main %}<div class="chart-pk" aria-hidden="true">Main peak {{ chart.main.rt | fixed(2) }} min · {{ chart.main.pct | fixed(2) }} %</div>{% endif %}
       </div>
       {% endif %}
       <div class="doc-foot"><span>Scan to verify, or <a href="/verify/{{ hero.public_id }}">open the full report</a> with the chromatogram and the peak table.</span><span class="qr">{{ heroQr | safe }}</span></div>

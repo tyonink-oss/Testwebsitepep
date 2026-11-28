@@ -188,13 +188,13 @@ router.get('/contact', (req, res) => res.render('pages/contact', { title: 'Conta
 router.post('/contact', async (req, res, next) => {
   try {
     const form = { name: clean(req.body.name, 120), email: clean(req.body.email, 160), message: String(req.body.message || '').trim().slice(0, 4000), order_no: clean(req.body.order_no, 40) };
-    const errors = [];
+    const errors = {};                                                        // keyed by field, as on the other forms
     if (req.body.website) return res.redirect('/contact?sent=1');            // honeypot field
-    if (!form.name) errors.push('Enter a name or alias.');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) errors.push('Enter a valid email address so we can reply.');
-    if (form.message.length < 10) errors.push('Write a message of at least 10 characters.');
-    if (!errors.length && !contactLimit(req.ip)) errors.push('Too many messages from this connection. Try again in an hour.');
-    if (errors.length) return res.status(422).render('pages/contact', { title: 'Contact', form, errors, sent: false });
+    if (!form.name) errors.name = 'Enter a name or alias.';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) errors.email = 'Enter a valid email address so we can reply.';
+    if (form.message.length < 10) errors.message = 'Write a message of at least 10 characters.';
+    if (!Object.keys(errors).length && !contactLimit(req.ip)) errors.form = 'Too many messages from this connection. Try again in an hour.';
+    if (Object.keys(errors).length) return res.status(422).render('pages/contact', { title: 'Contact', form, errors, sent: false });
     await mail.sendContact(form);
     res.redirect('/contact?sent=1');
   } catch (e) { next(e); }
