@@ -186,7 +186,8 @@ function titleStrip(doc, R, y, ctx) {
   const sx = W - M - stripW, sy = y + ctx.d.gap + 2;
   let cx = sx;
   for (const c of cells) {
-    if (c.box) doc.rect(cx, sy, c.w, stripH).fill(R.overall === 'FAIL' ? C.red : C.accent);
+    // a copy that is revoked or did not verify never shows a coloured verdict
+    if (c.box) doc.rect(cx, sy, c.w, stripH).fill(R.state === 'invalid' || R.state === 'revoked' ? C.ink2 : R.overall === 'FAIL' ? C.red : C.accent);
     label(doc, c.label, cx + padX, sy + 9, { color: c.box ? C.onAccent : C.muted });
     put(doc, c.value, cx + padX, sy + 19, { font: 'bold', size: c.box ? 15 : 13, color: c.box ? C.white : C.ink });
     if (!c.box && cx > sx + cells[0].w + 0.5) vrule(doc, cx, sy, sy + stripH);

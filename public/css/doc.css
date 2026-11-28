@@ -128,3 +128,5 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible
 }
 .more-grid p[data-b="comments"] { white-space: pre-line; }
 .verdict:not(:has(.vfig:not([hidden]))) .vbox { flex: 1 !important; }
+/* a report that is revoked or did not verify never shows a coloured verdict */
+.sheet.is-void .vbox, .sheet.is-void .verdict.fail .vbox { background: var(--ink-2); }
