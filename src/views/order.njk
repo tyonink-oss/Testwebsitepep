@@ -5,7 +5,7 @@
 {% set multi = samples.length > 1 %}
 <div class="wrap" data-order-status="{{ st }}" data-status-url="/order/{{ order.order_no }}/status.json">
   <div class="phead" style="padding-bottom:18px">
-    <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}{% if mine %}<a href="/account">My orders</a>{% else %}<a href="/track">Track an order</a>{% endif %}{{ icon('chevron-right') }}<span>{{ order.order_no }}</span></div>
+    <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}{% if mine %}<a href="/account/orders">My orders</a>{% else %}<a href="/track">Track an order</a>{% endif %}{{ icon('chevron-right') }}<span>{{ order.order_no }}</span></div>
     <div class="prow">
       <div><h1>Order <span class="mono" style="font-size:.8em;letter-spacing:-.04em">{{ order.order_no }}</span></h1><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px;color:var(--ink-2)"><span class="sts {{ pill }}">{{ headline }}</span>{% if isExample %}<span class="sampletag2">Example</span>{% endif %}<span>Placed {{ order.created_at | date }} · {{ finished or summary }}</span></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm line ghost" href="/order/{{ order.order_no }}" data-copy="{{ baseUrl }}/order/{{ order.order_no }}">{{ icon('copy') }}<span data-copy-label>Copy tracking link</span></a>{% if st == 'certificate_issued' %}<a class="btn sm line ghost" href="/tests">{{ icon('rotate-cw') }}Order again</a>{% else %}<a class="btn sm line ghost" href="/contact?order={{ order.order_no }}">{{ icon('life-buoy') }}Help</a>{% endif %}</div>
@@ -20,7 +20,7 @@
   <div class="ord">
     <div class="stack">
       {% if isExample %}<div class="note warn exnote" role="note">{{ icon('info') }}<span><b>Example order: sample data that shows every step. Not a real customer order.</b> Nobody paid for it and no sample was sent. Its report is a sample report, marked as such on the page and in the PDF.</span></div>{% endif %}
-      {% if justPlaced %}<div class="note warn" role="status">{{ icon('key-round') }}<span><b>Save your order ID: {{ order.order_no }}.</b> It is all you need to come back to this page{% if order.email %}; we also sent it to your email address{% endif %}. Bookmark the page or write the ID down.</span></div>{% endif %}
+      {% if justPlaced %}<div class="note warn" role="status">{{ icon('key-round') }}<span><b>Save your order ID: {{ order.order_no }}.</b> It is all you need to come back to this page{% if emailed %}; we also sent it to your email address{% endif %}. Bookmark the page or write the ID down.</span></div>{% endif %}
 
       {# ---- awaiting payment ---- #}
       {% if st == 'awaiting_payment' and order.pay_method == 'crypto' %}
@@ -84,24 +84,34 @@
       <div class="bigcard">
         <h2>Your sample is on its way</h2>
         <p>We log it in when it arrives at the lab. This page updates by itself, and the analysis starts from there.</p>
-        <div class="facts">{% if order.inbound_carrier %}<span>{{ order.inbound_carrier }}</span>{% endif %}{% if order.inbound_tracking %}<span>Tracking {{ order.inbound_tracking }}</span>{% endif %}{% for s in samples %}<span>{{ s.sample_code }}</span>{% endfor %}</div>
+        <div class="facts">{% if order.inbound_carrier %}<span>{{ order.inbound_carrier }}</span>{% endif %}{% if tracking %}<span>Tracking {{ tracking }}</span>{% endif %}{% for s in samples %}<span>{{ s.sample_code }}</span>{% endfor %}</div>
         <details class="more"><summary><span class="closed">Show the packing steps and the address again</span><span class="opened">Hide the packing steps</span>{{ icon('chevron-down') }}</summary>{% include "partials/sendsteps.njk" %}</details>
       </div>
       {% elif st == 'received' or st == 'in_analysis' or st == 'analysis_complete' %}
       <div class="bigcard">
         <h2>{% if st == 'received' %}Your sample has arrived{% elif st == 'in_analysis' %}Your sample is being analysed{% else %}The measurements are finished{% endif %}</h2>
-        <p>{% if st == 'received' %}It is logged in under its sample code and the analysis is scheduled. The report follows about {{ target }} working days after arrival.{% elif st == 'in_analysis' %}The tests you ordered are running. When they are done the results are reviewed, signed and published to this page.{% else %}The results are being reviewed and signed. Your report appears here as soon as it is issued.{% endif %}</p>
+        <p>{% if st == 'received' %}It is logged in under its sample code and the analysis is scheduled. The report follows {{ turnaround.arrival }}.{% elif st == 'in_analysis' %}The tests you ordered are running. When they are done the results are reviewed, signed and published to this page.{% else %}The results are being reviewed and signed. Your report appears here as soon as it is issued.{% endif %}</p>
         <div class="facts">{% for s in samples %}<span>{{ s.sample_code }} · {{ s.test_name }}</span>{% endfor %}</div>
       </div>
       {% endif %}
       {% if st == 'paid' or st == 'in_transit' or st == 'received' or st == 'in_analysis' or st == 'analysis_complete' %}
-      <div class="lockcard"><span class="ic">{{ icon('file-lock-2') }}</span><div><b>{{ 'Next' if st == 'analysis_complete' else 'Then' }}: your report</b>One signed report per sample, about {{ target }} working days after we receive it.{% if example %} <a href="/verify/{{ example.public_id }}" style="text-decoration:underline;font-weight:700;color:var(--ink)">See a sample report</a>{% endif %}</div></div>
+      <div class="lockcard"><span class="ic">{{ icon('file-lock-2') }}</span><div><b>{{ 'Next' if st == 'analysis_complete' else 'Then' }}: your report</b>One signed report per sample, {{ turnaround.receipt }}.{% if example %} <a href="/verify/{{ example.public_id }}" style="text-decoration:underline;font-weight:700;color:var(--ink)">See a sample report</a>{% endif %}</div></div>
       {% endif %}
 
       {# ---- reports that are issued (all of them when the order is complete) ---- #}
       {% if anyReport and not ended %}
       <div class="bigcard">
         {% for s in samples %}{% if s.report %}{% set r = s.report %}
+        {% if r.status == 'revoked' %}
+        <div class="result">
+          <div>
+            <span class="sts fail">Revoked</span>{% if r.is_demo %} <span class="sampletag2">Sample data</span>{% endif %}
+            <h2 style="margin-top:14px">{% if multi %}{{ s.test_name }}: report revoked{% else %}This report was revoked{% endif %}<small>{{ s.sample_code }} · {{ r.public_id }}</small></h2>
+            <p style="opacity:.85;margin-top:12px">{% if r.revoke_reason %}Reason: {{ r.revoke_reason }}. {% endif %}It is no longer valid{% if r.revoked_at %} since {{ r.revoked_at | date }}{% endif %}. The report stays reachable under its ID and is marked as revoked there.</p>
+            <div class="acts"><a class="btn white" href="/verify/{{ r.public_id }}">Open report {{ icon('arrow-right') }}</a></div>
+          </div>
+        </div>
+        {% else %}
         <div class="result">
           <div>
             {% if r.is_demo %}<span class="sampletag2">Sample data</span>{% endif %}{% if r.status == 'revoked' %} <span class="sampletag2">Revoked</span>{% endif %}
@@ -117,12 +127,13 @@
           </div>
           <div class="qrbox"><div class="q"><img src="/verify/{{ r.public_id }}/qr.png" alt="QR code that opens report {{ r.public_id }}" width="172" height="172" loading="lazy"></div>{{ r.public_id }}</div>
         </div>
+        {% endif %}
         {% endif %}{% endfor %}
       </div>
       <div class="card2" id="links">
         <h3>Share {{ 'these results' if multi else 'this result' }}</h3>
         <div class="stack" style="gap:8px">
-          {% for s in samples %}{% if s.report %}<div class="addr light"><span>{{ baseUrl | replace('https://', '') | replace('http://', '') }}/verify/{{ s.report.public_id }}</span>{% if s.report.is_public %}<span class="sts done" style="flex:none">Listed publicly</span>{% endif %}<button class="copyb" type="button" data-copy="{{ baseUrl }}/verify/{{ s.report.public_id }}">{{ icon('copy') }}<span data-copy-label>Copy link</span></button></div>{% endif %}{% endfor %}
+          {% for s in samples %}{% if s.report %}<div class="addr light"><span>{{ baseUrl | replace('https://', '') | replace('http://', '') }}/verify/{{ s.report.public_id }}{% if s.report.status == 'revoked' %}<br><span class="sts fail" style="margin-top:8px">Revoked</span>{% elif s.report.is_public %}<br><span class="sts done" style="margin-top:8px">Listed publicly</span>{% endif %}</span><button class="copyb" type="button" data-copy="{{ baseUrl }}/verify/{{ s.report.public_id }}">{{ icon('copy') }}<span data-copy-label>Copy link</span></button></div>{% endif %}{% endfor %}
         </div>
         <p class="muted" style="font-size:.88rem;margin-top:10px">Anyone with a link or the report ID can check that the report is genuine. It shows no personal details. A report appears in the <a href="/results" style="text-decoration:underline">public results</a> only when it is marked “Listed publicly”.</p>
       </div>
@@ -173,7 +184,7 @@
       {% if guest %}
       <div class="card2" style="background:var(--soft);border-color:transparent">
         <h3 style="margin-bottom:8px">Keep this order in an account</h3>
-        <p class="muted" style="font-size:.95rem">You ordered as a guest. Create a free account and this order and its reports are saved there.</p>
+        <p class="muted" style="font-size:.95rem">{% if keep == 'email' %}You ordered as a guest. Create a free account with the email address you gave for this order: once you confirm the address, this order and its reports are saved there.{% else %}You ordered as a guest. Create a free account and this order and its reports are saved there.{% endif %}</p>
         <a class="btn sm block" href="/signup?order={{ order.order_no }}" style="margin-top:14px">Create account {{ icon('arrow-right') }}</a>
       </div>
       {% elif mine %}

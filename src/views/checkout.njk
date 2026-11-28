@@ -6,7 +6,7 @@
     <div class="crumbs"><a href="/">Home</a>{{ icon('chevron-right') }}<a href="/cart">Your order</a>{{ icon('chevron-right') }}<span>Checkout</span></div>
     <div class="prow">
       <h1>Checkout</h1>
-      <div class="flowsteps" aria-label="Steps"><span class="on"><i>1</i>Review</span><em></em><span><i>2</i>Pay</span><em></em><span><i>3</i>Send sample</span><em></em><span><i>4</i>Report</span></div>
+      <div class="flowsteps" aria-label="Steps"><span><i>1</i>Review</span><em></em><span class="on" aria-current="step"><i>2</i>Pay</span><em></em><span><i>3</i>Send sample</span><em></em><span><i>4</i>Report</span></div>
     </div>
   </div>
 
@@ -15,7 +15,7 @@
       {% if errors | length %}<div class="note warn" role="alert">{{ icon('circle-alert') }}<span><b>Please check the marked fields.</b> Nothing has been ordered yet.</span></div>{% endif %}
 
       <div class="card2">
-        <div class="cstep"><i>2</i><h3>Where do we send updates?</h3><small>Optional</small></div>
+        <div class="cstep"><i>{{ icon('mail') }}</i><h3>Where do we send updates?</h3><small>Optional</small></div>
         <div class="g2">
           <label class="fld{% if errors.email %} bad{% endif %}"><span>Email address <small>optional</small></span><input class="inp" name="email" type="email" value="{{ form.email }}" autocomplete="email" placeholder="you@example.com"{% if errors.email %} aria-invalid="true"{% endif %}>{% if errors.email %}<span class="err">{{ errors.email }}</span>{% endif %}</label>
           <label class="fld"><span>Note for the lab <small>optional</small></span><input class="inp" name="notes" type="text" maxlength="600" value="{{ form.notes }}" placeholder="Anything we should know" autocomplete="off"></label>
@@ -24,11 +24,11 @@
       </div>
 
       <div class="card2">
-        <div class="cstep"><i>3</i><h3>Pay with</h3><small>{% if m.card or m.bank %}Choose one{% else %}Crypto only for now{% endif %}</small></div>
+        <div class="cstep"><i>{{ icon('wallet') }}</i><h3>Pay with</h3><small>{% if m.card or m.bank %}Choose one{% else %}Crypto only for now{% endif %}</small></div>
         {% if m.any %}
         <div class="radios" role="radiogroup" aria-label="Payment method">
           {% for c in m.crypto %}
-          <label class="radio ck"><input type="radio" name="method" value="crypto:{{ c.asset }}"{% if form.method == 'crypto:' ~ c.asset %} checked{% endif %}><span class="ci">{{ '₿' if c.asset == 'BTC' else ('₮' if c.asset == 'USDT' else '$') }}</span><b>{{ 'Bitcoin' if c.asset == 'BTC' else c.asset }}</b><small>{% if c.asset == 'BTC' %}Amount fixed at the rate when you order{% else %}Stablecoin, exact dollar amount{% endif %} · {{ c.network }}</small><span class="cb tk">{{ icon('check') }}</span></label>
+          <label class="radio ck"><input type="radio" name="method" value="crypto:{{ c.asset }}"{% if form.method == 'crypto:' ~ c.asset %} checked{% endif %}><span class="ci">{{ '₿' if c.asset == 'BTC' else ('₮' if c.asset == 'USDT' else '$') }}</span><b>{{ 'Bitcoin' if c.asset == 'BTC' else c.asset }}</b><small>{% if c.asset == 'BTC' %}Amount fixed at the rate when you order{% else %}Stablecoin, exact amount unique to your order{% endif %} · {{ c.network }}</small><span class="cb tk">{{ icon('check') }}</span></label>
           {% endfor %}
           {% if m.card %}<label class="radio ck"><input type="radio" name="method" value="card"{% if form.method == 'card' %} checked{% endif %}><span class="ci">{{ icon('credit-card') }}</span><b>Card</b><small>On the secure Stripe page</small><span class="cb tk">{{ icon('check') }}</span></label>{% endif %}
           {% if m.bank %}<label class="radio ck"><input type="radio" name="method" value="bank"{% if form.method == 'bank' %} checked{% endif %}><span class="ci">{{ icon('landmark') }}</span><b>Bank transfer</b><small>Account details on the next page</small><span class="cb tk">{{ icon('check') }}</span></label>{% endif %}
@@ -56,7 +56,7 @@
       <div class="srow t"><span>Total</span><span class="num">{{ subtotal | money }}</span></div>
       <div class="approx">{% if m.crypto.length %}You get the exact amount to send on the next page{% else %}&nbsp;{% endif %}</div>
       <button class="btn lime block" type="submit"{% if not m.any %} disabled{% endif %}>Place order {{ icon('arrow-right') }}</button>
-      <div class="assure"><div>{{ icon('check') }}Results in about {{ stats.target }} working days</div><div>{{ icon('check') }}Signed report with QR verification</div><div>{{ icon('check') }}No name or card needed</div></div>
+      <div class="assure"><div>{{ icon('check') }}{{ turnaround.results }}</div><div>{{ icon('check') }}Signed report with QR verification</div><div>{{ icon('check') }}No name or card needed</div></div>
       <p style="margin-top:16px;font-size:.88rem"><a href="/cart" style="text-decoration:underline">Back to your samples</a></p>
     </aside>
   </form>

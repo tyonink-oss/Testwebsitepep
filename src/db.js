@@ -201,6 +201,8 @@ addColumn('orders', 'user_id', 'INTEGER');                              // set w
 addColumn('orders', 'allow_public', 'INTEGER NOT NULL DEFAULT 0');      // customer agreed to list the result publicly
 addColumn('orders', 'is_demo', 'INTEGER NOT NULL DEFAULT 0');           // the example order: sample data, removed with the sample reports
 db.exec('CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)');
+db.exec('UPDATE orders SET user_id = NULL WHERE is_demo = 1 AND user_id IS NOT NULL');   // the example order belongs to no account
+addColumn('emails', 'user_id', 'INTEGER');                              // the account an account mail belongs to
 // Customer accounts: email verification, a pending change of address, and two-factor bookkeeping.
 addColumn('users', 'email_verified', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'verify_token_hash', "TEXT NOT NULL DEFAULT ''");    // sha256 of the emailed token, never the token itself

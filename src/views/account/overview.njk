@@ -4,7 +4,7 @@
       <div class="stat3{% if not stats.turnaround %} ac-two{% endif %}">
         <div class="statc"><div class="num">{{ stats.active }}</div><div class="k">Active orders</div></div>
         <div class="statc"><div class="num">{{ stats.reports }}</div><div class="k">Signed reports</div></div>
-        {% if stats.turnaround %}<div class="statc"><div class="num">{{ stats.turnaround }}<small>days</small></div><div class="k">Your average turnaround</div></div>{% endif %}
+        {% if stats.turnaround %}<div class="statc"><div class="num">{% if stats.underADay %}&lt; 1<small>day</small>{% else %}{{ stats.turnaround }}<small>days</small>{% endif %}</div><div class="k">Your average turnaround</div></div>{% endif %}
       </div>
 
       {% if notices.length %}<div class="ac-notes">

@@ -78,7 +78,10 @@ function finish(req, res, user, c) {
   if (c.order) {
     const r = accounts.attachOrder(user, c.order);
     if (r.code === 'attached') req.flash('ok', `Order ${r.orderNo} was added to your account.`);
-    else if (r.code === 'taken') req.flash('error', `Order ${r.orderNo} is already linked to another account.`);
+    else if (!r.ok && r.code !== 'invalid') {
+      const prev = req.session.flash;                      // after sign-up: keep "Your account is ready" in front
+      req.flash(prev ? prev.type : 'error', `${prev ? `${prev.text} ` : ''}${accounts.attachMessage(r)}`);
+    }
   }
   res.redirect(303, c.next || '/account');
 }
@@ -263,11 +266,8 @@ router.post('/account/orders/attach', (req, res) => {
     req.flash('ok', r.code === 'already' ? `Order ${r.orderNo} is already in your account.` : `Order ${r.orderNo} was added to your account.`);
     return res.redirect(303, '/account/orders');
   }
-  attachFails.hit(key);
-  const message = r.code === 'taken' ? `Order ${r.orderNo} is already linked to another account. You can still follow it with its ID.`
-    : r.code === 'notfound' ? `No order matches ${r.orderNo}. Check the ID in your confirmation.`
-      : 'Order IDs have the form ORD-XXXXX.';
-  ordersPage(req, res, { form: { order: raw }, errors: { order: message } }, r.code === 'notfound' ? 404 : 422);
+  if (r.code !== 'example') attachFails.hit(key);
+  ordersPage(req, res, { form: { order: raw }, errors: { order: accounts.attachMessage(r) } }, r.code === 'notfound' ? 404 : 422);
 });
 
 router.get('/account/reports', (req, res) => {
