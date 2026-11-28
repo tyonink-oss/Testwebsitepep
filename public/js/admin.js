@@ -245,7 +245,7 @@
     fetch(form.getAttribute('data-autosave'), { method: 'POST', body: payload(), credentials: 'same-origin', keepalive: !!keepalive })
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
       .then(function (r) {
-        if (r.body && r.body.saved_at) { var d = new Date(r.body.saved_at); note('Draft saved ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), true); }
+        if (r.body && r.body.saved_at) { var d = new Date(r.body.saved_at); note('Draft saved ' + d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC', true); }   // as the server writes it
         else note((r.body && r.body.errors && r.body.errors[0]) || 'Not saved. Press “Save draft”.', false);
       })
       .catch(function () { pending = true; note('Not saved yet: no connection. Press “Save draft”.', false); });

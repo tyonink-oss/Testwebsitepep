@@ -27,7 +27,7 @@
         <li class="{% if not willEmail %}no{% endif %}">{{ icon('mail') }}<span>{% if willEmail %}<b>The customer is emailed</b> at {{ email }} with the link to the report.{% elif email %}<b>Nobody is emailed.</b> Emailing is switched off for this report.{% elif d.mode == 'record' %}<b>Nobody is emailed.</b> A sample report belongs to no order.{% else %}<b>Nobody is emailed.</b> The order has no email address.{% endif %}</span></li>
         {% if willList != null %}<li class="{% if not willList %}no{% endif %}">{{ icon('globe') }}<span>{% if willList %}<b>Listed in the public results.</b>{% else %}<b>Not listed in the public results.</b> Anyone who has the key can still verify it.{% endif %}</span></li>{% endif %}
         {% if d.mode == 'revise' %}<li>{{ icon('history') }}<span><b>Correction note:</b> {{ d.form.change_note }}</span></li>{% endif %}
-        <li class="{% if not hasReport %}no{% endif %}">{{ icon('file-text') }}<span>{% if hasReport %}<b>Instrument report attached</b> ({{ d.report_name or 'PDF' }}), offered on the public page.{% else %}No instrument report is attached.{% endif %}</span></li>
+        <li class="{% if not hasReport %}no{% endif %}">{{ icon('file-text') }}<span>{% if hasReport and keepsReport %}<b>The current instrument report stays attached</b>, offered on the public page.{% elif hasReport %}<b>Instrument report attached</b> ({{ d.report_name or 'PDF' }}), offered on the public page.{% else %}No instrument report is attached.{% endif %}</span></li>
       </ul>
     </section>
     {% if notes.length %}<div class="note">{{ icon('info') }}<span><b>Please check</b><ul>{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul></span></div>{% endif %}

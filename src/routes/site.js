@@ -51,9 +51,9 @@ function exampleReport(testName) {
 function readout(stats) {
   const cells = [{ v: stats.tests, k: 'Tests in the catalog' }, { v: stats.addons, k: 'Add-on tests per sample' }];
   cells.push(stats.turnaround ? { v: stats.turnaround, unit: 'days', k: 'Average turnaround' } : { v: stats.target, unit: 'days', k: 'Turnaround target' });
-  if (stats.analysed > 0) cells.push({ v: stats.analysed.toLocaleString('en-US'), k: 'Samples analysed' });
-  if (stats.in_lab > 0) cells.push({ v: stats.in_lab.toLocaleString('en-US'), k: 'Samples in the lab now' });
-  if (stats.lookups > 0) cells.push({ v: stats.lookups.toLocaleString('en-US'), k: 'Report look-ups served' });
+  if (stats.analysed > 0) cells.push({ v: stats.analysed.toLocaleString('en-US'), k: stats.analysed === 1 ? 'Sample analysed' : 'Samples analysed' });
+  if (stats.in_lab > 0) cells.push({ v: stats.in_lab.toLocaleString('en-US'), k: stats.in_lab === 1 ? 'Sample in the lab now' : 'Samples in the lab now' });
+  if (stats.lookups > 0) cells.push({ v: stats.lookups.toLocaleString('en-US'), k: stats.lookups === 1 ? 'Report look-up served' : 'Report look-ups served' });
   return cells.filter((c) => c.v).slice(0, 4);
 }
 

@@ -4,7 +4,8 @@
 {% call m.head('New sample report', [['Reports', '/admin/certificates'], ['New sample report', '']]) %}{% endcall %}
 <main class="apage narrow tight">
   <div class="note gap">{{ icon('info') }}<span>A sample report shows visitors what a report looks like. It is not tied to an order, it starts with generated example values, and it is always marked “Sample report” wherever it appears.</span></div>
-  <form method="get" action="/admin/certificates/new" class="sec">
+  <form method="post" action="/admin/certificates/new" class="sec">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
     <header><h2>Start from a test</h2></header>
     <div class="fgrid">
       <label class="f c6"><span>Test from the catalog</span>

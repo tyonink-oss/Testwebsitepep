@@ -28,7 +28,7 @@ function decorate(t) {
 
 const TEST_SELECT = `SELECT t.*, c.slug AS category_slug, c.name AS category_name FROM tests t LEFT JOIN categories c ON c.id = t.category_id`;
 // Default order: tests that were ordered (and paid for) most come first, the catalog order breaks ties.
-const ORDERED = `(SELECT COUNT(*) FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.test_id = t.id AND o.status NOT IN ('awaiting_payment', 'cancelled', 'refunded'))`;
+const ORDERED = `(SELECT COUNT(*) FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.test_id = t.id AND o.is_demo = 0 AND o.status NOT IN ('awaiting_payment', 'cancelled', 'refunded'))`;
 
 function listTests({ category, q, kind } = {}) {
   let sql = `${TEST_SELECT} WHERE t.active = 1`;
@@ -61,12 +61,14 @@ function cartLines(cart) {
 }
 const subtotal = (lines) => lines.reduce((s, l) => s + l.line_cents, 0);
 
-// Headline figures, computed live from real orders and certificates. Sample records are counted separately.
+// Headline figures, computed live from real orders and certificates. Sample records are counted separately:
+// the example order, sample reports and look-ups of sample reports never count towards a public figure.
 function liveStats() {
   const real = get("SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 0").n;
   const turn = get(`SELECT AVG(julianday(i.at) - julianday(r.at)) AS d FROM orders o
     JOIN order_events r ON r.order_id = o.id AND r.status = 'received'
-    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued'`).d;
+    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued'
+    WHERE o.is_demo = 0 AND NOT EXISTS (SELECT 1 FROM order_samples s JOIN certificates c ON c.sample_id = s.id WHERE s.order_id = o.id AND c.is_demo = 1)`).d;
   return {
     analysed: real,
     samples: get("SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1").n,
@@ -74,8 +76,8 @@ function liveStats() {
     target: parseInt(setting('turnaround_target_days'), 10) || 5,
     tests: get('SELECT COUNT(*) AS n FROM tests WHERE active = 1').n,
     addons: get('SELECT COUNT(*) AS n FROM addons WHERE active = 1').n,
-    lookups: get('SELECT COUNT(*) AS n FROM verify_log WHERE found = 1').n,
-    in_lab: get("SELECT COUNT(*) AS n FROM orders WHERE status IN ('received','in_analysis','analysis_complete')").n,
+    lookups: get('SELECT COUNT(*) AS n FROM verify_log v JOIN certificates c ON c.public_id = v.public_id WHERE v.found = 1 AND c.is_demo = 0').n,
+    in_lab: get("SELECT COUNT(*) AS n FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.is_demo = 0 AND o.status IN ('received','in_analysis','analysis_complete')").n,
   };
 }
 
