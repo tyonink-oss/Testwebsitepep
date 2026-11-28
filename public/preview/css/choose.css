@@ -1,12 +1,14 @@
 @font-face { font-family: "Geist"; src: url("../fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-body { margin: 0; font-family: "Geist", "Helvetica Neue", Arial, sans-serif; background: #f2f3ef; color: #0c0d0b; }
+body { margin: 0; font-family: "Geist", "Helvetica Neue", Arial, sans-serif; background: #f2f3ef; color: #0c0d0b; -webkit-font-smoothing: antialiased; }
 main { max-width: 1100px; margin: 0 auto; padding: 56px 20px 80px; }
 h1 { font-size: clamp(2.2rem, 6vw, 4rem); font-weight: 600; letter-spacing: -.05em; margin: 0 0 8px; }
 p { color: #474a44; margin: 0 0 32px; font-size: 1.05rem; }
-.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.grid a { display: flex; flex-direction: column; gap: 6px; background: #fff; border: 1px solid #dfe1d9; border-radius: 24px; padding: 12px 12px 20px; color: inherit; text-decoration: none; transition: transform .25s, box-shadow .25s; }
-.grid a:hover { transform: translateY(-4px); box-shadow: 0 30px 50px -30px rgba(12, 13, 11, .4); }
-.grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; margin-bottom: 10px; }
-.grid b { font-size: 1.3rem; letter-spacing: -.03em; padding: 0 8px; }
-.grid span { color: #474a44; padding: 0 8px; font-size: .95rem; }
-@media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.opt { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; background: #fff; border: 1px solid #dfe1d9; border-radius: 28px; padding: 14px; margin-bottom: 16px; }
+.big { display: flex; flex-direction: column; gap: 12px; color: inherit; text-decoration: none; }
+.big img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; }
+.big span { padding: 0 8px 8px; color: #474a44; font-size: .95rem; line-height: 1.45; } .big b { display: block; font-size: 1.4rem; letter-spacing: -.035em; color: #0c0d0b; margin-bottom: 4px; }
+.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; padding: 4px; }
+.steps a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #f2f3ef; color: inherit; text-decoration: none; font-weight: 600; letter-spacing: -.015em; transition: background .2s, transform .2s; }
+.steps a:hover { background: #c6f92c; transform: translateX(3px); }
+.steps i { font-style: normal; width: 26px; height: 26px; border-radius: 8px; background: #0c0d0b; color: #c6f92c; display: grid; place-items: center; font-size: .78rem; flex: none; }
+@media (max-width: 800px) { .opt { grid-template-columns: minmax(0, 1fr); } .steps { grid-template-columns: minmax(0, 1fr); } }
