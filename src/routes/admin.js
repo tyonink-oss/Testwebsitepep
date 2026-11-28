@@ -236,7 +236,8 @@ function revenueSince(sinceIso) {
 function realTurnaround() {
   const d = get(`SELECT AVG(julianday(i.at) - julianday(r.at)) AS d FROM orders o
     JOIN order_events r ON r.order_id = o.id AND r.status = 'received'
-    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued' WHERE o.is_demo = 0`).d;
+    JOIN order_events i ON i.order_id = o.id AND i.status = 'certificate_issued'
+    WHERE o.is_demo = 0 AND NOT EXISTS (SELECT 1 FROM order_samples s JOIN certificates c ON c.sample_id = s.id WHERE s.order_id = o.id AND c.is_demo = 1)`).d;
   return d ? Math.round(d * 10) / 10 : null;
 }
 function setupChecklist(S, a) {
@@ -309,17 +310,22 @@ router.post('/samples/example-order', (req, res, next) => {
 });
 
 // ---- orders -------------------------------------------------------------------------------
+// The KPI tiles on the orders page count two stages each; these filters list exactly what a tile counted.
+const STATUS_GROUPS = { onway: ['paid', 'in_transit'], lab: ['received', 'in_analysis'] };
 function orderFilter(query) {
-  const status = query.status === 'open' || orders.STATUSES.includes(query.status) ? query.status : '';
+  const group = typeof query.status === 'string' && Object.hasOwn(STATUS_GROUPS, query.status);
+  const status = query.status === 'open' || group || orders.STATUSES.includes(query.status) ? query.status : '';
   const q = clean(query.q, 80);
   let where = '1 = 1';
   const params = [];
   if (status === 'open') where += ` AND o.${OPEN_SQL}`;
+  else if (group) { where += ` AND o.status IN (${STATUS_GROUPS[status].map(() => '?').join(',')})`; params.push(...STATUS_GROUPS[status]); }
   else if (status) { where += ' AND o.status = ?'; params.push(status); }
   if (q) {
-    where += ` AND (o.order_no LIKE ? ESCAPE '\\' OR o.email LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM users u WHERE u.id = o.user_id AND u.email LIKE ? ESCAPE '\\')
+    // "ORD SEH5V", "ord-seh5v" and "seh5v" all find ORD-SEH5V, as on the public tracking page
+    where += ` AND (o.order_no = ? OR o.order_no LIKE ? ESCAPE '\\' OR o.email LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM users u WHERE u.id = o.user_id AND u.email LIKE ? ESCAPE '\\')
       OR EXISTS (SELECT 1 FROM order_samples s WHERE s.order_id = o.id AND (s.sample_code LIKE ? ESCAPE '\\' OR s.test_name LIKE ? ESCAPE '\\')))`;
-    params.push(likeTerm(q.replace(/\s+/g, '')), likeTerm(q), likeTerm(q), likeTerm(q.replace(/\s+/g, '')), likeTerm(q));
+    params.push(orders.normalizeOrderNo(q), likeTerm(q.replace(/\s+/g, '')), likeTerm(q), likeTerm(q), likeTerm(q.replace(/\s+/g, '')), likeTerm(q));
   }
   return { status, q, where, params };
 }
@@ -332,16 +338,18 @@ const parseAddons = (json) => { try { const a = JSON.parse(json); return Array.i
 const draftKeyOf = (sampleId) => `sample-${sampleId}`;
 
 // What the laboratory does next with an order: a link to the right page, or a one-step move.
-function nextStep(o, samples) {
+// "Write report" for a sample without a draft is a POST (kind 'start'): starting a draft changes data.
+function nextStep(o, samples, drafted = new Set()) {
   const open = samples.filter((s) => !s.cert);
   const order = `/admin/orders/${o.order_no}`;
+  const write = () => (open.length === 1 && !drafted.has(open[0].id) ? { kind: 'start', primary: true, label: 'Write report', sample: open[0].id } : { kind: 'link', primary: true, label: 'Write report', href: open.length === 1 ? `/admin/certificates/new?sample=${open[0].id}` : `${order}#samples` });
   if (o.status === 'awaiting_payment') return { kind: 'link', label: 'Mark as paid', href: `${order}#next` };
   if (o.status === 'paid' || o.status === 'in_transit') return { kind: 'post', label: 'Mark received', status: 'received' };
   if (o.status === 'received') return { kind: 'post', label: 'Start analysis', status: 'in_analysis' };
   if (o.status === 'in_analysis') return { kind: 'post', label: 'Analysis complete', status: 'analysis_complete' };
-  if (o.status === 'analysis_complete') return { kind: 'link', primary: true, label: 'Write report', href: open.length === 1 ? `/admin/certificates/new?sample=${open[0].id}` : `${order}#samples` };
+  if (o.status === 'analysis_complete') return write();
   if (o.status === 'certificate_issued') {
-    if (open.length) return { kind: 'link', primary: true, label: 'Write report', href: open.length === 1 ? `/admin/certificates/new?sample=${open[0].id}` : `${order}#samples` };
+    if (open.length) return write();
     return { kind: 'link', label: 'View report', href: samples.length === 1 && samples[0].cert ? `/admin/certificates/${samples[0].cert}` : `${order}#samples` };
   }
   return { kind: 'link', label: 'Open', href: order };
@@ -357,6 +365,7 @@ router.get('/orders', (req, res) => {
   const samples = rows.length ? all(`SELECT s.id, s.order_id, s.test_name, s.addons,
       (SELECT public_id FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active' ORDER BY c.id DESC LIMIT 1) AS cert
     FROM order_samples s WHERE s.order_id IN (${rows.map(() => '?').join(',')}) ORDER BY s.id`, ...rows.map((o) => o.id)) : [];
+  const drafted = new Set(certs.drafts.list().filter((d) => d.mode === 'order').map((d) => d.sample_id));
   for (const o of rows) {
     const mine = samples.filter((s) => s.order_id === o.id);
     const addons = [...new Set(mine.flatMap((s) => parseAddons(s.addons).map((a) => a.name)))];
@@ -364,7 +373,7 @@ router.get('/orders', (req, res) => {
     o.sub = `${mine.length} sample${mine.length === 1 ? '' : 's'}${addons.length ? ` · ${addons.join(', ')}` : ''}`;
     o.who = o.user_email ? { main: o.user_email, sub: 'account' } : { main: 'Guest', sub: o.email || 'no email' };
     o.pay = { line: payLine(o), ...payState(o) };
-    o.next = nextStep(o, mine);
+    o.next = nextStep(o, mine, drafted);
   }
   const n = {};
   for (const r of all('SELECT status, COUNT(*) AS n FROM orders GROUP BY status')) n[r.status] = r.n;
@@ -392,8 +401,8 @@ router.get('/orders.csv', (req, res) => {
   const f = orderFilter(req.query);
   const rows = all(`SELECT o.*, (SELECT GROUP_CONCAT(sample_code || ' ' || test_name, '; ') FROM order_samples WHERE order_id = o.id) AS samples
     FROM orders o WHERE ${f.where} ORDER BY o.id DESC`, ...f.params);
-  const head = ['order_no', 'created_at', 'status', 'email', 'pay_method', 'pay_asset', 'pay_amount', 'total', 'samples'];
-  const lines = [head.join(',')].concat(rows.map((o) => [o.order_no, o.created_at, o.status, o.email, o.pay_method, o.pay_asset, o.pay_amount, dollars(o.total_cents), o.samples || ''].map(csvCell).join(',')));
+  const head = ['order_no', 'created_at', 'status', 'email', 'pay_method', 'pay_asset', 'pay_amount', 'total', 'samples', 'example'];
+  const lines = [head.join(',')].concat(rows.map((o) => [o.order_no, o.created_at, o.status, o.email, o.pay_method, o.pay_asset, o.pay_amount, dollars(o.total_cents), o.samples || '', o.is_demo ? 'yes' : 'no'].map(csvCell).join(',')));
   log(req, 'orders.export', 'order', '', `${rows.length} rows${f.status ? `, status ${f.status}` : ''}${f.q ? ', filtered by search' : ''}`);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="orders-${today()}.csv"`);
@@ -471,11 +480,15 @@ router.post('/orders/:no/status', async (req, res, next) => {
       return res.redirect(back);
     }
     const notify = req.body.notify === '1';
+    const lastMail = get('SELECT COALESCE(MAX(id), 0) AS id FROM emails').id;
     await orders.setStatus(order.id, status, {
       actor: req.admin.email, ip: req.ip, note: clean(req.body.note, 300), notify,
       reference: clean(req.body.reference, 120) || undefined, carrier: clean(req.body.carrier, 40), tracking: clean(req.body.tracking, 60),
     });
-    req.flash('ok', `Order ${order.order_no} is now "${LABELS[status]}".${notify && order.email ? ' The customer was emailed.' : ''}`);
+    // What actually happened to the message: sent, only stored (no SMTP), failed, or none at all.
+    const mailed = notify && order.email ? get('SELECT status, error FROM emails WHERE order_id = ? AND kind = ? AND id > ? ORDER BY id DESC LIMIT 1', order.id, status, lastMail) : null;
+    const mailText = !order.email ? ' The order has no email address, so nobody was emailed.' : !notify ? ' The customer was not emailed.' : mailed ? mailNote(mailed) : ' No email was created.';
+    req.flash((mailed && mailed.status === 'sent') || !notify || !order.email ? 'ok' : 'warn', `Order ${order.order_no} is now "${LABELS[status]}".${mailText}`);
     res.redirect(back);
   } catch (e) { next(e); }
 });
@@ -524,14 +537,14 @@ router.get('/customers', (req, res) => {
   const { p, per, offset } = pageOf(req);
   const total = get(`SELECT COUNT(*) AS n FROM users u WHERE ${where}`, ...params).n;
   const rows = all(`SELECT u.id, u.email, u.name, u.created_at, u.last_login_at, u.totp_enabled,
-      (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS n_orders,
-      (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.${OPEN_SQL}) AS n_open,
-      (SELECT MAX(created_at) FROM orders o WHERE o.user_id = u.id) AS last_order
+      (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.is_demo = 0) AS n_orders,
+      (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.is_demo = 0 AND o.${OPEN_SQL}) AS n_open,
+      (SELECT MAX(created_at) FROM orders o WHERE o.user_id = u.id AND o.is_demo = 0) AS last_order
     FROM users u WHERE ${where} ORDER BY u.id DESC LIMIT ? OFFSET ?`, ...params, per, offset);
   res.render('admin/customers', {
     title: 'Customers', rows, f: { q }, pg: pager(req, total, p, per),
-    guests: get('SELECT COUNT(*) AS n FROM orders WHERE user_id IS NULL').n,
-    guestsWithEmail: get("SELECT COUNT(DISTINCT email) AS n FROM orders WHERE user_id IS NULL AND email != ''").n,
+    guests: get('SELECT COUNT(*) AS n FROM orders WHERE user_id IS NULL AND is_demo = 0').n,
+    guestsWithEmail: get("SELECT COUNT(DISTINCT email) AS n FROM orders WHERE user_id IS NULL AND is_demo = 0 AND email != ''").n,
   });
 });
 
@@ -894,7 +907,7 @@ function orderDraft(sampleId) {
   const brand = setting('brand_name');
   return baseDraft(draftKeyOf(sampleId), 'order', { sample_id: sampleId, public_id: reserveId(), form: formFromReport({ ...r, analyst_role: `${brand} laboratory` }), is_public: !!(allow && allow.allow_public) });
 }
-// Generated example values. A draft that ever held them is published as a sample report only.
+// Generated example values, for a stand-alone sample report. A draft that holds them is published as a sample report only.
 function fillExample(draft, facts, addons) {
   const g = certs.sampleReport(facts, `example:${draft.key}`, addons);
   draft.generated = true;
@@ -945,7 +958,7 @@ function draftCtx(draft) {
     if (!canCertify(out.order, out.sample.id)) return { fatal: `Order ${out.order.order_no} is "${LABELS[out.order.status]}". A report can be written once the sample has been received.`, to: out.back };
     out.facts = certs.sampleFromOrder(out.sample.id);
     out.addons = parseAddons(out.sample.addons);
-    out.isDemo = !!draft.generated;
+    out.isDemo = !!draft.generated || !!out.order.is_demo;          // the example order only ever holds sample reports
     out.allowPublic = !!out.order.allow_public || out.isDemo;
     out.email = out.order.email || '';
     out.account = out.order.user_id ? get('SELECT email FROM users WHERE id = ?', out.order.user_id) : null;
@@ -1045,6 +1058,8 @@ function draftView(ctx, { open = false } = {}) {
 }
 function publishProblems(ctx) {
   const errors = [];
+  // A draft filled with generated example values by an earlier version: a customer never receives it as a result.
+  if (ctx.draft.mode === 'order' && ctx.draft.generated && !ctx.order.is_demo) errors.push('This draft holds generated example values, and a customer order only gets real results. Discard the draft at the bottom of this page and enter the measurements.');
   const report = reportOf(ctx.draft, errors);
   if (ctx.draft.form.show_trace && !report.hplc && !errors.length) errors.push('The chromatogram is switched on, but there is no chromatogram file and no peak table. Add one or switch it off.');
   return errors.concat(certs.validateReport(report, { revise: ctx.draft.mode === 'revise', note: ctx.draft.form.change_note }));
@@ -1112,7 +1127,7 @@ router.get('/certificates', (req, res) => {
     WHERE o.status IN ('received','in_analysis','analysis_complete','certificate_issued') AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.sample_id = s.id AND c.status = 'active') ORDER BY o.id, s.id`)
     .map((s) => ({ ...s, hasDraft: drafted.has(s.id) }));
   res.render('admin/certificates', {
-    title: 'Reports', rows, f, waiting, pg: pager(req, total, p, per), demo: get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n,
+    title: 'Reports', rows, f, waiting, pg: pager(req, total, p, per), demo: get('SELECT COUNT(*) AS n FROM certificates WHERE is_demo = 1').n, exampleNo: orders.exampleOrderNo(),
     drafts: drafts.filter((d) => d.mode !== 'order').map((d) => ({ key: d.key, mode: d.mode, title: d.form.title, public_id: d.public_id, updated_at: d.updated_at, href: editorUrl(d) })),
   });
 });
@@ -1121,32 +1136,53 @@ router.get('/certificates/new-sample', (req, res) => {
   res.render('admin/cert_sample_new', { title: 'New sample report', tests: all('SELECT t.id, t.name, t.mol_weight, c.name AS category FROM tests t LEFT JOIN categories c ON c.id = t.category_id ORDER BY c.sort, t.sort, t.id') });
 });
 
-// The editor for an order sample (?sample=ID). Opening it starts the draft, so the report number is fixed from the start.
+// Errors of a non-ajax save travel to the editor in the session (POST, redirect, GET), so a reload never posts again.
+function savedErrors(req, ctx) {
+  const e = req.session.editorErrors;
+  if (!e || typeof e !== 'object') return [];
+  delete req.session.editorErrors;
+  if (e.key !== ctx.draft.key) return [];
+  return e.problems ? publishProblems(ctx) : Array.isArray(e.errors) ? e.errors.map(String) : [];
+}
+
+// The editor for an order sample (?sample=ID). Showing it changes nothing: the draft, and with it the report number,
+// is started by the "Write report" button, a POST below. Without a draft the page offers that button.
 router.get('/certificates/new', (req, res, next) => {
   try {
     const sampleId = int(req.query.sample, 0);
+    if (!sampleId) return res.redirect('/admin/certificates/new-sample');
+    const draft = certs.drafts.load(draftKeyOf(sampleId)) || orderDraft(sampleId);
+    if (!draft) return bounce(req, res, { fatal: 'That sample does not exist.' });
+    const ctx = draftCtx(draft);
+    if (ctx.fatal) return bounce(req, res, ctx);
+    if (!certs.drafts.load(draft.key)) return res.render('admin/cert_start', { title: `Report for ${ctx.sample.sample_code}`, order: ctx.order, sample: ctx.sample, isDemo: ctx.isDemo });
+    editorView(req, res, 200, ctx, savedErrors(req, ctx));
+  } catch (e) { next(e); }
+});
+
+// Starts a report: for an order sample (sample=ID), or a stand-alone sample report from a test of the catalog (test=ID).
+router.post('/certificates/new', (req, res, next) => {
+  try {
+    const sampleId = int(req.body.sample, 0);
     if (sampleId) {
       let draft = certs.drafts.load(draftKeyOf(sampleId));
-      let fresh = false;
-      if (!draft) { draft = orderDraft(sampleId); fresh = true; }
+      const fresh = !draft;
+      if (fresh) draft = orderDraft(sampleId);
       if (!draft) return bounce(req, res, { fatal: 'That sample does not exist.' });
       const ctx = draftCtx(draft);
       if (ctx.fatal) { if (ctx.stale && !fresh) discardDraft(draft); return bounce(req, res, ctx); }
       if (fresh) {
-        if (req.query.example === '1') fillExample(draft, ctx.facts, ctx.addons);
         draft.updated_at = now(); draft.updated_by = req.admin.email;
         certs.drafts.save(draft.key, draft);
-        ctx.isDemo = !!draft.generated; ctx.allowPublic = ctx.allowPublic || ctx.isDemo;
       }
-      return editorView(req, res, 200, ctx);
+      return res.redirect(303, editorUrl(draft));
     }
-    // A stand-alone sample report, started from a test of the catalog.
-    const test = get('SELECT * FROM tests WHERE id = ?', int(req.query.test, 0));
-    if (!test) return res.redirect('/admin/certificates/new-sample');
-    const draft = recordDraft(test, { amount: req.query.amount, lot: req.query.lot, manufacturer: req.query.manufacturer });
+    const test = get('SELECT * FROM tests WHERE id = ?', int(req.body.test, 0));
+    if (!test) return res.redirect(303, '/admin/certificates/new-sample');
+    const draft = recordDraft(test, { amount: req.body.amount, lot: req.body.lot, manufacturer: req.body.manufacturer });
     draft.updated_at = now(); draft.updated_by = req.admin.email;
     certs.drafts.save(draft.key, draft);
-    res.redirect(editorUrl(draft));
+    res.redirect(303, editorUrl(draft));
   } catch (e) { next(e); }
 });
 
@@ -1156,8 +1192,8 @@ router.get('/certificates/edit', (req, res, next) => {
     if (!draft) return bounce(req, res, { fatal: 'That draft no longer exists. It was published or discarded.' });
     if (draft.mode !== 'record') return res.redirect(editorUrl(draft));
     const ctx = draftCtx(draft);
-    if (ctx.fatal) { if (ctx.stale) discardDraft(draft); return bounce(req, res, ctx); }
-    editorView(req, res, 200, ctx);
+    if (ctx.fatal) return bounce(req, res, ctx);
+    editorView(req, res, 200, ctx, savedErrors(req, ctx));
   } catch (e) { next(e); }
 });
 
@@ -1168,8 +1204,8 @@ router.get('/certificates/:id/revise', (req, res, next) => {
     if (!loaded.current || !loaded.current.data) return bounce(req, res, { fatal: 'The current revision of this report cannot be read.', to: `/admin/certificates/${loaded.cert.public_id}` });
     const draft = certs.drafts.load(`revise-${loaded.cert.public_id}`) || reviseDraft(loaded);
     const ctx = draftCtx(draft);
-    if (ctx.fatal) { if (ctx.stale) discardDraft(draft); return bounce(req, res, ctx); }
-    editorView(req, res, 200, ctx);
+    if (ctx.fatal) return bounce(req, res, ctx);
+    editorView(req, res, 200, ctx, savedErrors(req, ctx));
   } catch (e) { next(e); }
 });
 
@@ -1191,31 +1227,25 @@ router.post('/certificates/save', certUpload, (req, res, next) => {
     const draft = certs.drafts.valid(key) ? draftForKey(key) : null;
     if (!draft) return ajax ? res.status(404).json({ ok: false, errors: ['This draft no longer exists.'] }) : bounce(req, res, { fatal: 'That draft no longer exists. It was published or discarded.' });
     const ctx = draftCtx(draft);
-    if (ctx.fatal) return ajax ? res.status(409).json({ ok: false, errors: [ctx.fatal] }) : bounce(req, res, ctx);
-    const action = typeof req.body.preset === 'string' && req.body.preset ? 'preset' : ['draft', 'publish', 'pdf', 'addrow', 'example'].includes(req.body.action) ? req.body.action : 'draft';
+    if (ctx.fatal) { if (ctx.stale) discardDraft(draft); return ajax ? res.status(409).json({ ok: false, errors: [ctx.fatal] }) : bounce(req, res, ctx); }
+    const action = typeof req.body.preset === 'string' && req.body.preset ? 'preset' : ['draft', 'publish', 'pdf', 'addrow'].includes(req.body.action) ? req.body.action : 'draft';
     const errors = [];
     const replaced = applyBody(draft, req.body, req.files || {}, errors);
     if (action === 'preset' && certs.PRESETS[req.body.preset]) draft.form.rows.push(...certs.PRESETS[req.body.preset].rows.map((r) => ({ ...r })));
     if (action === 'addrow') draft.form.rows.push({ test: '', method: '', result: '', specification: '', outcome: 'PASS' });
-    if (action === 'example' && draft.mode === 'order') { fillExample(draft, ctx.facts, ctx.addons); ctx.isDemo = true; ctx.allowPublic = true; }
     if (!ctx.allowPublic) draft.is_public = false;
     draft.updated_at = now(); draft.updated_by = req.admin.email;
     certs.drafts.save(key, draft);
     if (replaced) dropReportIfUnused(replaced);
     if (ajax) return res.json({ ok: !errors.length, errors, saved_at: draft.updated_at });
-    // The editor is shown again with the reasons. Status 200: the draft itself was saved.
-    if (errors.length) return editorView(req, res, 200, ctx, errors);
-    if (action === 'pdf') {
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `inline; filename="${draft.public_id || 'report'}-draft.pdf"`);
-      return reportPdf(draftView(ctx)).pipe(res);
-    }
+    // The editor is shown again with the reasons, after a redirect (the draft itself was saved).
+    if (errors.length) { req.session.editorErrors = { key, errors: errors.slice(0, 8) }; return res.redirect(303, editorUrl(draft)); }
+    if (action === 'pdf') return res.redirect(303, `/admin/certificates/draft.pdf?key=${encodeURIComponent(key)}`);
     if (action === 'publish') {
-      const problems = publishProblems(ctx);
-      if (problems.length) return editorView(req, res, 200, ctx, problems);
+      if (publishProblems(ctx).length) { req.session.editorErrors = { key, problems: true }; return res.redirect(303, editorUrl(draft)); }
       return res.redirect(303, `/admin/certificates/confirm?key=${encodeURIComponent(key)}`);
     }
-    req.flash('ok', action === 'example' ? 'The form was filled with example values. It can only be published as a sample report.' : 'Draft saved.');
+    req.flash('ok', 'Draft saved.');
     res.redirect(303, editorUrl(draft) + (action === 'addrow' || action === 'preset' ? '#results' : ''));
   } catch (e) { next(e); }
 });
@@ -1239,7 +1269,7 @@ router.get('/certificates/confirm', (req, res, next) => {
     const draft = certs.drafts.load(String(req.query.key || ''));
     if (!draft) return bounce(req, res, { fatal: 'That draft no longer exists. It was published or discarded.' });
     const ctx = draftCtx(draft);
-    if (ctx.fatal) { if (ctx.stale) discardDraft(draft); return bounce(req, res, ctx); }
+    if (ctx.fatal) return bounce(req, res, ctx);
     const problems = publishProblems(ctx);
     if (problems.length) { req.flash('err', `The report is not ready to publish: ${problems[0]}`); return res.redirect(editorUrl(draft)); }
     const view = draftView(ctx, { open: true });
@@ -1249,7 +1279,9 @@ router.get('/certificates/confirm', (req, res, next) => {
       d: draft, report: view, notes: publishNotes(ctx, view), stamp: certs.drafts.stamp(draft.key), editorUrl: editorUrl(draft),
       order: ctx.order, sample: ctx.sample, isDemo: ctx.isDemo, revision: ctx.revision, email: ctx.email, others,
       willEmail: !!ctx.email && draft.email_customer, willList: draft.mode === 'revise' ? null : !!draft.is_public && ctx.allowPublic,
-      hasReport: draft.report_file ? reportExists(draft.report_file) : false,
+      // a correction without a new file keeps the instrument report the published report has
+      hasReport: draft.report_file ? reportExists(draft.report_file) : draft.mode === 'revise' && reportExists(ctx.loaded.cert.lab_report_file),
+      keepsReport: !draft.report_file && draft.mode === 'revise',
     });
   } catch (e) { next(e); }
 });
@@ -1266,8 +1298,7 @@ router.post('/certificates/issue', async (req, res, next) => {
       req.flash('warn', 'The draft was changed after this page was opened. Check it once more.');
       return res.redirect(`/admin/certificates/confirm?key=${encodeURIComponent(key)}`);
     }
-    const problems = publishProblems(ctx);
-    if (problems.length) return editorView(req, res, 200, ctx, problems);
+    if (publishProblems(ctx).length) { req.session.editorErrors = { key, problems: true }; return res.redirect(303, editorUrl(draft)); }
     const report = reportOf(draft, []);
     const send = draft.email_customer && !!ctx.email;
     let mailed = null;
@@ -1343,6 +1374,12 @@ router.post('/certificates/:id/public', (req, res) => {
   const cert = get('SELECT * FROM certificates WHERE public_id = ?', String(req.params.id).toUpperCase());
   if (!cert) return notFound(res, 'That report');
   const flag = req.body.is_public === '1';
+  // A customer's report is listed only when the customer allowed it at checkout or on the order page.
+  const order = cert.sample_id && !cert.is_demo ? get('SELECT o.allow_public FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.id = ?', cert.sample_id) : null;
+  if (flag && order && !order.allow_public) {
+    req.flash('err', 'The customer did not allow public listing, so this report cannot be listed.');
+    return res.redirect(`/admin/certificates/${cert.public_id}`);
+  }
   certs.setPublic(cert.public_id, flag, req.admin.email, req.ip);
   req.flash('ok', flag ? 'The report is now listed in the public results.' : 'The report is no longer listed. It can still be verified by anyone who has the key.');
   res.redirect(`/admin/certificates/${cert.public_id}`);

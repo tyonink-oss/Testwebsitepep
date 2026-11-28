@@ -4,6 +4,9 @@
 
 {% macro outcome(o) %}{% if o %}<span class="out sm{% if o == 'FAIL' %} fail{% elif o == 'INFO' %} info{% endif %}">{{ o }}</span>{% endif %}{% endmacro %}
 
+{# "Write report": starting a draft is a POST with the form token; an existing draft opens with a plain link. #}
+{% macro writeReport(sampleId, hasDraft, csrf, cls, label, ic) %}{% if hasDraft %}<a class="{{ cls }}" href="/admin/certificates/new?sample={{ sampleId }}">{% if ic %}{{ icon(ic) }}{% endif %}{{ label }}</a>{% else %}<form class="inline" method="post" action="/admin/certificates/new"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="sample" value="{{ sampleId }}"><button class="{{ cls }}" type="submit" data-once>{% if ic %}{{ icon(ic) }}{% endif %}{{ label }}</button></form>{% endif %}{% endmacro %}
+
 {% macro errors(list, lead) %}{% if list and list.length %}<div class="errors gap" role="alert">{% if lead %}<b>{{ lead }}</b>{% endif %}<ul>{% for e in list %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}{% endmacro %}
 
 {# The head of a page: breadcrumb, title, actions. crumbs: [[label, href], ...] #}

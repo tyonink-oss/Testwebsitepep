@@ -8,8 +8,8 @@
   </div>
   <div class="aacts">
     <a class="btn ghost" href="/order/{{ order.order_no }}" target="_blank" rel="noopener">{{ icon('external-link') }}Customer view</a>
-    {% if moves.length and not canPay %}<a class="btn ghost" href="#move">{{ icon('undo-2') }}Cancel or refund</a>{% endif %}
-    {% if next.write %}<a class="btn lime" href="/admin/certificates/new?sample={{ next.write.id }}">{{ icon('file-pen-line') }}{% if next.write.hasDraft %}Continue report{% else %}Write report{% endif %}</a>{% endif %}
+    {% if moves.length and not canPay %}<a class="btn ghost" href="#move">{{ icon('undo-2') }}Refund</a>{% endif %}
+    {% if next.write %}{{ m.writeReport(next.write.id, next.write.hasDraft, csrf, 'btn lime', 'Continue report' if next.write.hasDraft else 'Write report', 'file-pen-line') }}{% endif %}
   </div>
 </div>
 
@@ -20,7 +20,7 @@
 
   <div class="nextbox{% if next.done %} done{% endif %}" id="next">
     <div><b>{{ next.title }}</b><span>{{ next.text }}</span></div>
-    {% if next.write %}<a class="btn lime" href="/admin/certificates/new?sample={{ next.write.id }}">{{ icon('file-pen-line') }}{% if next.write.hasDraft %}Continue report{% else %}Write report{% endif %}</a>{% endif %}
+    {% if next.write %}{{ m.writeReport(next.write.id, next.write.hasDraft, csrf, 'btn lime', 'Continue report' if next.write.hasDraft else 'Write report', 'file-pen-line') }}{% endif %}
     {% if next.move %}
     <form method="post" action="/admin/orders/{{ order.order_no }}/status">
       <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="status" value="{{ next.move }}"><input type="hidden" name="notify" value="1">
@@ -51,7 +51,7 @@
             <span class="mono">{{ s.sample_code }}{% if s.activeCert %} · report <a class="lnk" href="/admin/certificates/{{ s.activeCert }}">{{ s.activeCert }}</a>{% elif s.cert and s.cert.status == 'revoked' %} · report {{ s.cert.public_id }} revoked{% elif s.hasDraft %} · draft saved{% endif %}</span></div>
           <div class="acts2">
             {% if s.activeCert %}<a class="btn sm ghost" href="/admin/certificates/{{ s.activeCert }}">View report</a>
-            {% elif s.canCertify %}<a class="btn sm lime" href="/admin/certificates/new?sample={{ s.id }}">{% if s.hasDraft %}Continue report{% elif s.cert %}Write replacement{% else %}Write report{% endif %}</a>
+            {% elif s.canCertify %}{{ m.writeReport(s.id, s.hasDraft, csrf, 'btn sm lime', 'Continue report' if s.hasDraft else ('Write replacement' if s.cert else 'Write report')) }}
             {% else %}<span class="btn sm ghost" aria-disabled="true" title="Available once the sample has been received">Write report</span>{% endif %}
           </div>
         </div>

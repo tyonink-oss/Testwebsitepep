@@ -13,7 +13,7 @@
     {% if d.mode == 'order' %}<div class="flowbar"><span class="done"><b>Sample received</b></span><i></i><span class="{% if order.status == 'received' %}cur{% else %}done{% endif %}"><b>Analysed</b></span><i></i><span class="cur"><b>Write report</b></span><i></i><span>Published</span></div>{% endif %}
   </div>
   <div class="aacts dock">
-    <span class="saved" data-saved>{% if saved and d.updated_at %}{{ icon('check') }}<span>Draft saved {{ d.updated_at | datetime | replace(' UTC', '') }}</span>{% else %}<span>Not saved yet</span>{% endif %}</span>
+    <span class="saved" data-saved>{% if saved and d.updated_at %}{{ icon('check') }}<span>Draft saved {{ d.updated_at | datetime }}</span>{% else %}<span>Not saved yet</span>{% endif %}</span>
     <button class="btn ghost" type="submit" form="form" name="action" value="draft" style="order:2">Save draft</button>
     <button class="btn ghost hide-m" type="submit" form="form" name="action" value="pdf" formtarget="_blank" style="order:1">{{ icon('file-text') }}Preview PDF</button>
     <button class="btn lime" type="submit" form="form" name="action" value="publish" style="order:3">{{ icon('send') }}Publish report</button>
@@ -21,7 +21,7 @@
 </div>
 
 {% if errors.length %}<div class="apage" style="padding-bottom:0">{{ m.errors(errors, 'Before this can go on, please check') }}</div>{% endif %}
-{% if isDemo %}<div class="apage" style="padding-bottom:0"><div class="note gap">{{ icon('info') }}<span><b>Sample report.</b> {% if d.mode == 'revise' %}This report is a sample report and stays one.{% elif d.mode == 'record' %}It is not tied to an order and starts with generated example values. It is always published with the marking “Sample report”.{% else %}This draft was filled with generated example values, not measurements. Whatever you change, it is published with the marking “Sample report”. To enter real results, discard the draft at the bottom of this page and start again.{% endif %}</span></div></div>{% endif %}
+{% if isDemo %}<div class="apage" style="padding-bottom:0"><div class="note gap">{{ icon('info') }}<span><b>Sample report.</b> {% if d.mode == 'revise' %}This report is a sample report and stays one.{% elif d.mode == 'record' %}It is not tied to an order and starts with generated example values. It is always published with the marking “Sample report”.{% elif d.generated and not order.is_demo %}This draft was filled with generated example values by an earlier version, not measurements. A customer order only gets real results, so it cannot be published: discard the draft at the bottom of this page and start again.{% elif d.generated %}This draft was filled with generated example values, not measurements. Whatever you change, it is published with the marking “Sample report”.{% else %}This sample belongs to the example order, so its report is published as a sample report, with the marking “Sample report”.{% endif %}</span></div></div>{% endif %}
 
 <main class="editor">
   <form class="form" id="form" method="post" action="{{ save }}" enctype="multipart/form-data" autocomplete="off" novalidate data-editor data-autosave="{{ save }}&amp;ajax=1" data-mode="{{ d.mode }}">
@@ -34,9 +34,9 @@
       {% elif test %}
       <div class="pick"><img src="/static/img/site/n-vial.jpg" alt="" width="44" height="44"><div><b>{{ test.name }} · sample report</b><small>{{ d.sample_code }} · not tied to an order</small></div></div>
       {% endif %}
-      <div class="g g2 wide" style="margin-top:14px">
+      <div class="g g2 wide idrow" style="margin-top:14px">
         <label class="f"><span>Report title</span><input name="title" data-f="title" value="{{ f.title }}" maxlength="120" required></label>
-        <div class="g g3">
+        <div class="g g3 ids">
           <label class="f"><span>Report no.</span><input class="mono" value="{{ d.public_id }}" readonly aria-describedby="no-help"></label>
           <label class="f"><span>Order</span><input class="mono" name="order_no" data-f="order_no" value="{{ f.order_no }}" maxlength="40"></label>
           <label class="f"><span>Task</span><input class="mono" name="task_no" data-f="task_no" value="{{ f.task_no }}" maxlength="40"></label>
@@ -160,7 +160,6 @@
   <section class="sec">
     <header><h2>Draft</h2><small>Saved on the server{% if d.updated_by %}, last by {{ d.updated_by }}{% endif %}</small></header>
     <div class="savebar">
-      {% if d.mode == 'order' and not d.generated %}<button class="btn sm ghost" type="submit" form="form" name="action" value="example" data-confirm="Replace the results in this draft with generated example values? A report made from them can only be published as a sample report, never as a result.">Fill with example values</button>{% endif %}
       <form method="post" action="/admin/certificates/discard" data-confirm="Discard this draft? Everything typed into it is lost.">
         <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ d.key }}"><button class="btn sm danger" type="submit"{% if not saved %} disabled{% endif %}>Discard draft</button>
       </form>

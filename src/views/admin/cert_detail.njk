@@ -58,10 +58,11 @@
 
     <section class="sec">
       <header><h2>Public results</h2></header>
-      <form method="post" action="/admin/certificates/{{ cert.public_id }}/public"{% if not cert.is_public and sample and not sample.allow_public and not cert.is_demo %} data-confirm="The customer did not allow public listing at checkout. List this report anyway?"{% endif %}>
+      {% set locked = not cert.is_public and sample and not sample.allow_public and not cert.is_demo %}
+      <form method="post" action="/admin/certificates/{{ cert.public_id }}/public">
         <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="is_public" value="{% if cert.is_public %}0{% else %}1{% endif %}">
-        <p style="font-size:.92rem;color:var(--ink-2);margin-bottom:10px">{% if cert.is_public %}Listed in the public results.{% else %}Not listed. Anyone who has the key can still verify it.{% endif %}{% if sample and not cert.is_demo %} {% if sample.allow_public %}The customer allowed public listing.{% else %}The customer did not allow public listing.{% endif %}{% endif %}</p>
-        <button class="btn sm ghost" type="submit">{% if cert.is_public %}Take out of the public results{% else %}List publicly{% endif %}</button>
+        <p style="font-size:.92rem;color:var(--ink-2);margin-bottom:10px">{% if cert.is_public %}Listed in the public results.{% else %}Not listed. Anyone who has the key can still verify it.{% endif %}{% if sample and not cert.is_demo %} {% if sample.allow_public %}The customer allowed public listing.{% else %}The customer did not allow public listing{% if locked %}, so this report cannot be listed{% endif %}.{% endif %}{% endif %}</p>
+        <button class="btn sm ghost" type="submit"{% if locked %} disabled title="The customer did not allow public listing"{% endif %}>{% if cert.is_public %}Take out of the public results{% else %}List publicly{% endif %}</button>
       </form>
     </section>
 

@@ -1,0 +1,306 @@
+// End-to-end checks for the admin: `node --disable-warning=ExperimentalWarning tests/admin.mjs`.
+// Starts the server on a free port with its own data directory and no SMTP, works through the admin over HTTP
+// and uses the application's own modules for the parts a customer or the clock would do.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { createServer } from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const freePort = () => new Promise((resolve) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
+const PORT = await freePort();
+const DEAD_PORT = await freePort();               // nothing listens here: an SMTP server that refuses every message
+const BASE = `http://127.0.0.1:${PORT}`;
+const DATA = mkdtempSync(path.join(tmpdir(), 'lab-admin-'));
+const ENV = {
+  ...process.env, PORT: String(PORT), DATA_DIR: DATA, BASE_URL: BASE, NODE_ENV: 'test', DOMAIN: '',
+  ADMIN_EMAIL: 'admin@example.test', ADMIN_PASSWORD: 'test-password-123', SEED_PLACEHOLDER_WALLETS: 'true',
+  SMTP_HOST: '',                                   // no mail server: every message is only stored in the outbox
+};
+
+let passed = 0, failed = 0;
+const results = [];
+function check(name, cond, detail = '') {
+  if (cond) { passed++; results.push(`  ok    ${name}`); } else { failed++; results.push(`  FAIL  ${name}${detail ? '  ->  ' + detail : ''}`); }
+}
+
+// ---- helpers ------------------------------------------------------------------------------
+class Jar {
+  constructor() { this.cookies = new Map(); }
+  header() { return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '); }
+  store(res) { for (const c of res.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); this.cookies.set(kv.slice(0, i), kv.slice(i + 1)); } }
+  async get(url) { const res = await fetch(BASE + url, { headers: { cookie: this.header() }, redirect: 'manual' }); this.store(res); return res; }
+  async text(url) { return (await this.get(url)).text(); }
+  async post(url, form = {}) {
+    const body = new URLSearchParams();
+    for (const [k, v] of Object.entries(form)) (Array.isArray(v) ? v : [v]).forEach((x) => body.append(k, x));
+    const res = await fetch(BASE + url, { method: 'POST', headers: { cookie: this.header(), 'content-type': 'application/x-www-form-urlencoded', origin: BASE }, body, redirect: 'manual' });
+    this.store(res); return res;
+  }
+}
+const loc = (res) => res.headers.get('location') || '';
+const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const flashOf = (html) => decode((html.match(/class="aflash [a-z]+"[^>]*><div><span>([^<]*)<\/span>/) || [])[1] || '');
+function lab(code) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', `(async () => { ${code} })().catch((e) => { console.error(e); process.exit(1); });`], { cwd: ROOT, env: ENV });
+    let out = '', err = '';
+    child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { err += d; });
+    child.on('close', (status) => (status === 0 ? resolve(out.trim()) : reject(new Error('lab step failed: ' + err))));
+  });
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const q = (s) => JSON.stringify(String(s));
+const one = async (sql, ...p) => JSON.parse(await lab(`const { get } = require('./src/db'); console.log(JSON.stringify(get(${q(sql)}${p.map((x) => `, ${JSON.stringify(x)}`).join('')}) || null));`));
+// A guest order with n samples, placed through the same module the checkout uses.
+const newOrder = (email = '', n = 1, allowPublic = false) => lab(`const { get, run } = require('./src/db'); const o = require('./src/orders');
+  const test = get("SELECT * FROM tests WHERE slug = 'retatrutide'");
+  const lines = Array.from({ length: ${n} }, () => ({ test, addons: [], declared_amount: '10 mg', lot: '', manufacturer: '', line_cents: test.price_cents }));
+  const order = o.createOrder({ email: ${q(email)}, notes: '', subtotal: test.price_cents * ${n}, pay: { method: 'crypto', asset: 'USDT', amount: (test.price_cents * ${n} / 100 - Math.random()).toFixed(2), address: 'T-test', network: 'TRC-20' }, lines });
+  if (${allowPublic ? 1 : 0}) run('UPDATE orders SET allow_public = 1 WHERE id = ?', order.id);
+  console.log(order.order_no);`);
+const sampleIds = async (no) => JSON.parse(await lab(`const { all } = require('./src/db'); console.log(JSON.stringify(all('SELECT s.id FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.order_no = ? ORDER BY s.id', ${q(no)}).map((r) => r.id)));`));
+const draftCount = async () => (await one("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'report_draft:%'")).n;
+const draftOf = async (key) => JSON.parse(await lab(`console.log(JSON.stringify(require('./src/certs').drafts.load(${q(key)})));`));
+const home = async () => (await (await fetch(BASE + '/')).text()).replace(/\s+/g, ' ');
+
+// ---- start the app ------------------------------------------------------------------------
+const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], { cwd: ROOT, env: ENV, stdio: ['ignore', 'pipe', 'pipe'] });
+let log = '';
+server.stdout.on('data', (d) => { log += d; }); server.stderr.on('data', (d) => { log += d; });
+for (let i = 0; i < 80; i++) { try { if ((await fetch(BASE + '/healthz')).ok) break; } catch { /* not up yet */ } await sleep(250); }
+
+try {
+  const adm = new Jar();
+  await adm.get('/admin/login');
+  await adm.post('/admin/login', { email: ENV.ADMIN_EMAIL, password: ENV.ADMIN_PASSWORD });
+  const csrf = ((await adm.text('/admin')).match(/name="_csrf" value="([^"]+)"/) || [])[1] || '';
+  check('the admin signs in', csrf.length >= 16);
+  const move = async (no, status, extra = {}) => { const r = await adm.post(`/admin/orders/${no}/status`, { _csrf: csrf, status, ...extra }); return flashOf(await adm.text(loc(r))); };
+  const moves = async (no, ...list) => { for (const s of list) await move(no, s); };
+  // The report editor over HTTP (multipart, the token in the query string as the page sends it).
+  async function save(key, fields = {}, files = {}) {
+    const fd = new FormData();
+    fd.append('key', key); fd.append('rows_sent', '1');
+    const rows = fields.rows || [['Identity', 'LC-MS', 'Retatrutide, 2180.5 Da', 'Matches', 'PASS'], ['Purity', 'HPLC-UV', '99.10 %', '≥ 98 %', 'PASS']];
+    for (const r of rows) { fd.append('row_test[]', r[0]); fd.append('row_method[]', r[1]); fd.append('row_result[]', r[2]); fd.append('row_spec[]', r[3]); fd.append('row_outcome[]', r[4]); }
+    for (const [k, v] of Object.entries({ title: 'Retatrutide 10 mg', analyst: 'A. Analyst', email_customer: '1', action: 'draft', ...fields })) if (k !== 'rows' && v !== null) fd.append(k, v);
+    for (const [k, f] of Object.entries(files)) fd.append(k, new Blob([f.data], { type: f.type }), f.name);
+    const res = await fetch(`${BASE}/admin/certificates/save?_csrf=${encodeURIComponent(csrf)}`, { method: 'POST', headers: { cookie: adm.header(), origin: BASE }, body: fd, redirect: 'manual' });
+    adm.store(res); return res;
+  }
+  async function startReport(sampleId) {
+    const r = await adm.post('/admin/certificates/new', { _csrf: csrf, sample: String(sampleId) });
+    const html = await adm.text(`/admin/certificates/new?sample=${sampleId}`);
+    return { res: r, html, key: (html.match(/name="key" value="([^"]+)"/) || [])[1] || '' };
+  }
+  async function publish(key, fields = {}, files = {}) {
+    const r = await save(key, { ...fields, action: 'publish' }, files);
+    if (!loc(r).includes('/confirm')) return { ok: false, res: r };
+    const confirm = await adm.text(loc(r));
+    const stamp = (confirm.match(/name="stamp" value="([^"]+)"/) || [])[1];
+    const done = await adm.post('/admin/certificates/issue', { _csrf: csrf, key, stamp });
+    return { ok: /\/admin\/certificates\/[A-Z]/.test(loc(done)), id: (loc(done).match(/certificates\/([A-Z0-9-]+)/) || [])[1], confirm, flash: flashOf(await adm.text(loc(done))) };
+  }
+  const ex = await one('SELECT order_no, email FROM orders WHERE is_demo = 1');
+  check('a fresh install has the example order', !!ex && /^ORD-/.test(ex.order_no));
+
+  // 1. public figures leave out sample data (content-02, guest-03, content-03, content-09)
+  let page = await home();
+  check('a fresh install shows the turnaround target, not an average made from the example order', page.includes('Turnaround target') && !page.includes('Average turnaround'));
+  for (let i = 0; i < 3; i++) await fetch(`${BASE}/verify/VD-DEMO-2025`);
+  let stats = JSON.parse(await lab(`console.log(JSON.stringify(require('./src/store').liveStats()));`));
+  check('look-ups of sample reports are not counted', stats.lookups === 0 && !(await home()).includes('look-up'), JSON.stringify(stats));
+  check('"Most ordered" does not count the example order', (await one(`SELECT (SELECT COUNT(*) FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.test_id = t.id AND o.is_demo = 0 AND o.status NOT IN ('awaiting_payment', 'cancelled', 'refunded')) AS n FROM tests t WHERE t.slug = 'semaglutide'`)).n === 0
+    && readFileSync(path.join(ROOT, 'src/store.js'), 'utf8').includes("WHERE s.test_id = t.id AND o.is_demo = 0 AND o.status NOT IN"));
+  const three = await newOrder('', 3);
+  await moves(three, 'paid', 'received');
+  page = await home();
+  check('"Samples in the lab now" counts samples, not orders', page.includes('<div class="v">3</div><div class="k">Samples in the lab now</div>'), (page.match(/readout.{0,600}/) || [''])[0]);
+  const single = await newOrder('', 1);
+  await move(three, 'refunded');
+  await moves(single, 'paid', 'received');
+  check('one sample in the lab reads in the singular', (await home()).includes('<div class="v">1</div><div class="k">Sample in the lab now</div>'));
+  // turnaround: a real order took 3 days; an order holding a sample report (as an earlier version allowed) took 10 and does not count
+  const turnReal = await newOrder('', 1), turnSample = await newOrder('', 1);
+  await lab(`const o = require('./src/orders'); const c = require('./src/certs'); const { get } = require('./src/db'); const day = 86400000; const at = (d) => new Date(Date.now() - d * day).toISOString();
+    for (const [no, rec, demo] of [[${q(turnReal)}, 4, false], [${q(turnSample)}, 11, true]]) {
+      const id = get('SELECT id FROM orders WHERE order_no = ?', no).id;
+      for (const [s, d] of [['paid', rec + 1], ['received', rec], ['in_analysis', rec], ['analysis_complete', 1]]) o.applyStatus(id, s, { actor: 'test', at: at(d) });
+      c.issueCertificate({ sampleId: o.samplesOf(id)[0].id, isDemo: demo, input: { hplc_purity_pct: 99.1, peaks: [{ rt: 9.1, area_pct: 99.1, name: 'Retatrutide' }] } });
+      o.applyStatus(id, 'certificate_issued', { actor: 'test', at: at(1) });
+    }`);
+  stats = JSON.parse(await lab(`console.log(JSON.stringify(require('./src/store').liveStats()));`));
+  check('the average turnaround leaves out the example order and orders with a sample report', stats.turnaround === 3, JSON.stringify(stats));
+  check('the home page shows that figure', (await home()).includes('<div class="v">3<small>days</small></div><div class="k">Average turnaround</div>'));
+  check('the dashboard shows the same figure', (await adm.text('/admin')).includes('3.0<small>days</small>'));
+  const realCert = await one("SELECT c.public_id FROM certificates c JOIN order_samples s ON s.id = c.sample_id JOIN orders o ON o.id = s.order_id WHERE o.order_no = ?", turnReal);
+  await fetch(`${BASE}/verify/${realCert.public_id}`);
+  stats = JSON.parse(await lab(`console.log(JSON.stringify(require('./src/store').liveStats()));`));
+  check('look-ups of real reports are counted', stats.lookups >= 1, JSON.stringify(stats));
+
+  // 2. the orders list: export, tiles, search (admin-09, admin-07, admin-14, admin-17)
+  const csv = await adm.text('/admin/orders.csv');
+  const csvLines = csv.trim().split('\r\n');
+  check('the CSV export has an "example" column', csvLines[0].endsWith(',samples,example'), csvLines[0]);
+  check('the example order is marked in the CSV, real orders are not', csvLines.find((l) => l.startsWith(ex.order_no)).endsWith(',yes') && csvLines.find((l) => l.startsWith(single)).endsWith(',no'));
+  const onway = await newOrder('', 1), lab2 = await newOrder('', 1);
+  await moves(onway, 'paid', 'in_transit'); await moves(lab2, 'paid', 'received', 'in_analysis');
+  let list = await adm.text('/admin/orders');
+  check('the tiles link to the stages they count', list.includes('href="/admin/orders?status=onway"') && list.includes('href="/admin/orders?status=lab"') && !list.includes('href="/admin/orders?status=paid"><div>'));
+  const ids = (html) => [...html.matchAll(/href="\/admin\/orders\/(ORD-[A-Z0-9]{5})"/g)].map((m) => m[1]);
+  const onwayIds = ids(await adm.text('/admin/orders?status=onway')), labIds = ids(await adm.text('/admin/orders?status=lab'));
+  check('"Paid, sample on its way" lists paid and in-transit orders', onwayIds.includes(onway) && !onwayIds.includes(lab2), onwayIds.join());
+  check('"In the lab" lists received orders and orders in analysis', labIds.includes(lab2) && labIds.includes(single) && !labIds.includes(onway), labIds.join());
+  check('an unknown status filter is ignored', (await adm.get('/admin/orders?status=constructor')).status === 200 && ids(await adm.text('/admin/orders?status=__proto__')).includes(onway));
+  for (const typed of [onway.replace('-', ' '), onway.toLowerCase().replace('-', ' '), onway.slice(4).toLowerCase()]) {
+    check(`the orders search finds ${onway} typed as "${typed}"`, ids(await adm.text(`/admin/orders?q=${encodeURIComponent(typed)}`)).includes(onway));
+  }
+  check('the search placeholder fits its field', list.includes('placeholder="Order, email or sample code"'));
+
+  // 3. status changes say what happened to the email (admin-02, guest-05)
+  const mailed = await newOrder('eve@example.test', 1);
+  let f = await move(mailed, 'paid', { notify: '1' });
+  check('without SMTP the flash says the email was only stored', f === `Order ${mailed} is now "Paid". The email was stored in the outbox only, because SMTP is not configured.`, f);
+  check('and the outbox agrees', (await one("SELECT e.status FROM emails e JOIN orders o ON o.id = e.order_id WHERE o.order_no = ? AND e.kind = 'paid'", mailed)).status === 'stored');
+  f = await move(mailed, 'received');
+  check('with emailing switched off the flash says nobody was emailed', f.endsWith('The customer was not emailed.'), f);
+  f = await move(single, 'in_analysis', { notify: '1' });
+  check('an order without an address says so', f.endsWith('The order has no email address, so nobody was emailed.'), f);
+  await lab(`const { setSetting } = require('./src/db'); setSetting('smtp_host', '127.0.0.1'); setSetting('smtp_port', '${DEAD_PORT}');`);
+  f = await move(mailed, 'in_analysis', { notify: '1' });
+  check('a failed delivery is reported as failed', /^Order ORD-[A-Z0-9]{5} is now "In analysis"\. The email could not be delivered \(.+\); it is in the outbox\.$/.test(f), f);
+  await lab(`require('./src/db').setSetting('smtp_host', '');`);
+  check('a paid order offers "Refund", not "Cancel or refund"', (await adm.text(`/admin/orders/${onway}`)).includes('Refund</a>') && !(await adm.text(`/admin/orders/${onway}`)).includes('Cancel or refund'));
+
+  // 4. nothing changes through GET; no example values for a customer order (sec-07, admin-03)
+  const [sMailed] = await sampleIds(mailed);
+  let drafts = await draftCount();
+  let r = await adm.get(`/admin/certificates/new?sample=${sMailed}&example=1`);
+  let html = await r.text();
+  check('opening the editor of a sample without a draft creates nothing', r.status === 200 && (await draftCount()) === drafts && html.includes('No report has been started for this sample yet'));
+  check('it offers a POST form with the token instead', /<form class="inline" method="post" action="\/admin\/certificates\/new"><input type="hidden" name="_csrf" value="[^"]+"><input type="hidden" name="sample" value="\d+">/.test(html));
+  r = await adm.get('/admin/certificates/new?test=1&manufacturer=ATTACKER');
+  check('a GET with ?test= creates no sample report draft', r.status === 302 && loc(r) === '/admin/certificates/new-sample' && (await draftCount()) === drafts);
+  const orderPage = await adm.text(`/admin/orders/${mailed}`);
+  check('the order page starts a report with a POST, not a link', !orderPage.includes(`href="/admin/certificates/new?sample=${sMailed}"`) && orderPage.includes(`name="sample" value="${sMailed}"`));
+  r = await adm.post('/admin/certificates/new', { _csrf: 'wrong', sample: String(sMailed) });
+  check('starting a report needs the form token', r.status === 403 && (await draftCount()) === drafts);
+  const started = await startReport(sMailed);
+  check('the POST starts the draft and opens the editor', started.res.status === 303 && loc(started.res) === `/admin/certificates/new?sample=${sMailed}` && started.key === `sample-${sMailed}` && (await draftCount()) === drafts + 1);
+  check('a customer order offers no "Fill with example values"', !started.html.includes('Fill with example values') && !started.html.includes('value="example"'));
+  await save(started.key, { action: 'example' });
+  check('the example action is refused for a customer order', (await draftOf(started.key)).generated === false);
+  const reserved = (await draftOf(started.key)).public_id;
+  check('a second POST keeps the reserved report number', (await startReport(sMailed)).key === started.key && (await draftOf(started.key)).public_id === reserved && /^[A-Z]+-/.test(reserved));
+  const sp = await adm.text('/admin/certificates/new-sample');
+  check('the sample report form is a POST with the token', /<form method="post" action="\/admin\/certificates\/new" class="sec">\s*<input type="hidden" name="_csrf"/.test(sp));
+  drafts = await draftCount();
+  r = await adm.post('/admin/certificates/new', { _csrf: csrf, test: '1', amount: '5 mg', lot: 'L-1' });
+  check('a stand-alone sample report still starts with example values', r.status === 303 && /^\/admin\/certificates\/edit\?key=new-[a-z0-9]+$/.test(loc(r)) && (await draftOf(loc(r).split('key=')[1])).generated === true && (await draftCount()) === drafts + 1);
+  // a draft filled with example values by an earlier version cannot reach the customer
+  await lab(`const c = require('./src/certs'); const d = c.drafts.load(${q(started.key)}); d.generated = true; c.drafts.save(${q(started.key)}, d);`);
+  r = await save(started.key, { action: 'publish' });
+  html = await adm.text(loc(r));
+  check('an old example-values draft on a customer order cannot be published', loc(r) === `/admin/certificates/new?sample=${sMailed}` && html.includes('holds generated example values'));
+  r = await adm.get(`/admin/certificates/confirm?key=${started.key}`);
+  const stampNow = (await lab(`console.log(require('./src/certs').drafts.stamp(${q(started.key)}));`));
+  const issued = await adm.post('/admin/certificates/issue', { _csrf: csrf, key: started.key, stamp: stampNow });
+  check('neither the check page nor signing accepts it', loc(r) === `/admin/certificates/new?sample=${sMailed}` && loc(issued) === `/admin/certificates/new?sample=${sMailed}`
+    && !(await one('SELECT 1 AS x FROM certificates WHERE sample_id = ?', sMailed)) && (await one('SELECT status FROM orders WHERE order_no = ?', mailed)).status === 'in_analysis');
+  await lab(`const c = require('./src/certs'); const d = c.drafts.load(${q(started.key)}); d.generated = false; c.drafts.save(${q(started.key)}, d);`);
+
+  // 5. editor errors come back after a redirect (admin-13), times carry their zone (admin-11)
+  r = await save(started.key, { action: 'draft' }, { trace_file: { data: Buffer.from('a,b\nc,d\ne,f\ng,h\ni,j\n'), type: 'text/csv', name: 't.csv' } });
+  check('a save with a bad file redirects to the editor', r.status === 303 && loc(r) === `/admin/certificates/new?sample=${sMailed}`);
+  html = await adm.text(loc(r));
+  check('the editor then lists the problem, once', html.includes('Before this can go on, please check') && html.includes('chromatogram file') && !(await adm.text(loc(r))).includes('Before this can go on'));
+  r = await save(started.key, { action: 'publish', rows: [['Identity', 'LC-MS', '', '', 'PASS']] });
+  html = await adm.text(loc(r));
+  check('publishing with a missing result redirects and lists it', r.status === 303 && loc(r) === `/admin/certificates/new?sample=${sMailed}` && html.includes('has no result'));
+  r = await save(started.key, { action: 'pdf' });
+  check('the PDF preview is fetched with a GET, so no token lands in the address bar', r.status === 303 && loc(r) === `/admin/certificates/draft.pdf?key=${started.key}` && (await adm.get(loc(r))).headers.get('content-type') === 'application/pdf');
+  check('"Draft saved" shows the time with its zone', /Draft saved \d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC</.test(html));
+  const adminJs = readFileSync(path.join(ROOT, 'public/js/admin.js'), 'utf8');
+  check('autosave writes the same UTC time', adminJs.includes("timeZone: 'UTC' }) + ' UTC'") && !adminJs.includes('d.getHours()'));
+
+  // 6. a real report: the customer's listing choice (admin-10), a correction keeps its PDF (admin-06)
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+  const pub = await publish(started.key, {}, { report_pdf: { data: pdf, type: 'application/pdf', name: 'instrument.pdf' } });
+  check('the report is published and the flash reports the stored email', pub.ok && pub.flash.includes('The email was stored in the outbox only'), pub.flash);
+  let detail = await adm.text(`/admin/certificates/${pub.id}`);
+  check('"List publicly" is disabled when the customer did not allow it', detail.includes('disabled title="The customer did not allow public listing"') && detail.includes('so this report cannot be listed'));
+  r = await adm.post(`/admin/certificates/${pub.id}/public`, { _csrf: csrf, is_public: '1' });
+  f = flashOf(await adm.text(loc(r)));
+  check('the server refuses to list it', f === 'The customer did not allow public listing, so this report cannot be listed.' && (await one('SELECT is_public FROM certificates WHERE public_id = ?', pub.id)).is_public === 0
+    && !(await (await fetch(`${BASE}/results`)).text()).includes(pub.id));
+  await adm.get(`/admin/certificates/${pub.id}/revise`);
+  r = await save(`revise-${pub.id}`, { action: 'publish', change_note: 'Purity corrected', email_customer: null, rows: [['Identity', 'LC-MS', 'Retatrutide, 2180.5 Da', 'Matches', 'PASS'], ['Purity', 'HPLC-UV', '99.20 %', '≥ 98 %', 'PASS']] });
+  html = await adm.text(loc(r));
+  check('a correction says the current instrument report stays attached', html.includes('<b>The current instrument report stays attached</b>, offered on the public page.') && !html.includes('No instrument report is attached.'));
+  const stamp = (html.match(/name="stamp" value="([^"]+)"/) || [])[1];
+  await adm.post('/admin/certificates/issue', { _csrf: csrf, key: `revise-${pub.id}`, stamp });
+  check('and it does', (await (await fetch(`${BASE}/verify/${pub.id}`)).text()).includes(`/verify/${pub.id}/attachment`));
+  await lab(`require('./src/db').run('UPDATE orders SET allow_public = 1 WHERE order_no = ?', ${q(mailed)});`);
+  r = await adm.post(`/admin/certificates/${pub.id}/public`, { _csrf: csrf, is_public: '1' });
+  check('once the customer allows it, it can be listed', flashOf(await adm.text(loc(r))) === 'The report is now listed in the public results.');
+  await adm.post(`/admin/certificates/${pub.id}/revoke`, { _csrf: csrf, reason: 'Wrong vial measured' });
+  check('the revoked report leaves its order as it was', (await one('SELECT status FROM orders WHERE order_no = ?', mailed)).status === 'certificate_issued');
+
+  // 7. the example order: its reports are sample reports, and the purge names it (admin-12)
+  const exSample = await one("SELECT s.id, c.public_id FROM order_samples s JOIN orders o ON o.id = s.order_id JOIN certificates c ON c.sample_id = s.id WHERE o.is_demo = 1");
+  await adm.post(`/admin/certificates/${exSample.public_id}/revoke`, { _csrf: csrf, reason: 'Replaced by a new sample report' });
+  const exStart = await startReport(exSample.id);
+  const exPub = await publish(exStart.key);
+  check('a report written for the example order is a sample report', exPub.ok && exStart.html.includes('This sample belongs to the example order') && (await one('SELECT is_demo FROM certificates WHERE public_id = ?', exPub.id)).is_demo === 1);
+  const certsPage = await adm.text('/admin/certificates');
+  check('the purge on the reports page names the example order', certsPage.includes(`data-confirm="Remove all`) && certsPage.includes(`and the example order ${ex.order_no}? Their public pages stop working.`)
+    && certsPage.includes('Remove all sample reports and the example order</button>') && certsPage.includes('Real orders are not changed.'));
+  const cust = await adm.text('/admin/customers');
+  const guests = (await one('SELECT COUNT(*) AS n FROM orders WHERE user_id IS NULL AND is_demo = 0')).n;
+  check('the customers page does not count the example order', cust.includes(`${guests} orders were placed without an account`) && cust.includes('from 1 different email address.'), (cust.match(/An account is optional[^<]*/) || [''])[0]);
+
+  // 8. the purge removes sample data only (admin-01)
+  const snapshot = () => lab(`const { all } = require('./src/db');
+    console.log(JSON.stringify({
+      orders: all('SELECT * FROM orders WHERE is_demo = 0 ORDER BY id'),
+      samples: all('SELECT s.* FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE o.is_demo = 0 ORDER BY s.id'),
+      events: all('SELECT e.* FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.is_demo = 0 ORDER BY e.id'),
+      emails: all('SELECT e.* FROM emails e JOIN orders o ON o.id = e.order_id WHERE o.is_demo = 0 ORDER BY e.id'),
+      certs: all('SELECT * FROM certificates WHERE is_demo = 0 ORDER BY id'),
+      revisions: all('SELECT r.* FROM cert_revisions r JOIN certificates c ON c.id = r.certificate_id WHERE c.is_demo = 0 ORDER BY r.id'),
+    }));`);
+  const before = await snapshot();
+  const parsed = JSON.parse(before);
+  const mailedId = parsed.orders.find((o) => o.order_no === mailed).id;
+  check('the real order to compare has a history, emails and a revoked report', parsed.events.filter((e) => e.order_id === mailedId).length >= 5 && parsed.emails.filter((e) => e.order_id === mailedId).length >= 3
+    && parsed.certs.some((c) => c.public_id === pub.id && c.status === 'revoked'));
+  r = await adm.post('/admin/samples/purge', { _csrf: csrf });
+  const after = await snapshot();
+  check('every row of every real order, its history, emails and reports is byte-for-byte the same after the purge', r.status === 302 && after === before, `${before.length} vs ${after.length} bytes`);
+  check('the order whose real report was revoked keeps "Report published" and gets no note', (await one('SELECT status FROM orders WHERE order_no = ?', mailed)).status === 'certificate_issued'
+    && !(await one("SELECT 1 AS x FROM order_events WHERE note LIKE '%Sample report removed%'")) && !(await (await fetch(`${BASE}/order/${mailed}`)).text()).includes('Sample report removed'));
+  const left = await one('SELECT (SELECT COUNT(*) FROM certificates WHERE is_demo = 1) AS demo, (SELECT COUNT(*) FROM orders WHERE is_demo = 1) AS ex, (SELECT COUNT(*) FROM emails WHERE to_addr = ?) AS mails', ex.email);
+  check('the sample reports and the example order with its emails are gone', left.demo === 0 && left.ex === 0 && left.mails === 0, JSON.stringify(left));
+
+  // 9. the admin stylesheet and its version (visual-04, admin-16, admin-17)
+  const css = readFileSync(path.join(ROOT, 'public/css/admin.css'), 'utf8');
+  check('no bright lime focus halo is left in the admin stylesheet', !/198,\s*249,\s*44|#c6f92c/i.test(css) && css.includes('box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent)'));
+  check('the "Draft saved" note stays visible in the phone dock', !/\.aacts \.saved,|\.aacts\.dock \.saved \{ display: none/.test(css) && css.includes('.aacts.dock .saved { flex-basis: 100%'));
+  check('the report number gets the room it needs', css.includes('.g3.ids {') && started.html.includes('<div class="g g3 ids">'));
+  const ver = Number(((await adm.text('/admin')).match(/admin\.css\?v=(\d+)/) || [])[1]);
+  check('the admin stylesheet is loaded with a new version', ver >= 43, String(ver));
+} catch (e) {
+  failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
+} finally {
+  server.kill();
+  await sleep(200);
+  try { rmSync(DATA, { recursive: true, force: true }); } catch { /* temp dir is cleaned by the OS otherwise */ }
+}
+
+console.log(results.join('\n'));
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) console.log('\nServer log (tail):\n' + log.split('\n').slice(-25).join('\n'));
+process.exit(failed ? 1 : 0);

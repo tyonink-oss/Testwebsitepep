@@ -11,7 +11,7 @@
       <tbody>{% for s in waiting %}<tr>
         <td class="mono">{{ s.sample_code }}</td><td><b>{{ s.test_name }}</b></td><td>{{ s.declared_amount or '—' }}</td>
         <td class="mono"><a href="/admin/orders/{{ s.order_no }}">{{ s.order_no }}</a></td><td>{{ m.status(s.status, labels, stt) }}</td>
-        <td class="ract"><a class="btn sm {% if s.status == 'analysis_complete' or s.hasDraft %}lime{% else %}ghost{% endif %}" href="/admin/certificates/new?sample={{ s.id }}">{% if s.hasDraft %}Continue report{% else %}Write report{% endif %}</a></td>
+        <td class="ract">{{ m.writeReport(s.id, s.hasDraft, csrf, 'btn sm ' ~ ('lime' if (s.status == 'analysis_complete' or s.hasDraft) else 'ghost'), 'Continue report' if s.hasDraft else 'Write report') }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
   </section>
@@ -68,9 +68,9 @@
   {% if demo %}
   <section class="sec danger" style="margin-top:18px">
     <header><h2>Sample reports</h2></header>
-    <p style="font-size:.92rem;color:var(--ink-2);margin-bottom:12px">{{ demo }} sample report{{ ' is' if demo == 1 else 's are' }} stored. They are marked “Sample report” wherever they appear. Remove them before real results are published.</p>
-    <form method="post" action="/admin/samples/purge" data-confirm="Remove all {{ demo }} sample reports? Their public pages stop working. This cannot be undone.">
-      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/certificates"><button class="btn sm danger" type="submit">Remove all sample reports</button>
+    <p style="font-size:.92rem;color:var(--ink-2);margin-bottom:12px">{{ demo }} sample report{{ ' is' if demo == 1 else 's are' }} stored. They are marked “Sample report” wherever they appear. Remove them before real results are published.{% if exampleNo %} The example order {{ exampleNo }} is removed with them, with its history and emails.{% endif %} Real orders are not changed.</p>
+    <form method="post" action="/admin/samples/purge" data-confirm="Remove all {{ demo }} sample reports{% if exampleNo %} and the example order {{ exampleNo }}{% endif %}? Their public pages stop working. This cannot be undone.">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/admin/certificates"><button class="btn sm danger" type="submit">Remove all sample reports{% if exampleNo %} and the example order{% endif %}</button>
     </form>
   </section>
   {% endif %}

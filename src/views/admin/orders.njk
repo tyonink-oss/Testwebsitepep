@@ -5,8 +5,8 @@
 <main class="apage">
   <div class="kps">
     <a class="kp" href="/admin/orders?status=awaiting_payment"><div><b>{{ kp.awaiting }}</b><span>Awaiting payment</span></div></a>
-    <a class="kp" href="/admin/orders?status=paid"><div><b>{{ kp.onway }}</b><span>Paid, sample on its way</span></div></a>
-    <a class="kp" href="/admin/orders?status=in_analysis"><div><b>{{ kp.lab }}</b><span>In the lab</span></div></a>
+    <a class="kp" href="/admin/orders?status=onway"><div><b>{{ kp.onway }}</b><span>Paid, sample on its way</span></div></a>
+    <a class="kp" href="/admin/orders?status=lab"><div><b>{{ kp.lab }}</b><span>In the lab</span></div></a>
     <div class="kp{% if kp.reports %} hot{% endif %}"><div><b>{{ kp.reports }}</b><span>Reports to write</span></div>{% if kp.reports %}<a class="go" href="/admin/orders?status=analysis_complete">Write now</a>{% endif %}</div>
   </div>
 
@@ -14,7 +14,7 @@
     {% for t in tabs %}<a href="{{ t.href }}"{% if t.on %} class="on" aria-current="page"{% endif %}>{{ t.label }}<small>{{ t.n }}</small></a>{% endfor %}
     <form class="sp2" method="get" action="/admin/orders" role="search">
       {% if f.status %}<input type="hidden" name="status" value="{{ f.status }}">{% endif %}
-      {{ icon('search') }}<input name="q" type="search" value="{{ f.q }}" placeholder="Search order, email or sample code" aria-label="Search order, email or sample code" data-search>
+      {{ icon('search') }}<input name="q" type="search" value="{{ f.q }}" placeholder="Order, email or sample code" aria-label="Search by order, email or sample code" data-search>
     </form>
   </div>
 
@@ -32,6 +32,7 @@
       <span class="act">
         {% if o.next.kind == 'post' %}
         <form method="post" action="/admin/orders/{{ o.order_no }}/status"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="status" value="{{ o.next.status }}"><input type="hidden" name="notify" value="1"><input type="hidden" name="back" value="{{ back }}"><button class="btn sm ghost" type="submit" data-once>{{ o.next.label }}</button></form>
+        {% elif o.next.kind == 'start' %}{{ m.writeReport(o.next.sample, false, csrf, 'btn sm lime', o.next.label) }}
         {% else %}<a class="btn sm {% if o.next.primary %}lime{% else %}ghost{% endif %}" href="{{ o.next.href }}">{{ o.next.label }}</a>{% endif %}
       </span>
     </div>
