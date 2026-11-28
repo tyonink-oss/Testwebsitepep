@@ -48,8 +48,8 @@ module.exports = {
   DB_FILE: path.join(DATA_DIR, 'lab.db'),
   SESSION_SECRET: persistedSecret('session-secret', 'SESSION_SECRET'),
   ADMIN_SETUP_TOKEN: persistedSecret('admin-setup-token', 'ADMIN_SETUP_TOKEN'),
-  BRAND_NAME: process.env.BRAND_NAME || 'Daltonproof',
-  CERT_PREFIX: (process.env.CERT_PREFIX || 'DP').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3) || 'DP',
+  BRAND_NAME: process.env.BRAND_NAME || 'Vialidated',
+  CERT_PREFIX: (process.env.CERT_PREFIX || 'VD').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3) || 'VD',
   // Optional overrides; the same values can be managed in Admin > Settings.
   ENV_SETTINGS: {
     stripe_secret_key: process.env.STRIPE_SECRET_KEY || '',

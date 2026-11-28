@@ -26,7 +26,7 @@ const normalizeOrderNo = (input) => {
 };
 
 // lines: [{ test, addons:[{slug,name,price_cents}], declared_amount, lot, manufacturer, line_cents }]
-function createOrder({ email, notes, lines, subtotal, pay }) {
+function createOrder({ email, notes, lines, subtotal, pay, userId = null }) {
   return tx(() => {
     let orderNo;
     do { orderNo = `ORD-${randomChars(5)}`; } while (get('SELECT 1 AS x FROM orders WHERE order_no = ?', orderNo));
@@ -35,6 +35,7 @@ function createOrder({ email, notes, lines, subtotal, pay }) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'awaiting_payment',?,?)`,
       orderNo, email || '', notes || '', subtotal, pay.adjustCents || 0, subtotal + (pay.adjustCents || 0), pay.method, pay.asset || '', pay.amount || '', pay.address || '', pay.network || '', pay.rate || '', at, at);
     const orderId = Number(info.lastInsertRowid);
+    if (userId) run('UPDATE orders SET user_id = ? WHERE id = ?', userId, orderId);
     lines.forEach((l, i) => {
       run('INSERT INTO order_samples (order_id, sample_code, test_id, test_slug, test_name, price_cents, addons, declared_amount, lot, manufacturer) VALUES (?,?,?,?,?,?,?,?,?,?)',
         orderId, `${orderNo}-${i + 1}`, l.test.id, l.test.slug, l.test.name, l.test.price_cents, JSON.stringify(l.addons), l.declared_amount || '', l.lot || '', l.manufacturer || '');

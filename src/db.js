@@ -173,11 +173,33 @@ CREATE TABLE IF NOT EXISTS verify_log (
 );
 
 CREATE INDEX IF NOT EXISTS idx_tests_cat ON tests(category_id);
+-- Customer accounts (optional: an order never needs one).
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  totp_secret TEXT NOT NULL DEFAULT '',
+  totp_enabled INTEGER NOT NULL DEFAULT 0,
+  reset_token_hash TEXT NOT NULL DEFAULT '',
+  reset_expires TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  last_login_at TEXT NOT NULL DEFAULT ''
+);
 CREATE INDEX IF NOT EXISTS idx_samples_order ON order_samples(order_id);
 CREATE INDEX IF NOT EXISTS idx_events_order ON order_events(order_id);
 CREATE INDEX IF NOT EXISTS idx_revs_cert ON cert_revisions(certificate_id);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 `);
+
+// ---- migrations for databases created by an earlier version --------------------------------
+function addColumn(table, column, ddl) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+}
+addColumn('orders', 'user_id', 'INTEGER');                              // set when the customer was signed in
+addColumn('orders', 'allow_public', 'INTEGER NOT NULL DEFAULT 0');      // customer agreed to list the result publicly
+db.exec('CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)');
 
 // ---- tiny query helpers -------------------------------------------------------------------
 const cache = new Map();

@@ -24,6 +24,7 @@ env.addFilter('pad', (v, n = 2) => String(v).padStart(n, '0'));
 env.addFilter('json', (v) => JSON.stringify(v));
 env.addFilter('nl2br', (v) => new nunjucks.runtime.SafeString(String(v || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/\n/g, '<br>')));
 env.addGlobal('siteImg', images.siteImage);
+env.addGlobal('icon', (name, cls) => new nunjucks.runtime.SafeString(require('./src/icons').icon(name, cls)));
 app.set('view engine', 'njk');
 
 // ---- security headers ---------------------------------------------------------------------
@@ -41,6 +42,7 @@ const staticOpts = { maxAge: config.IS_PROD ? '7d' : 0, index: false };
 app.use('/static', express.static(path.join(__dirname, 'public'), staticOpts));
 app.use('/media/site', express.static(path.join(config.DATA_DIR, 'uploads', 'site'), staticOpts));
 const fontDir = path.join(__dirname, 'node_modules', '@fontsource');
+app.use('/fonts/geist-var', express.static(path.join(__dirname, 'node_modules', '@fontsource-variable', 'geist', 'files'), { maxAge: '365d', immutable: true, index: false }));
 app.use('/fonts/archivo-var', express.static(path.join(__dirname, 'node_modules', '@fontsource-variable', 'archivo', 'files'), { maxAge: '365d', immutable: true, index: false }));
 for (const pkg of ['doto', 'geist-sans', 'geist-mono']) {
   app.use(`/fonts/${pkg}`, express.static(path.join(fontDir, pkg, 'files'), { maxAge: '365d', immutable: true, index: false }));
@@ -75,6 +77,13 @@ app.use((req, res, next) => {
   next();
 });
 
+// The signed-in customer, if any. Accounts are optional: every order also works with its order ID alone.
+app.use((req, res, next) => {
+  req.user = req.session.uid ? (get('SELECT id, email, name FROM users WHERE id = ?', req.session.uid) || null) : null;
+  if (req.session.uid && !req.user) delete req.session.uid;
+  next();
+});
+
 // Cross-site form posts are rejected: the Origin (or Referer) host must match the Host header.
 app.use((req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
@@ -105,6 +114,8 @@ app.use((req, res, next) => {
   res.locals.baseUrl = config.BASE_URL;
   res.locals.path = req.path;
   res.locals.cartCount = cart.length;
+  res.locals.user = req.user;
+  res.locals.latestPublicResults = (limit = 6) => require('./src/store').certificateRows({ publicOnly: true, limit });
   res.locals.navCategories = all('SELECT slug, name FROM categories ORDER BY sort');
   res.locals.flash = req.session.flash || null;
   res.locals.year = new Date().getUTCFullYear();
@@ -119,6 +130,7 @@ app.use((req, res, next) => {
 app.use(require('./src/routes/site'));
 app.use(require('./src/routes/verify'));
 app.use(require('./src/routes/checkout').router);
+app.use(require('./src/routes/account'));
 app.use('/admin', require('./src/routes/admin'));
 
 app.use((req, res) => res.status(404).render('error', { title: 'Page not found', code: 404, message: 'The page you are looking for does not exist or has moved.' }));
