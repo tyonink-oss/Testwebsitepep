@@ -362,8 +362,8 @@ textarea.inp { display: block; height: auto; min-height: 104px; padding: 13px 15
 input.inp::placeholder, textarea.inp::placeholder { color: var(--muted); opacity: 1; }
 input.inp:focus, textarea.inp:focus, select.inp:focus { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(12, 13, 11, .08); }
 .fld > span small { font-weight: 500; color: var(--muted); } .hint { font-size: .84rem; color: var(--muted); font-weight: 400; }
-.fld.bad .inp { border-color: var(--d-bad); }
-.err { display: flex; gap: 8px; align-items: baseline; font-size: .88rem; font-weight: 600; color: var(--ink); } .err::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--d-bad); flex: none; transform: translateY(-1px); }
+.fld.bad .inp { border-color: var(--red, var(--d-bad)); }
+.err { display: flex; gap: 8px; align-items: baseline; font-size: .88rem; font-weight: 600; color: var(--ink); } .err::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--red, var(--d-bad)); flex: none; transform: translateY(-1px); }
 .note > div, .note > span { min-width: 0; } .note ul { margin: 6px 0 0; padding-left: 18px; }
 
 /* search and lookup fields */
@@ -372,7 +372,7 @@ form.bigsearch, form.finder, form.vform, form.verify { transition: box-shadow .2
 .bigsearch input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 1.04rem; letter-spacing: -.01em; color: var(--ink); } .bigsearch input::placeholder { color: var(--muted); opacity: 1; }
 .vform input { flex: 1; min-width: 0; height: 54px; border: 0; outline: 0; background: transparent; font-family: var(--mono); font-size: 1.15rem; letter-spacing: .02em; color: var(--ink); text-transform: uppercase; } .vform input::placeholder { color: var(--muted); opacity: 1; }
 .verify input { text-transform: uppercase; } .verify input::placeholder { color: var(--muted); opacity: 1; }
-.bigsearch:focus-within, .finder:focus-within, .vform:focus-within, .verify:focus-within { box-shadow: 0 0 0 4px rgba(198, 249, 44, .6), var(--shadow); }
+.bigsearch:focus-within, .finder:focus-within, .vform:focus-within, .verify:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, var(--ink)) 22%, transparent), var(--shadow); }
 .vmsg { max-width: 620px; margin: 16px auto 0; text-align: left; }
 .vhero.slim { padding-bottom: clamp(20px, 3vw, 36px); }
 
@@ -387,7 +387,6 @@ form.bigsearch, form.finder, form.vform, form.verify { transition: box-shadow .2
 
 /* buttons that the mockups drew as links */
 button.copyb, button.swi, button.rm { border: 0; cursor: pointer; font-family: var(--sans); } button.rm { background: none; padding: 0; } .oline form { display: inline; }
-.copyb.ok { background: var(--lime) !important; color: var(--ink) !important; }
 button.swi { padding: 0; } .tog form { margin: 0; flex: none; display: flex; }
 
 /* sample-data marking, used wherever a sample record appears in a list */
@@ -405,7 +404,7 @@ a.tilel { display: block; transition: border-color .2s; } a.tilel:hover { border
 .faqw .more-q { display: flex; justify-content: center; margin-top: 22px; } .faq details p a { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; color: var(--ink); }
 
 /* catalog */
-.empty { background: #fff; border: 1px dashed #c9ccc2; border-radius: var(--R); padding: 44px 24px; text-align: center; } .empty h3 { font-size: 1.5rem; } .empty p { color: var(--ink-2); margin: 10px auto 22px; max-width: 48ch; } .empty a:not(.btn) { text-decoration: underline; font-weight: 600; }
+.empty { background: #fff; border: 1px dashed var(--line); border-radius: var(--R); padding: 44px 24px; text-align: center; } .empty h3 { font-size: 1.5rem; } .empty p { color: var(--ink-2); margin: 10px auto 22px; max-width: 48ch; } .empty a:not(.btn) { text-decoration: underline; font-weight: 600; }
 .frow .cb { width: 20px; height: 20px; } .frow.on .cb { border-color: #fff; }
 .seg a { display: inline-flex; align-items: center; gap: 6px; } .seg a .ico { width: 14px; height: 14px; }
 a.act:hover { background: var(--line); }
@@ -425,8 +424,8 @@ a.act:hover { background: var(--line); }
 .paycard .addr span, .addr span { min-width: 0; }
 .bigcard .result + .result { margin-top: 26px; padding-top: 26px; border-top: 1px solid rgba(255, 255, 255, .16); }
 .result h2 small { display: block; font-family: var(--mono); font-size: .8rem; font-weight: 500; letter-spacing: 0; opacity: .7; margin-top: 8px; }
-.rchip.no .ico { color: #ff9c8a; }
-.bigcard .facts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; } .bigcard .facts span { font-family: var(--mono); font-size: .8rem; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14); border-radius: 10px; padding: 7px 11px; overflow-wrap: anywhere; }
+.rchip.no { background: var(--red, var(--d-bad)); color: #fff; } .rchip.no .ico { color: #fff; }
+.bigcard .facts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; } .bigcard .facts span { font-family: var(--mono); font-size: .8rem; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14); border-radius: 4px; padding: 7px 11px; overflow-wrap: anywhere; }
 .bigcard .more { margin-top: 14px; } .bigcard .more > summary { padding-bottom: 0; }
 .shipform .btn { height: 52px; }
 .sp-cap { color: var(--ink-2); }
