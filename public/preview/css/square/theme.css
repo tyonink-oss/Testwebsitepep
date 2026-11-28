@@ -44,3 +44,9 @@
 .optbar span { padding: 0 6px 0 8px; color: #9a9d96; white-space: nowrap; } .optbar a { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 0px; color: #d6d8d2; white-space: nowrap; } .optbar a.on { background: #fff; color: #111; } .optbar a i { width: 11px; height: 11px; border-radius: 50%; display: block; border: 1px solid rgba(255, 255, 255, .5); } .optbar .sep { width: 1px; height: 18px; background: #333; margin: 0 4px; flex: none; padding: 0; }
 .shot .optbar, .shot .mk { display: none !important; }
 @media print { .optbar { display: none !important; } }
+
+/* in-page chooser (overview page) */
+.optin { display: flex; flex-wrap: wrap; gap: 8px; } .optin a { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; border-radius: 0px; background: #fff; border: 1px solid var(--line); color: var(--ink); font-weight: 600; letter-spacing: -.015em; text-decoration: none; } .optin a.on { background: var(--ink); color: #fff; border-color: var(--ink); } .optin a i { width: 16px; height: 16px; border-radius: 50%; display: block; border: 1px solid rgba(0, 0, 0, .15); } .optin a.on i { border-color: rgba(255, 255, 255, .6); }
+.optnote { font-size: .92rem; color: var(--ink-2); margin: 10px 0 0; }
+/* phones: keep the bar clear of the browser's own bottom bar */
+@media (max-width: 760px) { .optbar { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); } }

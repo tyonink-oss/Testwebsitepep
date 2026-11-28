@@ -32,5 +32,23 @@
     var sep2 = document.createElement('span'); sep2.className = 'sep'; bar.appendChild(sep2);
     var all = document.createElement('a'); all.href = 'screens.html'; all.textContent = 'All screens'; bar.appendChild(all);
     document.body.appendChild(bar);
+
+    // The same choices as large buttons inside a page (the overview), for phones where a bottom bar hides behind the browser.
+    document.querySelectorAll('[data-options]').forEach(function (box) {
+      var key = box.getAttribute('data-options'), items = key === 'accent' ? ACCENTS : LINES;
+      items.forEach(function (it) {
+        var a = document.createElement('a'); a.href = '#'; a.setAttribute('data-ok', key);
+        if (it[2]) { var d = document.createElement('i'); d.style.background = it[2]; a.appendChild(d); }
+        a.appendChild(document.createTextNode(it[1]));
+        if (it[0] === (key === 'accent' ? accent : lines)) a.className = 'on';
+        a.addEventListener('click', function (e) {
+          e.preventDefault(); save(key, it[0]);
+          if (key === 'accent') { accent = it[0]; root.setAttribute('data-accent', it[0]); } else { lines = it[0]; applyLines(it[0]); }
+          box.querySelectorAll('a').forEach(function (o) { o.className = ''; }); a.className = 'on';
+          bar.querySelectorAll('a[data-k="' + key + '"]').forEach(function (o, i) { o.className = items[i] && items[i][0] === it[0] ? 'on' : ''; });
+        });
+        box.appendChild(a);
+      });
+    });
   });
 })();
