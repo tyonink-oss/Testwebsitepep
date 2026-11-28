@@ -1,12 +1,12 @@
 // Mockup only: switch accent colour and line style, and remember the choice across pages.
 (function () {
   var root = document.documentElement;
-  var ACCENTS = [['pine', 'Pine', '#1f4d3f'], ['navy', 'Navy', '#1b2f5e'], ['slate', 'Slate', '#2f4858'], ['stone', 'Stone', '#6b5637'], ['mono', 'Black', '#0c0c0c']];
+  var ACCENTS = [['sage', 'Green', '#3d8957'], ['pine', 'Pine', '#1f4d3f'], ['navy', 'Navy', '#1b2f5e'], ['slate', 'Slate', '#2f4858'], ['stone', 'Stone', '#6b5637'], ['mono', 'Black', '#0c0c0c']];
   var LINES = [['soft', 'Soft'], ['sharp', 'Sharp'], ['square', 'Square']];
   var q = new URLSearchParams(location.search);
-  function read(k, d) { var v = q.get(k); if (v) return v; try { return localStorage.getItem('vd-' + k) || d; } catch (e) { return d; } }
-  function save(k, v) { try { localStorage.setItem('vd-' + k, v); } catch (e) { /* storage unavailable: the choice lasts for this page */ } }
-  var accent = read('accent', 'pine'), lines = read('lines', 'sharp');
+  function read(k, d) { var v = q.get(k); if (v) return v; try { return localStorage.getItem('vd2-' + k) || d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem('vd2-' + k, v); } catch (e) { /* storage unavailable: the choice lasts for this page */ } }
+  var accent = read('accent', 'sage'), lines = read('lines', 'sharp');
   function applyLines(v) {
     document.querySelectorAll('link[rel="stylesheet"]').forEach(function (l) {
       var h = l.getAttribute('href'); if (!h) return;

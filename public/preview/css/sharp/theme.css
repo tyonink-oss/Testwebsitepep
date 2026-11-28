@@ -2,12 +2,13 @@
    Rule: two or three colours in total — ink, paper, and ONE calm accent. Red appears only on a failed result.
    --accent      the accent on light surfaces (filled, with --on-accent text)
    --lime        its light tint: used on dark surfaces and for subtle fills (name kept from the first palette) */
-:root, [data-accent="pine"] { --accent: #1f4d3f; --on-accent: #fff; --lime: #c7dbd0; --pass: #1f4d3f; --ink: #0d0f0e; --dark: #0d0f0e; --bg: #f4f5f2; --soft: #eceee9; --line: #dfe1da; }
-[data-accent="mono"] { --accent: #0c0c0c; --on-accent: #fff; --lime: #ffffff; --pass: #0c0c0c; --ink: #0c0c0c; --dark: #0c0c0c; --bg: #f5f5f4; --soft: #ececea; --line: #dededb; }
-[data-accent="navy"] { --accent: #1b2f5e; --on-accent: #fff; --lime: #c5d0ea; --pass: #1b2f5e; --ink: #0b101c; --dark: #0b101c; --bg: #f3f5f8; --soft: #e9ecf1; --line: #dbe0e8; }
-[data-accent="stone"] { --accent: #6b5637; --on-accent: #fff; --lime: #e3d7c1; --pass: #14130f; --ink: #14130f; --dark: #14130f; --bg: #f6f4ef; --soft: #edeae3; --line: #e0dcd2; }
-[data-accent="slate"] { --accent: #2f4858; --on-accent: #fff; --lime: #c8d6dd; --pass: #2f4858; --ink: #0e1316; --dark: #0e1316; --bg: #f3f5f6; --soft: #e9edef; --line: #dbe1e4; }
-:root { --green: var(--pass); --green-wash: var(--soft); --ok: var(--accent); --ok-wash: var(--soft); --d-ok: var(--accent); --d-wait: var(--ink); --d-bad: var(--ink); --d-run: #9a9d96; --red: #a3271b; --red-wash: #f6e4e1; }
+:root, [data-accent="sage"] { --accent: #3d8957; --on-accent: #fff; --lime: #cfe8d6; --pass: #3d8957; --ink: #0d0f0e; --dark: #0d0f0e; --bg: #f5f6f3; --soft: #eceee9; --line: #dfe1da; --wash: #e0f0e4; }
+[data-accent="pine"] { --accent: #1f4d3f; --on-accent: #fff; --lime: #c7dbd0; --pass: #1f4d3f; --ink: #0d0f0e; --dark: #0d0f0e; --bg: #f4f5f2; --soft: #eceee9; --line: #dfe1da; --wash: #eceee9; }
+[data-accent="mono"] { --accent: #0c0c0c; --on-accent: #fff; --lime: #ffffff; --pass: #0c0c0c; --ink: #0c0c0c; --dark: #0c0c0c; --bg: #f5f5f4; --soft: #ececea; --line: #dededb; --wash: #ececea; }
+[data-accent="navy"] { --accent: #1b2f5e; --on-accent: #fff; --lime: #c5d0ea; --pass: #1b2f5e; --ink: #0b101c; --dark: #0b101c; --bg: #f3f5f8; --soft: #e9ecf1; --line: #dbe0e8; --wash: #e9ecf1; }
+[data-accent="stone"] { --accent: #6b5637; --on-accent: #fff; --lime: #e3d7c1; --pass: #14130f; --ink: #14130f; --dark: #14130f; --bg: #f6f4ef; --soft: #edeae3; --line: #e0dcd2; --wash: #edeae3; }
+[data-accent="slate"] { --accent: #2f4858; --on-accent: #fff; --lime: #c8d6dd; --pass: #2f4858; --ink: #0e1316; --dark: #0e1316; --bg: #f3f5f6; --soft: #e9edef; --line: #dbe1e4; --wash: #e9edef; }
+:root { --green: var(--pass); --green-wash: var(--wash); --ok: var(--accent); --ok-wash: var(--wash); --d-ok: var(--accent); --d-wait: var(--ink); --d-bad: var(--ink); --d-run: #9a9d96; --red: #a3271b; --red-wash: #f6e4e1; }
 
 /* accent on light surfaces: filled, with light text */
 .btn.lime { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
@@ -21,6 +22,8 @@
 .readout .ttl::before { background: var(--lime); }
 .live, .pvhead b::before { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); } .readout .live, .stageid .live { background: var(--lime); box-shadow: 0 0 0 4px rgba(255, 255, 255, .14); } .stageid .live { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
 .status .okb { background: var(--accent); } .pillok .ico, .call .ok .ico, .sigok .ico, .okline .ico, .at-r .pay small.ok .ico { color: var(--accent); } .sigok { color: var(--accent); }
+/* status pills: the light tint of the accent with accent-coloured text */
+.pillok { background: var(--wash); color: var(--accent); }
 .steps a:hover { background: var(--lime); } .steps i { color: #fff; }
 .mk:hover { color: #fff; }
 .note.warn { border-color: var(--ink); }
@@ -28,7 +31,7 @@
 .lg-sq { fill: var(--accent); } .lg-ck { fill: #fff; } .lg-wd { fill: var(--ink); }
 .foot .lg-sq, .abar .lg-sq { fill: #fff; } .foot .lg-ck, .abar .lg-ck { fill: var(--accent); } .foot .lg-wd, .abar .lg-wd { fill: #fff; }
 /* outcome marks: crisp outlines; a fail is the only red on the site */
-.out { background: transparent; color: var(--pass); border: 1px solid currentColor; padding: 2px 8px; } .out.fail { background: var(--red); color: #fff; border-color: var(--red); } .out.info { color: var(--ink-2); }
+.out { background: var(--wash); color: var(--pass); border: 1px solid color-mix(in srgb, var(--pass) 30%, transparent); padding: 2px 8px; } .out.fail { background: var(--red); color: #fff; border-color: var(--red); } .out.info { color: var(--ink-2); }
 .vbox { background: var(--pass); } .verdict.fail .vbox { background: var(--red); }
 .sflag { background: transparent; border-color: var(--ink); }
 .rrow select.pass { color: var(--pass); } .stt.done::before { background: var(--accent); } .stt.pay::before, .stt.way::before, .stt.paid::before { background: var(--ink); } .stt.rep::before { background: var(--lime); }
