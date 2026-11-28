@@ -228,11 +228,11 @@ try {
   const big = new Jar();
   for (let i = 0; i < 20; i++) await big.post('/cart/add', { test_id: testId, declared_amount: 'D'.repeat(40), lot: 'L'.repeat(40), manufacturer: 'M'.repeat(60), addons });
   let cart = await big.text('/cart');
-  check('20 samples with long details and every add-on stay in the cart', (cart.match(/name="index"/g) || []).length === 20, String((cart.match(/name="index"/g) || []).length));
+  check('20 samples with long details and every add-on stay in the cart', (cart.match(/name="line"/g) || []).length === 20, String((cart.match(/name="line"/g) || []).length));
   check('the cookie stays small whatever the cart holds', big.sid.length < 100, String(big.sid.length));
   r = await big.post('/cart/add', { test_id: testId });
   cart = await big.text('/cart');
-  check('a 21st sample is refused with a message', loc(r) === '/cart' && cart.includes('at most 20 samples') && (cart.match(/name="index"/g) || []).length === 20);
+  check('a 21st sample is refused with a message', loc(r) === '/cart' && cart.includes('at most 20 samples') && (cart.match(/name="line"/g) || []).length === 20);
 
   // new session rows per connection are capped, so a script cannot fill the disk
   const flood = newIp();

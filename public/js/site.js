@@ -106,6 +106,30 @@
     update();
   });
 
+  // ---- checkout: "Place order" sends the form once ---------------------------------------------
+  // The server accepts each checkout once anyway (a second submit opens the same order); this keeps a double click
+  // from sending it twice and shows that the order is on its way. Without JavaScript the form posts as usual.
+  $$('form[data-submit-once]').forEach(function (form) {
+    var buttons = $$('button[type="submit"]', form), timer = 0;
+    var reset = function () {
+      form._sent = false; clearTimeout(timer);
+      buttons.forEach(function (b) { if (b._html) { b.innerHTML = b._html; b._html = ''; b.disabled = false; b.removeAttribute('aria-busy'); } });
+    };
+    form.addEventListener('submit', function (e) {
+      if (form._sent) { e.preventDefault(); return; }
+      form._sent = true;
+      buttons.forEach(function (b) {
+        if (b.disabled) return;
+        b._html = b.innerHTML;
+        b.textContent = b.getAttribute('data-busy') || b.textContent;
+        b.setAttribute('aria-busy', 'true');
+        b.disabled = true;
+      });
+      timer = setTimeout(reset, 20000);                    // a request that never comes back: the button works again
+    });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) reset(); });   // back to a page kept in memory
+  });
+
   // ---- copy buttons ---------------------------------------------------------------------------
   function legacyCopy(text) {
     var ta = doc.createElement('textarea'), ok = false;

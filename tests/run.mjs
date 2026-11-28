@@ -154,10 +154,11 @@ try {
   const cart = await (await a.get('/cart')).text();
   check('cart shows test, add-ons and the total', cart.includes('Retatrutide') && cart.includes('Endotoxin (LAL)') && cart.includes('$500.00'));
   // a sample in the order can be reopened and changed in place
-  const editPage = await (await a.get(`/test/retatrutide?edit=0`)).text();
-  check('editing a sample reopens it with its details', /name="replace" value="0"/.test(editPage) && editPage.includes('value="RT-2291"') && /value="endotoxin"[^>]* checked/.test(editPage));
-  await a.post('/cart/add', { test_id: testId, replace: '0', declared_amount: '10 mg', lot: 'RT-2291', manufacturer: 'Example Source', addons: ['endotoxin', 'fentanyl'] });
-  check('saving the edit replaces the sample instead of adding one', ((await (await a.get('/cart')).text()).match(/name="index"/g) || []).length === 2);
+  const line0 = (cart.match(/href="\/test\/retatrutide\?edit=([^"]+)"/) || [])[1] || 'missing';   // a cart line is named by its id
+  const editPage = await (await a.get(`/test/retatrutide?edit=${line0}`)).text();
+  check('editing a sample reopens it with its details', editPage.includes(`name="replace" value="${line0}"`) && editPage.includes('value="RT-2291"') && /value="endotoxin"[^>]* checked/.test(editPage));
+  await a.post('/cart/add', { test_id: testId, replace: line0, declared_amount: '10 mg', lot: 'RT-2291', manufacturer: 'Example Source', addons: ['endotoxin', 'fentanyl'] });
+  check('saving the edit replaces the sample instead of adding one', ((await (await a.get('/cart')).text()).match(/name="line"/g) || []).length === 2);
   const checkoutPage = await (await a.get('/checkout')).text();
   check('checkout offers only the configured crypto methods', ['crypto:BTC', 'crypto:USDT', 'crypto:USDC'].every((m) => checkoutPage.includes(`value="${m}"`)) && !checkoutPage.includes('value="card"') && !checkoutPage.includes('value="bank"'));
   r = await a.post('/checkout', { email: 'not-an-email', method: 'crypto:USDT', confirm: '1' });

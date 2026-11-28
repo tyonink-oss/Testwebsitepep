@@ -13,7 +13,7 @@
   </div>
 
   <div class="stepper" role="list" aria-label="Progress of this order">
-    {% for s in steps %}<div class="sp {{ s.state }}" role="listitem"{% if s.state == 'cur' %} aria-current="step"{% endif %}><i>{{ icon(s.icon) }}</i>{{ s.label }}<small>{{ s.small or ('&nbsp;' | safe) }}</small></div>{% endfor %}
+    {% for s in steps %}<div class="sp {{ s.state }}" role="listitem"{% if s.state == 'cur' or s.state == 'void' %} aria-current="step"{% endif %}><i>{{ icon(s.icon) }}</i>{{ s.label }}<small>{{ s.small or ('&nbsp;' | safe) }}</small></div>{% endfor %}
     <div class="sp-cap">{{ caption.text }}{% if caption.strong %} · <b>{{ caption.strong }}</b>{% endif %}{{ caption.tail }}</div>
   </div>
 

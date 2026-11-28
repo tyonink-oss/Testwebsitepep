@@ -98,7 +98,7 @@ Enter the SMTP details in Admin > Settings > Mail (or as `SMTP_*` in `.env`) and
 Every message is also stored in the outbox (Admin > Emails), where it can be read and re-sent.
 Without SMTP nothing is sent; messages are only stored, and customers rely on their order page.
 
-Emails go out when an order is placed and at every status change, but only for orders that gave an address.
+Emails go out when an order is placed, at every status change and when a report is revoked, but only for orders that gave an address.
 
 ## 6. Payments
 
@@ -223,8 +223,8 @@ password reset, email change, attaching orders, isolation between customers and 
 
 The whole palette is in `public/css/theme.css`, loaded last on every page: ink, paper and one green
 (`#3d8957`, with a light tint `#e0f0e4`). Red appears only on a failed result. To change the accent, change
-it there and in the colour constants at the top of `src/pdf.js`, `src/mail.js` and `src/accounts.js`, and in
-the three logo files in `public/img/site/`.
+it there and in the colour constants at the top of `src/pdf.js` and `src/mail.js` (the account emails use the
+layout of `src/mail.js`), and in the three logo files in `public/img/site/`.
 
 The photographs are listed in `images.md`. Replace a file in `public/img/site/` under the same name and the
 site uses the new one. The link-preview image (`og.jpg`), the app icons and `public/site.webmanifest` are listed there too.
