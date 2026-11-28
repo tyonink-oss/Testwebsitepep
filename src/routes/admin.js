@@ -61,9 +61,12 @@ const dollars = (cents) => (Number(cents || 0) / 100).toFixed(2);
 
 // ---- authentication -----------------------------------------------------------------------
 const adminRow = () => get('SELECT * FROM admin WHERE id = 1');
-// Ties a session to the current password: changing the password ends every other session.
-const stamp = (a) => util.sha256(a.pass_hash).slice(0, 12);
+// Ties a session to the current password and second factor: changing the password, or turning two-factor
+// sign-in on or off, ends every other session.
+const stamp = (a) => util.sha256(`${a.pass_hash}:${a.totp_enabled ? a.totp_secret : ''}`).slice(0, 12);
+// Signing in always starts a new session ID, so an ID planted in the browser beforehand is worth nothing.
 function startSession(req, a) {
+  req.regenerateSession();
   req.session.adm = { exp: Date.now() + SESSION_MS, csrf: util.token(18), v: stamp(a) };
 }
 function currentAdmin(req) {
@@ -92,6 +95,24 @@ function countFail(ip) {
 }
 const setupLimit = util.rateLimiter(10, 15 * 60 * 1000);
 const LOCK_MSG = 'Too many failed attempts from this connection. Wait 15 minutes and try again.';
+// The account itself also has a limit, whatever the connection: 20 failures per 15 minutes. A connection that
+// signed in successfully before is held back only by its own limit, so failures from elsewhere cannot lock the
+// administrator out.
+const ACCOUNT_MAX = 20;
+const accountFails = { n: 0, reset: 0 };
+const knownIps = new Map();                                // ip -> until when it counts as the administrator's own
+const accountLocked = (ip) => Date.now() <= accountFails.reset && accountFails.n >= ACCOUNT_MAX && !(knownIps.get(ip) > Date.now());
+function countAccountFail() {
+  const t = Date.now();
+  if (t > accountFails.reset) { accountFails.n = 0; accountFails.reset = t + LOGIN_WINDOW; }
+  accountFails.n += 1;
+}
+function rememberIp(ip) {
+  knownIps.delete(ip);
+  knownIps.set(ip, Date.now() + 30 * 24 * 60 * 60 * 1000);
+  if (knownIps.size > 50) knownIps.delete(knownIps.keys().next().value);
+}
+const ACCOUNT_LOCK_MSG = 'Sign-in to this account is paused for 15 minutes after many failed attempts. Try again later.';
 
 // The admin's own wording for the stages of an order, and the dot each one gets.
 const LABELS = { awaiting_payment: 'Awaiting payment', paid: 'Paid', in_transit: 'In transit', received: 'Received', in_analysis: 'In analysis', analysis_complete: 'Report due', certificate_issued: 'Report published', cancelled: 'Cancelled', refunded: 'Refunded' };
@@ -149,18 +170,23 @@ router.post('/login', (req, res, next) => {
     const nextUrl = localPath(req.body.next, '');
     const view = (status, error, email = '') => res.status(status).render('admin/login', { title: 'Sign in', needCode: !!a.totp_enabled, form: { email }, error, next: nextUrl });
     if (lockedOut(req.ip)) return view(429, LOCK_MSG);
+    if (accountLocked(req.ip)) return view(429, ACCOUNT_LOCK_MSG);
     const email = clean(req.body.email, 160).toLowerCase();
     const password = String(req.body.password || '').slice(0, 200);
     const passOk = util.checkPassword(password, a.pass_hash);
     const credOk = passOk && safeEqual(email, a.email);
-    const ok = credOk && (!a.totp_enabled || util.totpVerify(a.totp_secret, req.body.code));
+    // a code is accepted once: its time step must be later than the last one used
+    const step = credOk && a.totp_enabled ? util.totpMatch(a.totp_secret, req.body.code, a.totp_last_step) : 0;
+    const ok = credOk && (!a.totp_enabled || step > 0);
     if (!ok) {
-      countFail(req.ip);
+      countFail(req.ip); countAccountFail();
       // The typed values are deliberately not recorded: a password typed into the wrong field must not reach the log.
       audit('anonymous', 'admin.login_failed', 'admin', '1', credOk ? 'Second factor rejected' : 'Credentials rejected', req.ip);
       return view(401, a.totp_enabled ? 'Email, password or code not accepted.' : 'Email or password not accepted.', credOk ? email : '');
     }
     loginFails.delete(req.ip);
+    rememberIp(req.ip);
+    if (step) run('UPDATE admin SET totp_last_step = ? WHERE id = 1', step);
     startSession(req, a);
     audit(a.email, 'admin.login', 'admin', '1', a.totp_enabled ? 'Password and code' : 'Password', req.ip);
     res.redirect(nextUrl || '/admin');
@@ -190,9 +216,10 @@ router.use((req, res, next) => {
   next();
 });
 
+// The session row is deleted, so a copy of the cookie stops working too.
 router.post('/logout', (req, res) => {
   log(req, 'admin.logout', 'admin', '1');
-  delete req.session.adm;
+  req.destroySession();
   res.redirect('/admin/login');
 });
 
@@ -1590,19 +1617,22 @@ router.post('/security/totp/confirm', (req, res) => {
   const a = req.admin;
   if (a.totp_enabled || !a.totp_secret) return res.redirect('/admin/security');
   if (lockedOut(req.ip)) return securityView(req, res, 429, [LOCK_MSG]);
-  if (!util.totpVerify(a.totp_secret, req.body.code)) {
+  const step = util.totpMatch(a.totp_secret, req.body.code, a.totp_last_step);
+  if (!step) {
     countFail(req.ip);
     return securityView(req, res, 422, ['That code is not valid. Check the clock of the phone and enter the current 6-digit code.']);
   }
-  run('UPDATE admin SET totp_enabled = 1 WHERE id = 1');
+  run('UPDATE admin SET totp_enabled = 1, totp_last_step = ? WHERE id = 1', step);
+  req.session.adm.v = stamp(adminRow());                 // this session stays valid, every other one ends
   log(req, 'admin.totp_enabled', 'admin', '1');
-  req.flash('ok', 'Two-factor sign-in is on. The next sign-in asks for a code.');
+  req.flash('ok', 'Two-factor sign-in is on. The next sign-in asks for a code. Any other session was signed out.');
   res.redirect('/admin/security');
 });
 router.post('/security/totp/disable', (req, res) => {
   if (!req.admin.totp_enabled) return res.redirect('/admin/security');
   if (!passwordOk(req, res)) return;
   run("UPDATE admin SET totp_enabled = 0, totp_secret = '' WHERE id = 1");
+  req.session.adm.v = stamp(adminRow());                 // this session stays valid, every other one ends
   log(req, 'admin.totp_disabled', 'admin', '1');
   req.flash('warn', 'Two-factor sign-in is off. The account is protected by the password only.');
   res.redirect('/admin/security');

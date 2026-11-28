@@ -4,7 +4,7 @@ const fs = require('fs');
 const express = require('express');
 const nunjucks = require('nunjucks');
 const config = require('./src/config');
-const { get, all, settings } = require('./src/db');
+const { get, all, run, settings } = require('./src/db');
 const util = require('./src/util');
 const images = require('./src/images');
 
@@ -28,12 +28,14 @@ env.addGlobal('icon', (name, cls) => new nunjucks.runtime.SafeString(require('./
 app.set('view engine', 'njk');
 
 // ---- security headers ---------------------------------------------------------------------
+// Secure cookies and HSTS whenever the public address is HTTPS, whether or not NODE_ENV is set.
+const SECURE = config.IS_PROD || config.BASE_URL.startsWith('https://');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com");
-  if (config.IS_PROD) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  if (SECURE) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
 });
 
@@ -47,31 +49,92 @@ app.use('/fonts/archivo-var', express.static(path.join(__dirname, 'node_modules'
 for (const pkg of ['doto', 'geist-sans', 'geist-mono']) {
   app.use(`/fonts/${pkg}`, express.static(path.join(fontDir, pkg, 'files'), { maxAge: '365d', immutable: true, index: false }));
 }
-// Design prototypes of the redesign directions (static, self-contained).
-app.use('/preview', express.static(path.join(__dirname, 'public', 'preview'), { index: 'index.html', maxAge: 0 }));
+// Design prototypes of the redesign directions (static, self-contained). Made-up figures: kept out of search engines.
+app.use('/preview', (req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); next(); }, express.static(path.join(__dirname, 'public', 'preview'), { index: 'index.html', maxAge: 0 }));
 app.get('/healthz', (req, res) => res.type('text/plain').send('ok'));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/static/img/site/favicon.svg'));
-app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nDisallow: /track\nDisallow: /account\nDisallow: /signin\nDisallow: /signup\nDisallow: /forgot\nDisallow: /reset/\nSitemap: ${config.BASE_URL}/sitemap.xml\n`));
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nDisallow: /track?\nDisallow: /account\nDisallow: /signin\nDisallow: /signup\nDisallow: /forgot\nDisallow: /reset/\nDisallow: /preview\nSitemap: ${config.BASE_URL}/sitemap.xml\n`));
 
 // Stripe needs the raw body to check the webhook signature, so it is mounted before the parsers.
 app.post('/webhooks/stripe', express.raw({ type: 'application/json', limit: '1mb' }), (req, res, next) => require('./src/routes/checkout').stripeWebhook(req, res, next));
 
 app.use(express.urlencoded({ extended: true, limit: '400kb' }));
-app.use(express.json({ limit: '200kb' }));
-
-// ---- session cookie -----------------------------------------------------------------------
-const COOKIE = 'lv_session';
+// A form field is a string, or a list of strings for a repeated name. Anything else qs can build from a crafted
+// body (an object such as message[toString]=1, which makes String() throw) is dropped and reads as an empty field.
+const PROTO_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
 app.use((req, res, next) => {
-  const cookies = util.parseCookies(req.headers.cookie);
-  req.session = util.unpackCookie(cookies[COOKIE]) || {};
-  const before = JSON.stringify(req.session);
+  if (req.body && typeof req.body === 'object') {
+    for (const k of Object.keys(req.body)) {
+      const v = req.body[k];
+      if (PROTO_KEYS.has(k) || !(typeof v === 'string' || (Array.isArray(v) && v.every((x) => typeof x === 'string')))) delete req.body[k];
+    }
+  }
+  next();
+});
+
+// ---- sessions -----------------------------------------------------------------------------
+// The cookie carries only a random session ID with its signature; the data lives in the sessions table, under
+// the SHA-256 of the ID. req.session is a plain object and is saved when it changed. A session ends after 30 days
+// without a visit (the admin part of it after 12 hours, see src/routes/admin.js); signing in moves it to a new
+// ID, signing out deletes it.
+const COOKIE = 'lv_session';
+const SESSION_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
+const TOUCH_MS = 60 * 60 * 1000;                           // a visit extends the session at most once an hour
+const cookieFor = (id) => `${COOKIE}=${encodeURIComponent(util.signValue(id))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_IDLE_MS / 1000}${SECURE ? '; Secure' : ''}`;
+const clearCookie = `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${SECURE ? '; Secure' : ''}`;
+const sessionKey = (id) => util.sha256(`session:${id}`);
+const newSessions = util.rateLimiter(300, 10 * 60 * 1000); // new rows per connection, so a script cannot fill the disk
+function loadSession(id) {
+  if (!/^[A-Za-z0-9_-]{32}$/.test(id)) return null;
+  const row = get('SELECT data, updated_at, expires_at FROM sessions WHERE id = ?', sessionKey(id));
+  if (!row) return null;
+  if (row.expires_at < Date.now()) { run('DELETE FROM sessions WHERE id = ?', sessionKey(id)); return null; }
+  let data = null;
+  try { data = JSON.parse(row.data); } catch { /* unreadable: start afresh */ }
+  return data && typeof data === 'object' && !Array.isArray(data) ? { data, updatedAt: row.updated_at } : null;
+}
+// A new ID gets a new row; an existing one is only updated, so a request still under way when its session was
+// signed out cannot bring the row back.
+function saveSession(id, json, isNew) {
+  const t = Date.now();
+  if (isNew) run('INSERT INTO sessions (id, data, created_at, updated_at, expires_at) VALUES (?,?,?,?,?)', sessionKey(id), json, t, t, t + SESSION_IDLE_MS);
+  else run('UPDATE sessions SET data = ?, updated_at = ?, expires_at = ? WHERE id = ?', json, t, t + SESSION_IDLE_MS, sessionKey(id));
+}
+const touchSession = (id) => { const t = Date.now(); run('UPDATE sessions SET updated_at = ?, expires_at = ? WHERE id = ?', t, t + SESSION_IDLE_MS, sessionKey(id)); };
+const dropSession = (id) => run('DELETE FROM sessions WHERE id = ?', sessionKey(id));
+const pruneSessions = () => run('DELETE FROM sessions WHERE expires_at < ?', Date.now());
+pruneSessions();
+setInterval(pruneSessions, TOUCH_MS).unref();
+
+app.use((req, res, next) => {
+  const raw = util.parseCookies(req.headers.cookie)[COOKIE];
+  let id = util.unsignValue(raw);
+  const found = id ? loadSession(id) : null;
+  if (!found) id = '';
+  req.session = found ? found.data : {};
+  let before = JSON.stringify(req.session);
+  let ended = '';                                          // the ID that is deleted when the response goes out
+  let moved = false;
+  // Signing in: the same data under a new ID, so an ID planted in the browser beforehand is worth nothing.
+  req.regenerateSession = () => { if (id) ended = id; id = ''; moved = true; before = null; };
+  // Signing out: the row is deleted; whatever is set afterwards (the flash message) starts a new session.
+  req.destroySession = () => { if (id) ended = id; id = ''; moved = false; req.session = {}; before = '{}'; };
   const writeHead = res.writeHead;
   res.writeHead = function patched(...args) {
+    if (ended) { dropSession(ended); ended = ''; }
     const after = JSON.stringify(req.session);
-    if (after !== before) {
-      const attrs = `Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}${config.IS_PROD ? '; Secure' : ''}`;
-      res.append('Set-Cookie', `${COOKIE}=${encodeURIComponent(util.packCookie(req.session))}; ${attrs}`);
+    let issue = false;
+    if (after === '{}') {
+      if (id) { dropSession(id); id = ''; }                // nothing left to keep
+    } else if (after !== before) {
+      if (id) saveSession(id, after, false);
+      else if (moved || newSessions(req.ip)) { id = util.token(24); saveSession(id, after, true); issue = true; }
+      if (id && found && Date.now() - found.updatedAt > TOUCH_MS) issue = true;
+    } else if (id && Date.now() - found.updatedAt > TOUCH_MS) {
+      touchSession(id); issue = true;                      // a fresh Max-Age, so the browser keeps it as long as the server
     }
+    if (issue) res.append('Set-Cookie', cookieFor(id));
+    else if (raw && !id) res.append('Set-Cookie', clearCookie);
     return writeHead.apply(this, args);
   };
   next();
@@ -89,14 +152,18 @@ app.use((req, res, next) => {
   next();
 });
 
-// Cross-site form posts are rejected: the Origin (or Referer) host must match the Host header.
+// Cross-site form posts are rejected. A browser marks them with Sec-Fetch-Site, and its Origin (or Referer) must
+// name this host: "null" (a page with no-referrer, a sandboxed frame, a data: URL) or anything unreadable does not.
+// A request with neither header comes from a non-browser client and is let through.
 app.use((req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
+  const blocked = () => res.status(403).send('Cross-site request blocked');
+  if (req.headers['sec-fetch-site'] === 'cross-site') return blocked();
   const src = req.headers.origin || req.headers.referer || '';
   if (!src) return next();
   let host = '';
   try { host = new URL(src).host; } catch { /* malformed header */ }
-  if (host && host !== req.headers.host) return res.status(403).send('Cross-site request blocked');
+  if (!host || host !== req.headers.host) return blocked();
   next();
 });
 
@@ -151,7 +218,7 @@ if (process.env.SEED_ON_FIRST_BOOT !== 'false' && !get('SELECT 1 AS x FROM tests
   const seed = require('./src/seed');
   const r = seed.seedAll({ samples: process.env.SEED_SAMPLE_CERTIFICATES !== 'false', wallets: process.env.SEED_PLACEHOLDER_WALLETS === 'true' });
   seed.ensureAdmin(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
-  console.log(`[first boot] Seeded ${r.tests} tests, ${r.addons} add-ons and ${r.sampleCertificates} sample reports.`);
+  console.log(`[first boot] Seeded ${r.tests} tests, ${r.addons} add-ons and ${r.sampleCertificates} sample reports${r.exampleOrder ? `, and the example order ${r.exampleOrder}` : ''}.`);
 }
 
 app.listen(config.PORT, () => {

@@ -23,6 +23,9 @@ const verifyMails = accounts.limiter(3, 60 * MIN);         // per account
 const resetPosts = rateLimiter(30, 10 * MIN);
 
 const TOO_MANY = 'Too many attempts from this connection. Wait a few minutes and try again.';
+// The per-address and per-account limits say what they are: someone else's failures can cause them.
+const ADDRESS_PAUSED = 'Sign-in for this address is paused for a few minutes after many failed attempts. You can reset your password to continue now.';
+const ACCOUNT_PAUSED = 'Too many attempts for this account. Wait a few minutes and try again.';
 const BAD_LOGIN = 'Email or password not accepted.';
 const BAD_PASSWORD = 'The current password was not accepted.';
 const NOT_CREATED = 'An account could not be created with these details. If you already have one, sign in or reset your password.';
@@ -33,8 +36,9 @@ function signOut(req) {
   delete req.session.uid; delete req.session.uv; delete req.session.p2;
   req.user = null; req.account = null;
 }
-// uid is set only here, after every check has passed.
+// uid is set only here, after every check has passed. The session moves to a new ID at this point.
 function signIn(req, user) {
+  req.regenerateSession();
   delete req.session.p2;
   req.session.uid = user.id;
   req.session.uv = accounts.stamp(user);
@@ -103,7 +107,8 @@ router.post('/signin', noStore, (req, res) => {
   const email = accounts.normEmail(req.body.email);
   delete req.session.p2;                                   // a new attempt drops a half-finished earlier one
   const view = (status, error) => authPage(req, res, 'signin', { carry: c, form: { email }, error }, status);
-  if (signinFails.blocked(req.ip) || addressFails.blocked(email)) return view(429, TOO_MANY);
+  if (signinFails.blocked(req.ip)) return view(429, TOO_MANY);
+  if (addressFails.blocked(email)) return view(429, ADDRESS_PAUSED);
   const user = accounts.authenticate(email, String(req.body.password || ''));
   if (!user) {
     signinFails.hit(req.ip); if (email) addressFails.hit(email);
@@ -123,7 +128,8 @@ router.post('/signup', noStore, (req, res) => {
   const pw = accounts.passwordProblem(password);
   if (pw) errors.password = pw;
   if (Object.keys(errors).length) return view(422, { errors });
-  if (signupTries.blocked(req.ip) || addressFails.blocked(form.email)) return view(429, { error: TOO_MANY });
+  if (signupTries.blocked(req.ip)) return view(429, { error: TOO_MANY });
+  if (addressFails.blocked(form.email)) return view(429, { error: ADDRESS_PAUSED });
   signupTries.hit(req.ip);
   // An address that is already registered gets a neutral answer (and costs the same time as a new one).
   // The one exception is the owner coming back with the right password: they are simply signed in.
@@ -159,7 +165,8 @@ router.post('/signin/code', noStore, (req, res) => {
   if (req.account) return res.redirect('/account');
   const user = pendingUser(req);
   if (!user) { req.flash('error', 'That took too long. Please sign in again.'); return res.redirect(303, '/signin'); }
-  if (codeFails.blocked(user.id) || signinFails.blocked(req.ip)) return codePage(req, res, { error: TOO_MANY }, 429);
+  if (signinFails.blocked(req.ip)) return codePage(req, res, { error: TOO_MANY }, 429);
+  if (codeFails.blocked(user.id)) return codePage(req, res, { error: ACCOUNT_PAUSED }, 429);
   if (!accounts.secondFactorOk(user, String(req.body.recovery || '').trim() || req.body.code)) {
     codeFails.hit(user.id); signinFails.hit(req.ip);
     return codePage(req, res, { error: 'That code was not accepted. Codes change every 30 seconds and work once.' }, 401);
@@ -168,8 +175,10 @@ router.post('/signin/code', noStore, (req, res) => {
   finish(req, res, accounts.byId(user.id), { next: accounts.localPath(p.n), order: normalizeOrderNo(p.o) });
 });
 
+// The session row is deleted, so a copy of the cookie stops working too.
 router.post('/signout', (req, res) => {
   signOut(req);
+  req.destroySession();
   req.flash('ok', 'You are signed out.');
   res.redirect(303, '/signin');
 });
@@ -240,7 +249,7 @@ function areaPage(req, res, view, data = {}, status = 200) {
 }
 // Sensitive changes ask for the current password again, with a limit on wrong tries per account.
 function currentPassword(req) {
-  if (passwordFails.blocked(req.account.id)) return TOO_MANY;
+  if (passwordFails.blocked(req.account.id)) return ACCOUNT_PAUSED;
   if (accounts.passwordOk(req.account, req.body.current_password)) return '';
   passwordFails.hit(req.account.id);
   return BAD_PASSWORD;
@@ -347,7 +356,7 @@ router.post('/account/security/2fa/cancel', (req, res) => {
 router.post('/account/security/2fa/confirm', (req, res) => {
   const u = req.account;
   if (u.totp_enabled || !u.totp_secret) return res.redirect(303, '/account/security');
-  if (codeFails.blocked(u.id)) return securityPage(req, res, { errors: { code: TOO_MANY } }, 429);
+  if (codeFails.blocked(u.id)) return securityPage(req, res, { errors: { code: ACCOUNT_PAUSED } }, 429);
   if (!accounts.checkTotp(u, req.body.code)) {
     codeFails.hit(u.id);
     return securityPage(req, res, { errors: { code: 'That code was not accepted. Enter the six digits the app shows right now.' } }, 422);
@@ -371,6 +380,7 @@ router.post('/account/delete', (req, res) => {
   if (Object.keys(errors).length) return securityPage(req, res, { errors }, 422);
   accounts.deleteUser(req.account);
   signOut(req);
+  req.destroySession();
   req.flash('ok', 'Your account was deleted. Your orders stay reachable with their order IDs.');
   res.redirect(303, '/');
 });

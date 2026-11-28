@@ -44,23 +44,22 @@ function normalizeCertId(input, prefix) {
 const token = (bytes = 24) => crypto.randomBytes(bytes).toString('base64url');
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
-// ---- signed cookie sessions (stateless, HMAC-SHA256) --------------------------------------
+// ---- the session cookie: a random session ID with an HMAC-SHA256 signature -----------------
+// The session data itself lives in the database (server.js); the cookie only names it.
 function sign(data) {
   return crypto.createHmac('sha256', config.SESSION_SECRET).update(data).digest('base64url');
 }
-function packCookie(obj) {
-  const body = Buffer.from(JSON.stringify(obj)).toString('base64url');
-  return `${body}.${sign(body)}`;
-}
-function unpackCookie(raw) {
-  if (!raw || typeof raw !== 'string') return null;
+const signValue = (value) => `${value}.${sign(value)}`;
+// The value, if the signature is right; '' otherwise.
+function unsignValue(raw) {
+  if (!raw || typeof raw !== 'string') return '';
   const i = raw.lastIndexOf('.');
-  if (i < 1) return null;
-  const body = raw.slice(0, i);
+  if (i < 1) return '';
+  const value = raw.slice(0, i);
   const mac = raw.slice(i + 1);
-  const expect = sign(body);
-  if (mac.length !== expect.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expect))) return null;
-  try { return JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); } catch { return null; }
+  const expect = sign(value);
+  if (mac.length !== expect.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expect))) return '';
+  return value;
 }
 function parseCookies(header) {
   const out = {};
@@ -117,6 +116,14 @@ function totpVerify(secret, code) {
   const step = Math.floor(Date.now() / 30000);
   return [-1, 0, 1].some((d) => totpCode(secret, step + d) === c);
 }
+// The time step (now, or one either side) a code belongs to, if that step is later than `after`; 0 if the
+// code is not accepted. Storing the step that was used makes every code work once.
+function totpMatch(secret, code, after = 0) {
+  const c = String(code || '').replace(/\D/g, '');
+  if (c.length !== 6) return 0;
+  const step = Math.floor(Date.now() / 30000);
+  return [step - 1, step, step + 1].find((s) => s > after && totpCode(secret, s) === c) || 0;
+}
 const newTotpSecret = () => base32Encode(crypto.randomBytes(20));
 
 // Small deterministic PRNG so a chromatogram always renders identically for the same record.
@@ -159,6 +166,6 @@ function rateLimiter(max, windowMs) {
 
 module.exports = {
   money, slugify, canonicalJson, newCertId, normalizeCertId, randomChars, token, sha256,
-  packCookie, unpackCookie, parseCookies, hashPassword, checkPassword,
-  totpVerify, totpCode, newTotpSecret, mulberry32, seedFrom, fmtDate, fmtDateTime, rateLimiter,
+  signValue, unsignValue, parseCookies, hashPassword, checkPassword,
+  totpVerify, totpMatch, totpCode, newTotpSecret, mulberry32, seedFrom, fmtDate, fmtDateTime, rateLimiter,
 };
