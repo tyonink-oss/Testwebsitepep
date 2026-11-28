@@ -38,6 +38,7 @@ async function deliver({ to, subject, html, text, kind, orderId = null, replyTo 
 
 // ---- layout: ink on white with one accent, table-based so every mail client renders it the same ----
 const INK = '#0d0f0e', MUTED = '#6b6f68', LINE = '#dfe1da', PAPER = '#f4f5f2', ACCENT = '#3d8957';   // the one accent of the brand
+const RED = '#a3271b';                                     // only for a revoked report
 const FONT = "'Helvetica Neue',Helvetica,Arial,sans-serif", MONO = "'SFMono-Regular',Consolas,Menlo,monospace";
 const { companyLine } = require('./company');
 function layout(S, heading, bodyHtml, preheader = '') {
@@ -46,7 +47,7 @@ function layout(S, heading, bodyHtml, preheader = '') {
 <span style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER}"><tr><td align="center" style="padding:28px 14px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid ${LINE};border-top:3px solid ${INK}">
-<tr><td style="padding:20px 32px;border-bottom:1px solid ${LINE};font-family:${FONT};font-size:19px;font-weight:bold;letter-spacing:-.02em;color:${INK}"><span style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:10px;background:${ACCENT};color:#ffffff;font-size:14px;text-align:center;vertical-align:1px">&#10003;</span>&nbsp; ${esc(S.brand_name)}</td></tr>
+<tr><td style="padding:20px 32px;border-bottom:1px solid ${LINE};font-family:${FONT};font-size:19px;font-weight:bold;letter-spacing:-.02em;color:${INK}"><span style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:6px;background:${ACCENT};color:#ffffff;font-size:14px;text-align:center;vertical-align:1px">&#10003;</span>&nbsp; ${esc(S.brand_name)}</td></tr>
 <tr><td style="padding:30px 32px 10px"><h1 style="margin:0 0 16px;font-family:${FONT};font-size:24px;line-height:1.2;letter-spacing:-.02em;font-weight:bold;color:${INK}">${esc(heading)}</h1>${bodyHtml}</td></tr>
 <tr><td style="padding:18px 32px 24px;border-top:1px solid ${LINE};background:${PAPER};color:${MUTED};font-size:12px;line-height:1.5">${esc(S.brand_name)} is an independent testing laboratory. We do not sell, manufacture or distribute any compounds.<br>${esc(companyLine(S))}</td></tr>
 </table></td></tr></table></body></html>`;
@@ -225,6 +226,32 @@ async function sendReportEmail(orderId, publicId, { revised = false, note = '' }
   });
 }
 
+// A published report of an order was revoked: the customer hears why, and that it must not be relied on.
+async function sendRevokedEmail(orderId, publicId, reason = '') {
+  const order = get('SELECT * FROM orders WHERE id = ?', orderId);
+  if (!order || !order.email) return null;
+  const S = settings();
+  const cert = get('SELECT revoked_at FROM certificates WHERE public_id = ?', publicId) || {};
+  const sample = get('SELECT s.test_name, s.sample_code FROM certificates c JOIN order_samples s ON s.id = c.sample_id WHERE c.public_id = ?', publicId);
+  const what = sample ? `${sample.test_name} (sample ${sample.sample_code})` : 'your sample';
+  const why = String(reason || '').trim().replace(/\.+$/, '');
+  const heading = 'A test report was revoked';
+  const demo = !order.is_demo && isSampleReport(publicId) ? sampleLine([publicId], 1) : '';
+  const plain = `${order.order_no}: report ${publicId} was revoked`;
+  const subject = exampleSubject(order, demo ? sampleSubject(plain) : plain);
+  const url = reportUrl(publicId), orderUrl = `${config.BASE_URL}/order/${order.order_no}`;
+  const lead = `The test report for ${what} of order ${order.order_no} has been revoked. It is no longer valid and must not be relied on. The report stays reachable under its ID and is marked as revoked there, with the reason.`;
+  const after = 'If a new report is issued for this sample, it appears on your order page. If you have a question about the revocation, reply to this message.';
+  const when = cert.revoked_at ? fmtDate(cert.revoked_at) : '';
+  return deliver({
+    to: order.email, subject, kind: 'report_revoked', orderId: order.id,
+    html: layout(S, heading, exampleNote(order) + (demo ? boxNote(demo) : '') + p(esc(lead)) +
+      kv([['Report ID', mono(publicId)], ['Status', `<b style="color:${RED}">Revoked${when ? ` on ${esc(when)}` : ''}</b>`], ...(why ? [['Reason', `${esc(why)}.`]] : []), ['Order', mono(order.order_no)]]) +
+      p(esc(after)) + button(url, `Open report ${publicId}`) + orderLink(orderUrl, order.order_no), subject),
+    text: `${heading}\n\n${exampleText(order)}${demo ? `${demo}\n\n` : ''}${lead}\n\nReport ID: ${publicId}\nStatus: Revoked${when ? ` on ${when}` : ''}\n${why ? `Reason: ${why}.\n` : ''}Order: ${order.order_no}\n\n${after}\n\nReport: ${url}\nYour order: ${orderUrl}\n\n--\n${S.brand_name} · ${companyLine(S)}\n`,
+  });
+}
+
 async function sendOrderEmail(orderId, kind) {
   const order = get('SELECT * FROM orders WHERE id = ?', orderId);
   if (!order || !order.email || !SUBJECTS[kind]) return null;
@@ -259,4 +286,4 @@ async function resend(emailId) {
   return deliver({ to: e.to_addr, subject: e.subject, html: e.html, text: e.body_text, kind: e.kind, orderId: e.order_id });
 }
 
-module.exports = { sendOrderEmail, storeOrderEmail, sendReportEmail, sendContact, sendTest, resend, deliver, buildOrderEmail, ORDER_EMAIL_KINDS: Object.keys(SUBJECTS) };
+module.exports = { sendOrderEmail, storeOrderEmail, sendReportEmail, sendRevokedEmail, sendContact, sendTest, resend, deliver, buildOrderEmail, layout, button, MUTED, ORDER_EMAIL_KINDS: Object.keys(SUBJECTS) };

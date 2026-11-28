@@ -304,7 +304,7 @@ router.post('/samples/example-order', (req, res, next) => {
     const made = seed.seedExampleOrder();
     if (!made) { req.flash('err', 'No example order was created: none of the tests it uses (semaglutide, tirzepatide, retatrutide, BPC-157) is active in the catalog.'); return res.redirect('/admin'); }
     log(req, 'samples.example_order', 'order', made.orderNo, `Example order added, with sample report ${made.publicId}`);
-    req.flash('ok', `Example order ${made.orderNo} added, with sample report ${made.publicId}. Purge sample reports removes it again.`);
+    req.flash('ok', `Example order ${made.orderNo} added, with sample report ${made.publicId}. “Remove” under Sample reports on the dashboard deletes it again.`);
     res.redirect(`/admin/orders/${made.orderNo}`);
   } catch (e) { next(e); }
 });
@@ -1385,7 +1385,15 @@ router.post('/certificates/:id/public', (req, res) => {
   res.redirect(`/admin/certificates/${cert.public_id}`);
 });
 
-router.post('/certificates/:id/revoke', (req, res) => {
+// The customer of the order is told about a revocation, as about every change that matters to them.
+async function revokedMail(cert, reason) {
+  const order = cert.sample_id ? get('SELECT o.id, o.email FROM order_samples s JOIN orders o ON o.id = s.order_id WHERE s.id = ?', cert.sample_id) : null;
+  if (!order) return '';
+  if (!order.email) return ' The order has no email address, so nobody was emailed.';
+  const mailed = await mail.sendRevokedEmail(order.id, cert.public_id, reason);
+  return mailed ? mailNote(mailed) : ' No email was created.';
+}
+router.post('/certificates/:id/revoke', (req, res, next) => {
   const cert = get('SELECT * FROM certificates WHERE public_id = ?', String(req.params.id).toUpperCase());
   if (!cert) return notFound(res, 'That report');
   const back = `/admin/certificates/${cert.public_id}`;
@@ -1395,8 +1403,10 @@ router.post('/certificates/:id/revoke', (req, res) => {
   certs.revokeCertificate(cert.public_id, reason);
   certs.drafts.remove(`revise-${cert.public_id}`);
   log(req, 'certificate.revoke', 'certificate', cert.public_id, reason);
-  req.flash('ok', `Report ${cert.public_id} is revoked. The public page now shows the revocation and its reason.`);
-  res.redirect(back);
+  revokedMail(cert, reason).then((mailText) => {
+    req.flash('ok', `Report ${cert.public_id} is revoked. The public page now shows the revocation and its reason.${mailText}`);
+    res.redirect(back);
+  }, next);
 });
 
 router.post('/certificates/:id/report', withUpload(upload.single('report_pdf')), (req, res, next) => {

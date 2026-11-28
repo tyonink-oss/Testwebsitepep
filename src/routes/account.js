@@ -69,11 +69,22 @@ const carryQuery = (c) => {
   const s = q.toString();
   return s ? `?${s}` : '';
 };
+// The note about the order that travels with the form says only what will happen to it. Looking its ID up counts
+// against the same limit as /track and /order/<ID>, so the page tells no more about which IDs exist than they do.
+function orderNote(req, no, mode) {
+  if (!no) return null;
+  const misses = require('./checkout').orderMisses;
+  const r = misses.blocked(req.ip) ? { code: 'unchecked', orderNo: no } : accounts.attachOutlook(no);
+  if (r.code === 'notfound') misses.hit(req.ip);
+  const { ok, text } = accounts.outlookMessage(r, mode);
+  const i = text.indexOf(no);
+  return { ok, pre: text.slice(0, i), no, post: text.slice(i + no.length) };
+}
 function authPage(req, res, mode, data = {}, status = 200) {
   const c = data.carry || carry(req.query);
   res.status(status).render('account/auth', {
     title: mode === 'signup' ? 'Create account' : 'Sign in', noindex: true, mainClass: 'inner', bodyClass: 'authp',
-    mode, carry: c, carryQuery: carryQuery(c), form: {}, errors: {}, minPassword: accounts.PASSWORD_MIN, ...data,
+    mode, carry: c, carryQuery: carryQuery(c), form: {}, errors: {}, minPassword: accounts.PASSWORD_MIN, orderNote: orderNote(req, c.order, mode), ...data,
   });
 }
 function finish(req, res, user, c) {

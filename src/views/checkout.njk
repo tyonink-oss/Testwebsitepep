@@ -10,7 +10,7 @@
     </div>
   </div>
 
-  <form class="co" method="post" action="/checkout" novalidate>
+  <form class="co" method="post" action="/checkout" novalidate data-submit-once>
     <input type="hidden" name="cot" value="{{ cot }}">
     <div class="stack">
       {% if errors | length %}<div class="note warn" role="alert">{{ icon('circle-alert') }}<span><b>Please check the marked fields.</b> Nothing has been ordered yet.</span></div>{% endif %}
@@ -56,7 +56,7 @@
       {% endfor %}
       <div class="srow t"><span>Total</span><span class="num">{{ subtotal | money }}</span></div>
       <div class="approx">{% if m.crypto.length %}You get the exact amount to send on the next page{% else %}&nbsp;{% endif %}</div>
-      <button class="btn lime block" type="submit"{% if not m.any %} disabled{% endif %}>Place order {{ icon('arrow-right') }}</button>
+      <button class="btn lime block" type="submit" data-busy="Placing order…"{% if not m.any %} disabled{% endif %}>Place order {{ icon('arrow-right') }}</button>
       <div class="assure"><div>{{ icon('check') }}{{ turnaround.results }}</div><div>{{ icon('check') }}Signed report with QR verification</div><div>{{ icon('check') }}No name or card needed</div></div>
       <p style="margin-top:16px;font-size:.88rem"><a href="/cart" style="text-decoration:underline">Back to your samples</a></p>
     </aside>

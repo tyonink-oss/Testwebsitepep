@@ -191,14 +191,22 @@ function orderView(order, req) {
   const tracking = order.inbound_tracking ? `…${order.inbound_tracking.length > 4 ? order.inbound_tracking.slice(-4) : ''}` : '';
 
   const steps = STEPS.map((s, i) => {
-    const state = ended ? (reached[s.key] ? 'done' : '') : i < step ? 'done' : i === step ? 'cur' : '';
-    let small = '';
+    // A cancelled or refunded order marks only what really happened: the payment step needs a payment, not just the order.
+    const happened = reached[s.key] && (s.key !== 'awaiting_payment' || reached.paid);
+    let state = ended ? (happened ? 'done' : '') : i < step ? 'done' : i === step ? 'cur' : '';
+    let small = '', icon = s.icon;
     if (state === 'done') small = reached[s.key] ? shortDay(reached[s.key]) : '';
     else if (state === 'cur') small = s.key === 'certificate_issued' && reached[s.key] ? shortDay(reached[s.key]) : s.now;
     else if (s.key === 'certificate_issued' && !ended) small = promised.short;
-    if (s.key === 'certificate_issued' && state === 'cur' && revoked) small = 'Revoked';
-    return { ...s, state, small };
+    // a revoked report is no success: the last step is marked void, never green or checked
+    if (s.key === 'certificate_issued' && state === 'cur' && revoked) { state = 'void'; icon = 'file-x'; small = revoked === samples.length ? 'Revoked' : `${revoked} of ${samples.length} revoked`; }
+    return { ...s, state, small, icon };
   });
+  // where a cancelled or refunded order stopped: the step after the last one that happened says so, with no date
+  if (ended) {
+    const stop = steps.map((s) => s.state).lastIndexOf('done') + 1;
+    if (stop < steps.length) Object.assign(steps[stop], { state: 'end', icon: 'ban', small: HEADLINE[order.status] });
+  }
   const cur = ended ? null : STEPS[step];
   // an issued report that was revoked is not "ready"
   const headline = order.status === 'certificate_issued' && revoked ? (samples.length === 1 ? 'Report revoked' : `${revoked} of ${samples.length} reports revoked`) : HEADLINE[order.status];
@@ -206,22 +214,31 @@ function orderView(order, req) {
 
   // History: what happened (newest first), then what is still to come.
   const certIds = samples.filter((s) => s.cert).map((s) => s.cert.public_id);
+  // Every report of the order, revoked ones and their replacements included: the history lists each revocation.
+  const certRows = all('SELECT c.id, c.public_id, c.sample_id, c.status, c.created_at, c.revoked_at, c.revoke_reason FROM certificates c JOIN order_samples s ON s.id = c.sample_id WHERE s.order_id = ? ORDER BY c.id', order.id);
+  const firstIds = (at) => { const ids = certRows.filter((c) => c.created_at <= at).map((c) => c.public_id); return ids.length ? ids : certIds; };
   const detail = (e) => {
     if (e.status === 'awaiting_payment') return order.status === 'awaiting_payment' && payLabel(order) ? `Waiting for payment of ${payLabel(order)}` : summary;
     if (e.status === 'paid') return payLabel(order);
     if (e.status === 'in_transit') return [order.inbound_carrier, tracking && `tracking ${tracking}`].filter(Boolean).join(' · ');
     if (e.status === 'received') return `Logged in as ${samples.map((s) => s.sample_code).join(', ')}`;
-    if (e.status === 'certificate_issued') return certIds.join(', ');
+    if (e.status === 'certificate_issued') return firstIds(e.at).join(', ');
     return '';
   };
   const history = events.slice().reverse().map((e) => ({
     title: EVENT[e.status] || orders.LABELS[e.status] || e.status, detail: detail(e), note: AUTO_NOTES.has(e.note) ? '' : e.note, when: shortTime(e.at), at: e.at,
   }));
+  for (const c of certRows) {
+    const reason = String(c.revoke_reason || '').trim().replace(/\.+$/, '');
+    if (c.status === 'revoked' && c.revoked_at) history.push({ title: 'Report revoked', detail: c.public_id, note: reason ? `Reason: ${reason}.` : '', when: shortTime(c.revoked_at), at: c.revoked_at });
+    if (certRows.some((r) => r.sample_id === c.sample_id && r.id < c.id && r.status === 'revoked')) history.push({ title: 'Replacement report issued and signed', detail: c.public_id, note: '', when: shortTime(c.created_at), at: c.created_at });
+  }
+  history.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));        // newest first; events of the same moment keep their order
   const todo = ended ? [] : [['paid', 'Payment confirmed'], ['received', 'Sample received at the lab'], ['certificate_issued', 'Report issued']]
     .filter(([key]) => !reached[key] && orders.FLOW.indexOf(key) > step).map(([, label]) => label);
 
   let finished = '';
-  if (order.status === 'certificate_issued' && reached.certificate_issued) {
+  if (order.status === 'certificate_issued' && reached.certificate_issued && !revoked) {
     const days = Math.round((new Date(reached.certificate_issued) - new Date(order.created_at)) / 86400000);
     finished = days >= 1 ? `finished in ${plural(days, 'day')}` : 'finished the same day';
   }
@@ -335,4 +352,4 @@ async function stripeWebhook(req, res) {
   res.json({ received: true });
 }
 
-module.exports = { router, stripeWebhook, turnaroundOfLines };
+module.exports = { router, stripeWebhook, turnaroundOfLines, orderMisses };

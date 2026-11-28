@@ -61,7 +61,7 @@
     <aside class="buy">
       <form method="post" action="/cart/add" data-test-form data-base="{{ t.price_cents }}">
         <input type="hidden" name="test_id" value="{{ t.id }}">
-        {% if edit %}<input type="hidden" name="replace" value="{{ edit.index }}">{% endif %}
+        {% if edit %}<input type="hidden" name="replace" value="{{ edit.id }}">{% endif %}
         <a class="ipill" href="/tests/{{ t.category_slug }}">{{ t.category_name }}</a>
         <h1>{{ named }}</h1>
         <p class="muted">{% if t.kind == 'blind' %}We identify what is in the sample{% if 'Quantity' in t.gets %} and how much of it{% endif %}.{% elif t.kind == 'blend' %}Every component identified and quantified.{% elif t.photo == 'oil' %}Identity and concentration.{% else %}Identity, purity and content.{% endif %} Results in about {{ t.turnaround_days }} working days.</p>

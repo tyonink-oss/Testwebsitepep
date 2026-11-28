@@ -75,7 +75,7 @@ try {
 
   // ---- 2. markup ------------------------------------------------------------------------------
   const home = await (await fetch(BASE + '/')).text();
-  check('stylesheet and script versions are bumped on the site', /site\.css\?v=50/.test(home) && /theme\.css\?v=50/.test(home) && /site\.js\?v=50/.test(home));
+  check('stylesheet and script versions are bumped on the site', /site\.css\?v=51/.test(home) && /theme\.css\?v=50/.test(home) && /site\.js\?v=51/.test(home));
   const report = await (await fetch(BASE + '/verify/VD-DEMO-2025')).text();
   check('the report page loads the new theme.css', /theme\.css\?v=50/.test(report));
   const adminLogin = await (await fetch(BASE + '/admin/login')).text();

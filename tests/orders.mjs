@@ -135,14 +135,16 @@ try {
   await addToCart(j, 'semaglutide', [], { declared_amount: 'A-5mg' });
   await addToCart(j, 'bpc-157', [], { declared_amount: 'B-5mg' });
   await addToCart(j, 'tirzepatide', [], { declared_amount: 'C-5mg' });
-  check('the edit link of a cart line opens a form that replaces that line', (await j.text('/test/bpc-157?edit=1')).includes('name="replace" value="1"'));
-  await j.post('/cart/remove', { index: '0' });
-  let res = await addToCart(j, 'bpc-157', [], { declared_amount: 'B-EDITED', replace: '1' });
+  const lineIds = async (jar) => [...(await jar.text('/cart')).matchAll(/name="line" value="([^"]+)"/g)].map((m) => m[1]);
+  let ids = await lineIds(j);
+  check('the edit link of a cart line opens a form that replaces that line', (await j.text(`/test/bpc-157?edit=${ids[1]}`)).includes(`name="replace" value="${ids[1]}"`));
+  await j.post('/cart/remove', { line: ids[0] });
+  let res = await addToCart(j, 'bpc-157', [], { declared_amount: 'B-EDITED', replace: ids[1] });
   let cart = words(await j.text('/cart'));
-  check('after the cart changed, the stale edit does not replace another sample', cart.includes('C-5mg') && cart.includes('B-5mg') && cart.includes('B-EDITED'), cart.slice(0, 300));
-  await addToCart(j, 'bpc-157', [], { declared_amount: 'B-AGAIN', replace: '0' });
+  check('after the cart changed, the stale edit replaces its own sample and no other', cart.includes('C-5mg') && !cart.includes('B-5mg') && cart.includes('B-EDITED') && !cart.includes('A-5mg'), cart.slice(0, 300));
+  await addToCart(j, 'bpc-157', [], { declared_amount: 'B-AGAIN', replace: ids[1] });
   cart = words(await j.text('/cart'));
-  check('an edit of a line that still holds the same test replaces it', cart.includes('B-AGAIN') && !cart.includes('B-5mg') && cart.includes('C-5mg'));
+  check('an edit of a line that still holds the same test replaces it', cart.includes('B-AGAIN') && !cart.includes('B-EDITED') && cart.includes('C-5mg'));
 
   // 3. the checkout: step bar and card markers agree, the stablecoin text and the FAQ match the payment rule
   //    (guest-14, content-21, content-19)
@@ -289,6 +291,175 @@ try {
   server = start();
   await up();
   check('after a restart the example order belongs to no account again', (await owner(ex.order_no)) === 'null');
+
+  // 12. cart lines are named by a stable id: several vials of one substance, stale tabs (guest-07, orders-n2)
+  const vials = new Jar();
+  for (const x of ['X1', 'X2', 'X3']) await addToCart(vials, 'bpc-157', [], { declared_amount: x, lot: `LOT-${x}` });
+  ids = await lineIds(vials);
+  check('every cart line carries its own id', ids.length === 3 && new Set(ids).size === 3 && ids.every((x) => /^[A-Za-z0-9_-]{8,16}$/.test(x)), JSON.stringify(ids));
+  let form = await vials.text(`/test/bpc-157?edit=${ids[1]}`);
+  check('the edit form of the second vial is filled with that vial', form.includes(`name="replace" value="${ids[1]}"`) && form.includes('value="X2"') && form.includes('value="LOT-X2"'));
+  await vials.post('/cart/remove', { line: ids[0] });                                  // another tab removes the first vial
+  res = await addToCart(vials, 'bpc-157', [], { declared_amount: 'X2-EDITED', lot: 'LOT-X2', replace: ids[1] });
+  html = await vials.text(loc(res));
+  cart = words(html);
+  check('a stale edit form changes the vial it was opened for, not the one now in its position', /X2-EDITED · Lot LOT-X2/.test(cart) && /Declared X3 · Lot LOT-X3/.test(cart) && !/Declared X2 ·/.test(cart) && !cart.includes('X1') && /BPC-157 updated\./.test(flashes(html)), cart.slice(0, 300));
+  check('the edited vial keeps its id', JSON.stringify(await lineIds(vials)) === JSON.stringify([ids[1], ids[2]]));
+  res = await addToCart(vials, 'bpc-157', [], { declared_amount: 'X1-AGAIN', replace: ids[0] });   // editing the removed vial
+  html = await vials.text(loc(res));
+  check('an edit of a vial that was removed adds it again and says why', /X1-AGAIN/.test(words(html)) && (await lineIds(vials)).length === 3 && /the sample you were editing is no longer in it/.test(flashes(html)), flashes(html));
+  const tabs = new Jar();
+  await addToCart(tabs, 'semaglutide', [], { declared_amount: 'A-1' });
+  await addToCart(tabs, 'bpc-157', [], { declared_amount: 'B-1' });
+  await addToCart(tabs, 'tirzepatide', [], { declared_amount: 'C-1' });
+  const stale = await tabs.text('/cart');                                               // the second tab, kept open
+  const rmIds = [...stale.matchAll(/name="line" value="([^"]+)"/g)].map((m) => m[1]);
+  check('each Remove button names its line, not a position', /<input type="hidden" name="line" value="[^"]+"><button class="rm" type="submit" aria-label="Remove sample 2, BPC-157">/.test(stale) && !/name="index"/.test(stale));
+  await tabs.post('/cart/remove', { line: rmIds[0] });
+  await tabs.post('/cart/remove', { line: rmIds[1] });                                  // "Remove sample 2, BPC-157" in the stale tab
+  cart = words(await tabs.text('/cart'));
+  check('Remove in an out-of-date tab removes the sample it was shown for', cart.includes('C-1') && !cart.includes('B-1') && !cart.includes('A-1'), cart.slice(0, 200));
+  res = await tabs.post('/cart/remove', { line: rmIds[1] });
+  html = await tabs.text(loc(res));
+  check('removing a sample that is already gone removes nothing and says the order changed', words(html).includes('C-1') && /Your order had changed in the meantime and that sample is no longer in it/.test(flashes(html)));
+  res = await tabs.post('/cart/remove', { index: '0' });                                // a form from before line ids
+  check('a position alone removes nothing', words(await tabs.text(loc(res))).includes('C-1'));
+  const legacy = new Jar();
+  await addToCart(legacy, 'semaglutide', [], { declared_amount: 'OLD-1' });
+  await addToCart(legacy, 'bpc-157', [], { declared_amount: 'OLD-2' });
+  await lab(`const { all, run } = require('./src/db');
+    for (const r of all('SELECT id, data FROM sessions')) { const d = JSON.parse(r.data); if (!Array.isArray(d.cart) || !d.cart.some((x) => x.amt === 'OLD-1')) continue;
+      d.cart.forEach((x) => { x.id = undefined; }); run('UPDATE sessions SET data = ? WHERE id = ?', JSON.stringify(d), r.id); }`);
+  const oldIds = await lineIds(legacy);
+  check('a cart from before line ids gets ids, and they stay the same', oldIds.length === 2 && JSON.stringify(await lineIds(legacy)) === JSON.stringify(oldIds));
+  await legacy.post('/cart/remove', { line: oldIds[0] });
+  cart = words(await legacy.text('/cart'));
+  check('and its lines can be removed by id', cart.includes('OLD-2') && !cart.includes('OLD-1'));
+
+  // 13. a revoked report: an email, a history entry, a void last step (rv-design-08, rv-design-09, orders-n4)
+  const adm = new Jar();
+  await adm.get('/admin/login');
+  await adm.post('/admin/login', { email: ENV.ADMIN_EMAIL, password: ENV.ADMIN_PASSWORD });
+  const csrf = ((await adm.text('/admin')).match(/name="_csrf" value="([^"]+)"/) || [])[1] || '';
+  const aflash = (h) => ((h.match(/class="aflash [a-z]+"[^>]*><div><span>([^<]*)<\/span>/) || [])[1] || '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const rev = new Jar();
+  const revNo = await placeOrder(rev, [{ slug: 'semaglutide' }], { email: 'revoked@example.test' });
+  await advance(revNo, ['paid', 'in_transit', 'received', 'in_analysis']);
+  const revRep = await issue(revNo, 0);
+  html = await rev.text(`/order/${revNo}`);
+  check('before the revocation the last step is the current, finished one', /<div class="sp cur"[^>]*>/.test(html) && /finished the same day|finished in \d+ days?/.test(words(html)));
+  res = await adm.post(`/admin/certificates/${revRep}/revoke`, { _csrf: csrf, reason: 'Wrong sample weight entered.' });
+  check('the revoke flash says the email was stored, as for the status emails', aflash(await adm.text(loc(res))) === `Report ${revRep} is revoked. The public page now shows the revocation and its reason. The email was stored in the outbox only, because SMTP is not configured.`, aflash(await adm.text(loc(res))));
+  const revMail = await one("SELECT subject, body_text, html, status, order_id FROM emails WHERE kind = 'report_revoked' AND to_addr = 'revoked@example.test'");
+  check('the customer gets a "report revoked" email in the outbox', !!revMail && revMail.subject === `${revNo}: report ${revRep} was revoked` && revMail.status === 'stored' && revMail.order_id === (await one('SELECT id FROM orders WHERE order_no = ?', revNo)).id);
+  check('it gives the reason, says the report must not be relied on and links the report and the order', !!revMail && revMail.body_text.includes('Reason: Wrong sample weight entered.') && !revMail.body_text.includes('entered..') && revMail.body_text.includes('must not be relied on')
+    && revMail.body_text.includes(`${BASE}/verify/${revRep}`) && revMail.body_text.includes(`${BASE}/order/${revNo}`) && revMail.html.includes(`href="${BASE}/verify/${revRep}"`));
+  check('it uses the layout and the ink button of the order emails', !!revMail && revMail.html.includes('border-top:3px solid #0d0f0e') && revMail.html.includes('background:#f4f5f2') && /<a href="[^"]+" style="display:inline-block;background:#0d0f0e;color:#ffffff/.test(revMail.html));
+  html = await rev.text(`/order/${revNo}`);
+  page = words(html);
+  const histText = (page.match(/Order history (.*)$/) || ['', ''])[1];
+  check('the order history records the revocation first, with the report ID and the reason', /^Report revoked \S+ Reason: Wrong sample weight entered\. /.test(histText) && histText.indexOf(revRep) < histText.indexOf('Report issued and signed'), histText.slice(0, 160));
+  const lastStep = (html.match(/<div class="sp [a-z]*"[^>]*><i>(?:(?!<div)[\s\S])*?<\/i>Report<small>[^<]*<\/small><\/div>/) || [''])[0];
+  check('the last step is void: no green current step, no check icon, captioned "Revoked"', /^<div class="sp void"/.test(lastStep) && !/class="sp cur"/.test(html) && lastStep.includes('m14.5 12.5-5 5') && !lastStep.includes('m9 15 2 2 4-4') && lastStep.includes('aria-current="step"') && /<small>Revoked<\/small>/.test(lastStep), lastStep.slice(0, 120));
+  check('the header no longer says the order finished', !/finished (the same day|in \d+ day)/.test(page) && /Placed .* · 1 sample/.test(page));
+  const noMail = new Jar();
+  const quietNo = await placeOrder(noMail, [{ slug: 'semaglutide' }, { slug: 'bpc-157' }]);
+  await advance(quietNo, ['paid', 'in_transit', 'received', 'in_analysis']);
+  const q1 = await issue(quietNo, 0); await issue(quietNo, 1);
+  res = await adm.post(`/admin/certificates/${q1}/revoke`, { _csrf: csrf, reason: 'Vial mix-up' });
+  check('an order without an address gets no email, and the flash says so', aflash(await adm.text(loc(res))).endsWith('The order has no email address, so nobody was emailed.') && !(await one("SELECT 1 AS x FROM emails WHERE kind = 'report_revoked' AND order_id = (SELECT id FROM orders WHERE order_no = ?)", quietNo)));
+  html = await noMail.text(`/order/${quietNo}`);
+  check('one revoked report of two: the last step is void and says "1 of 2 revoked"', /<div class="sp void"[^>]*><i>[\s\S]*?<\/i>Report<small>1 of 2 revoked<\/small>/.test(html));
+  const replacement = await issue(revNo, 0);
+  html = await rev.text(`/order/${revNo}`);
+  check('after a replacement report the history says so and the step is no longer void', /Replacement report issued and signed/.test(words(html)) && words(html).includes(replacement) && /<div class="sp cur"[^>]*><i>[\s\S]*?<\/i>Report</.test(html) && !/class="sp void"/.test(html));
+
+  // 14. a cancelled or refunded order marks only what happened (rv-design-12)
+  const stepsOf = (h) => [...h.matchAll(/<div class="sp ([a-z]*)"[^>]*><i>[\s\S]*?<\/i>([^<]*)<small>([^<]*)<\/small>/g)].map((m) => `${m[2]}:${m[1] || '-'}:${m[3]}`);
+  const cancelNo = await placeOrder(new Jar(), [{ slug: 'bpc-157' }]);
+  await adm.post(`/admin/orders/${cancelNo}/status`, { _csrf: csrf, status: 'cancelled' });
+  let steps = stepsOf(await new Jar().text(`/order/${cancelNo}`));
+  check('a cancelled unpaid order shows no step as done and no payment date', steps[0] === 'Payment:end:Cancelled' && steps.slice(1).every((x) => /:-:/.test(x)), JSON.stringify(steps));
+  const refundNo = await placeOrder(new Jar(), [{ slug: 'tirzepatide' }]);
+  await advance(refundNo, ['paid', 'received']);
+  await adm.post(`/admin/orders/${refundNo}/status`, { _csrf: csrf, status: 'refunded' });
+  steps = stepsOf(await new Jar().text(`/order/${refundNo}`));
+  check('a refunded order marks the steps that happened and says "Refunded" where it stopped', /^Payment:done:\d/.test(steps[0]) && /^Confirmed:done:\d/.test(steps[1]) && steps[2].startsWith('In transit:-:') && /^Received:done:\d/.test(steps[3]) && steps[4] === 'In analysis:end:Refunded' && steps.slice(5).every((x) => /:-:/.test(x)), JSON.stringify(steps));
+
+  // 15. the sign-in and sign-up pages promise only what will happen to the order (orders-n3)
+  const noteOf = async (u, jar = new Jar()) => (((await jar.text(u)).match(/<div class="note">[\s\S]*?<span>([\s\S]*?)<\/span><\/div>/) || [])[1] || '').replace(/<[^>]+>/g, '');
+  let note = await noteOf(`/signin?order=${ex.order_no}`);
+  check('the example order is not promised to an account', /cannot be added to an account/.test(note) && !/joins your account/.test(note), note);
+  note = await noteOf(`/signup?order=${noMailNo}`);
+  check('nor is an order without an address that has a published report; it can still be followed by ID', /already has a published report/.test(note) && /You can still follow it with its order ID/.test(note) && !/joins your account/.test(note), note);
+  const openNo = await placeOrder(new Jar(), [{ slug: 'semaglutide' }]);
+  check('an order without an address and without a report joins when you sign in or sign up', (await noteOf(`/signin?order=${openNo}`)) === `Order ${openNo} joins your account when you sign in.` && (await noteOf(`/signup?order=${openNo}`)) === `Order ${openNo} joins your account when you create it.`);
+  const mailNo = await placeOrder(new Jar(), [{ slug: 'semaglutide' }], { email: 'later@example.test' });
+  check('an order with an address joins once that address is confirmed', (await noteOf(`/signup?order=${mailNo}`)) === `Order ${mailNo} joins your account once the email address it was placed with is confirmed for this account.`);
+  check('an order already in an account is not promised either', /already saved in an account/.test(await noteOf(`/signin?order=${annNo}`)));
+  const prober = new Jar();
+  check('an unknown order ID is named as unknown', /^No order matches ORD-2222Z\./.test(await noteOf('/signin?order=ORD-2222Z', prober)));
+  for (let i = 0; i < 40; i++) await prober.get(`/signin?order=ORD-${String(i).padStart(2, '2').replace(/[01]/g, '3')}ZZZ`);
+  note = await noteOf(`/signin?order=${openNo}`, prober);
+  check('looking IDs up on the sign-in page counts against the order lookup limit', /^Whether order .* is checked when you sign in/.test(note) && !/joins your account/.test(note) && (await prober.get(`/order/${openNo}`)).status === 429, note);
+
+  // 16. account emails share the layout and the ink button of the order emails (rv-design-06)
+  await signUp(new Jar(), 'layout@example.test');
+  const verify = await lastMail('layout@example.test', 'account_verify');
+  const acctHtml = verify ? (await one("SELECT html FROM emails WHERE kind = 'account_verify' AND to_addr = 'layout@example.test'")).html : '';
+  check('the confirm-email message uses the paper background, the ink top rule and the logo mark', acctHtml.includes('background:#f4f5f2') && acctHtml.includes('border-top:3px solid #0d0f0e') && acctHtml.includes('&#10003;</span>&nbsp; Vialidated'));
+  check('its button is ink with a white label, not the green that fails contrast', /<a href="[^"]+\/account\/confirm\/[^"]+" style="display:inline-block;background:#0d0f0e;color:#ffffff/.test(acctHtml) && !/background:#3d8957;color:#ffffff;text-decoration:none/.test(acctHtml));
+  check('the account mail keeps its fallback link and the company line', acctHtml.includes('If the button does not work, copy this address into your browser') && verify.body_text.trimEnd().endsWith('--\nVialidated · Company details coming soon'));
+
+  // 17. "Place order" is sent once (leftover-place-order), and the example-order flash names a real button (rv-j-07)
+  const co = new Jar();
+  await addToCart(co, 'semaglutide');
+  html = await co.text('/checkout');
+  check('the checkout form is guarded and the button has a busy label', /<form class="co" method="post" action="\/checkout" novalidate data-submit-once>/.test(html) && /<button class="btn lime block" type="submit" data-busy="Placing order…">Place order/.test(html));
+  const siteJs = await (await fetch(`${BASE}/static/js/site.js`)).text();
+  check('site.js disables the button on submit and lets the plain form post through', /form\[data-submit-once\]/.test(siteJs) && /b\.disabled = true/.test(siteJs) && /if \(form\._sent\) \{ e\.preventDefault\(\); return; \}/.test(siteJs) && /pageshow/.test(siteJs));
+  res = await adm.post('/admin/samples/purge', { _csrf: csrf });
+  res = await adm.post('/admin/samples/example-order', { _csrf: csrf });
+  const exFlash = aflash(await adm.text(loc(res)));
+  check('the example-order flash names the dashboard button', /^Example order ORD-[A-Z0-9]{5} added, with sample report VD-[A-Z0-9-]+\. “Remove” under Sample reports on the dashboard deletes it again\.$/.test(exFlash) && !/Purge sample reports/.test(exFlash), exFlash);
+
+  // 18. long unbroken sample details wrap inside the cart, checkout and order cards (rv-j-05, orders-n9)
+  const { createRequire } = await import('node:module');
+  let playwright = null;
+  try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* optional */ }
+  if (!playwright) results.push('  skip  long sample details in a browser (Playwright is not installed)');
+  else {
+    const browser = await playwright.chromium.launch();
+    try {
+      for (const width of [320, 390, 1440]) {
+        const ctx = await browser.newContext({ viewport: { width, height: 900 }, extraHTTPHeaders: { 'x-forwarded-for': `10.2.9.${width % 250}` } });
+        const pg = await ctx.newPage();
+        await pg.goto(`${BASE}/test/bpc-157`);
+        await pg.fill('input[name="declared_amount"]', 'A'.repeat(40));
+        await pg.fill('input[name="lot"]', 'L'.repeat(40));
+        await pg.fill('input[name="manufacturer"]', 'www.some-very-long-supplier-domain-name-example-peptides.com');
+        await pg.click('form[data-test-form] button[type="submit"]');
+        await pg.waitForURL(/\/cart$/);
+        const fits = () => pg.evaluate(() => {
+          const out = [];
+          for (const card of document.querySelectorAll('.card2, .sum')) {
+            const edge = card.getBoundingClientRect().right;
+            for (const el of card.querySelectorAll('.oline b, .oline small, .srow span')) if (el.getBoundingClientRect().right > edge + 1) out.push(el.textContent.slice(0, 20));
+          }
+          return { scroll: document.documentElement.scrollWidth - window.innerWidth, out };
+        });
+        const seen = { cart: await fits() };
+        await pg.goto(`${BASE}/checkout`);
+        seen.checkout = await fits();
+        await pg.click('label.agree:has(input[name="confirm"])');
+        await pg.click('aside.sum button[type="submit"]');
+        await pg.waitForURL(/\/order\/ORD-/);
+        seen.order = await fits();
+        check(`at ${width} px long sample details stay inside their cards on cart, checkout and order page`, Object.values(seen).every((v) => v.scroll <= 0 && !v.out.length), JSON.stringify(seen));
+        await ctx.close();
+      }
+    } finally { await browser.close(); }
+  }
 } catch (e) {
   failed++; results.push('  FAIL  test run aborted  ->  ' + (e.stack || e));
 } finally {

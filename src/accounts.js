@@ -211,6 +211,29 @@ function attachOrder(user, rawNo) {
   run('UPDATE orders SET user_id = ? WHERE id = ? AND user_id IS NULL', user.id, order.id);
   return { ok: true, code: 'attached', orderNo: no };
 }
+// What the sign-in and sign-up pages can say about an order that travels with them (?order=), before anyone is
+// signed in: the rules of attachOrder, so the page promises only what will happen.
+function attachOutlook(rawNo) {
+  const no = orders.normalizeOrderNo(rawNo);
+  if (!no) return { code: 'invalid' };
+  const order = get('SELECT id, user_id, email, is_demo FROM orders WHERE order_no = ?', no);
+  if (!order) return { code: 'notfound', orderNo: no };
+  if (order.is_demo) return { code: 'example', orderNo: no };
+  if (order.user_id) return { code: 'linked', orderNo: no };
+  if (order.email) return { code: 'email', orderNo: no };
+  return { code: hasPublishedReport(order.id) ? 'published' : 'open', orderNo: no };
+}
+function outlookMessage(r, mode) {
+  const no = r.orderNo;
+  switch (r.code) {
+    case 'open': return { ok: true, text: `Order ${no} joins your account when you ${mode === 'signup' ? 'create it' : 'sign in'}.` };
+    case 'email': return { ok: true, text: `Order ${no} joins your account once the email address it was placed with is confirmed for this account.` };
+    case 'linked': return { ok: false, text: `Order ${no} is already saved in an account. If it is yours, sign in to that account. You can still follow it with its order ID.` };
+    case 'example': return { ok: false, text: `The example order ${no} cannot be added to an account. It stays open to anyone with its order ID.` };
+    case 'published': case 'notfound': return { ok: false, text: attachMessage({ ...r, orderNo: no }) };
+    default: return { ok: false, text: `Whether order ${no} can be added is checked when you ${mode === 'signup' ? 'create the account' : 'sign in'}. Either way you can follow it with its order ID.` };
+  }
+}
 // What the customer is told about an order that was not added. The same words on the orders page and after sign-in.
 function attachMessage(r) {
   switch (r.code) {
@@ -350,21 +373,12 @@ function profile(user) {
 
 // ---- emails: short, plain, HTML and text, no tracking ----------------------------------------
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// Ink on white, one accent for the button.
-const MAIL = { ink: '#0d0f0e', accent: '#3d8957', muted: '#6f736c', line: '#dfe1da' };
+// The layout and the button of the order emails (src/mail.js), so every message looks the same.
 function emailHtml(S, heading, paragraphs, action) {
-  const company = esc(certs.companyLine(S));
   const body = paragraphs.map((t) => `<p style="margin:0 0 16px">${esc(t)}</p>`).join('');
-  const button = action ? `<p style="margin:24px 0"><a href="${esc(action.url)}" style="display:inline-block;background:${MAIL.accent};color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:10px;font-weight:bold">${esc(action.label)}</a></p>
-<p style="margin:0 0 16px;color:${MAIL.muted};font-size:13px;word-break:break-all">If the button does not work, copy this address into your browser:<br>${esc(action.url)}</p>` : '';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(heading)}</title></head>
-<body style="margin:0;background:#ffffff;color:${MAIL.ink};font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff"><tr><td align="center" style="padding:28px 16px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid ${MAIL.line};border-radius:10px">
-<tr><td style="padding:22px 32px;border-bottom:1px solid ${MAIL.line};font-size:18px;font-weight:bold;letter-spacing:-.02em;color:${MAIL.ink}">${esc(S.brand_name)}</td></tr>
-<tr><td style="padding:26px 32px 8px"><h1 style="margin:0 0 16px;font-size:22px;line-height:1.2;letter-spacing:-.02em;color:${MAIL.ink}">${esc(heading)}</h1>${body}${button}</td></tr>
-<tr><td style="padding:18px 32px 22px;border-top:1px solid ${MAIL.line};color:${MAIL.muted};font-size:12px;line-height:1.5">${esc(S.brand_name)} is an independent testing laboratory. We do not sell, manufacture or distribute any compounds.<br>${company}</td></tr>
-</table></td></tr></table></body></html>`;
+  const button = action ? `${mail.button(action.url, action.label)}
+<p style="margin:0 0 16px;color:${mail.MUTED};font-size:13px;word-break:break-all">If the button does not work, copy this address into your browser:<br>${esc(action.url)}</p>` : '';
+  return mail.layout(S, heading, body + button, heading);
 }
 function send(to, kind, subject, heading, paragraphs, action, userId = null) {
   const S = settings();
@@ -409,6 +423,6 @@ module.exports = {
   byId, byEmail, stamp, createUser, authenticate, passwordOk, touchLogin, setPassword, setName, deleteUser,
   byResetToken, resetPassword, byVerifyToken, confirmEmail, cancelPendingEmail, requestEmailChange,
   totpUri, startTotp, cancelTotp, disableTotp, checkTotp, enableTotp, recoveryHashes, secondFactorOk,
-  claimOrdersByEmail, attachOrder, attachMessage, ordersOf, reportsOf, overview, counts, profile,
+  claimOrdersByEmail, attachOrder, attachMessage, attachOutlook, outlookMessage, ordersOf, reportsOf, overview, counts, profile,
   sendVerification, sendReset, sendPasswordChanged,
 };

@@ -115,11 +115,10 @@ router.get('/test/:slug', (req, res) => {
   const t = store.getTest(req.params.slug);
   if (!t) return res.status(404).render('error', { title: 'Test not found', code: 404, message: 'This analysis is not in the catalog.' });
   const related = store.listTests({ category: t.category_slug }).filter((r) => r.id !== t.id).slice(0, 4);
-  // ?edit=<line> reopens a sample that is already in the order, with its details and add-ons filled in.
-  const cart = Array.isArray(req.session.cart) ? req.session.cart : [];
-  const i = req.query.edit === undefined ? -1 : parseInt(req.query.edit, 10);
-  const line = i >= 0 && i < cart.length && Number(cart[i].t) === t.id ? cart[i] : null;
-  const edit = line ? { index: i, declared_amount: line.amt || '', lot: line.lot || '', manufacturer: line.mfr || '', addons: line.a || [] } : null;
+  // ?edit=<line id> reopens a sample that is already in the order, with its details and add-ons filled in.
+  const found = req.query.edit === undefined ? null : lineOf(cartOf(req), req.query.edit);
+  const line = found && Number(found.t) === t.id ? found : null;
+  const edit = line ? { id: line.id, declared_amount: line.amt || '', lot: line.lot || '', manufacturer: line.mfr || '', addons: line.a || [] } : null;
   const addons = store.listAddons();
   res.render('test', {
     title: t.kind === 'blind' || / (Test|Blend)$/.test(t.name) ? t.name : `${t.name} test`, t, addons, related, edit, metaDescription: t.summary,
@@ -130,6 +129,16 @@ router.get('/test/:slug', (req, res) => {
 });
 
 // ---- cart: a list of samples, each with its test and add-ons --------------------------------
+// Every line keeps a random id of its own in the session. Edit and Remove name a line by that id, never by its
+// position, so a form from an out-of-date tab changes only the sample it was shown for, or nothing at all.
+const LINE_ID = /^[A-Za-z0-9_-]{8,16}$/;
+const newLineId = () => require('../util').token(6);
+function cartOf(req) {
+  const cart = Array.isArray(req.session.cart) ? req.session.cart : [];
+  for (const item of cart) if (!LINE_ID.test(String(item.id || ''))) item.id = newLineId();   // a cart from before line ids
+  return cart;
+}
+const lineOf = (cart, id) => (LINE_ID.test(String(id || '')) && cart.find((item) => item.id === String(id))) || null;
 router.post('/cart/add', (req, res) => {
   const t = get('SELECT * FROM tests WHERE id = ? AND active = 1', parseInt(req.body.test_id, 10));
   if (!t) { req.flash('error', 'That analysis is not available.'); return res.redirect('/tests'); }
@@ -138,31 +147,33 @@ router.post('/cart/add', (req, res) => {
   if (!Array.isArray(chosen)) chosen = [chosen];
   chosen = chosen.filter((s) => valid.includes(s));
   if (chosen.includes('rush') && chosen.includes('sterility')) chosen = chosen.filter((s) => s !== 'rush');
-  const cart = Array.isArray(req.session.cart) ? req.session.cart : [];
+  const cart = cartOf(req);
   const item = { t: t.id, a: chosen, amt: clean(req.body.declared_amount, 40), lot: clean(req.body.lot, 40), mfr: clean(req.body.manufacturer, 60) };
-  const replace = req.body.replace === undefined || req.body.replace === '' ? -1 : parseInt(req.body.replace, 10);
-  // An edit replaces its line only while that line still holds the same test: the order may have changed since
-  // the form was opened (a line removed in another tab), and then no other sample may be overwritten.
-  if (replace >= 0 && replace < cart.length && Number(cart[replace].t) === t.id) {
-    cart[replace] = item;
+  const editing = req.body.replace !== undefined && req.body.replace !== '';
+  // An edit replaces the line it was opened for, found by its id. If that line is no longer in the order (removed in
+  // another tab), no other sample is touched: the details are added as a new sample and the customer is told so.
+  const target = editing ? lineOf(cart, req.body.replace) : null;
+  if (target && Number(target.t) === t.id) {
+    cart[cart.indexOf(target)] = { ...item, id: target.id };
     req.flash('ok', `${t.name} updated.`);
   } else {
     if (cart.length >= 20) { req.flash('error', 'An order can hold at most 20 samples.'); return res.redirect('/cart'); }
-    cart.push(item);
-    req.flash('ok', replace >= 0 ? `Your order had changed in the meantime, so ${t.name} was added as a new sample. Remove the old line if you no longer need it.` : `${t.name} added to your order.`);
+    cart.push({ ...item, id: newLineId() });
+    req.flash('ok', editing ? `Your order had changed in the meantime: the sample you were editing is no longer in it, so ${t.name} was added as a new sample.` : `${t.name} added to your order.`);
   }
   req.session.cart = cart;
   res.redirect('/cart');
 });
 router.post('/cart/remove', (req, res) => {
-  const cart = Array.isArray(req.session.cart) ? req.session.cart : [];
-  const i = parseInt(req.body.index, 10);
-  if (i >= 0 && i < cart.length) cart.splice(i, 1);
+  const cart = cartOf(req);
+  const line = lineOf(cart, req.body.line);
+  if (line) cart.splice(cart.indexOf(line), 1);
+  else req.flash('ok', 'Your order had changed in the meantime and that sample is no longer in it. Nothing else was removed.');
   req.session.cart = cart;
   res.redirect('/cart');
 });
 router.get('/cart', (req, res) => {
-  const lines = store.cartLines(req.session.cart);
+  const lines = store.cartLines(cartOf(req));
   res.render('cart', { title: 'Your order', lines, subtotal: store.subtotal(lines), addonCount: lines.reduce((n, l) => n + l.addons.length, 0), stats: store.liveStats(), turnaround: turnaroundOfLines(lines), noindex: true });
 });
 

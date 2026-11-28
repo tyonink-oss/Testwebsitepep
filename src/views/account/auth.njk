@@ -9,7 +9,7 @@
       <h2>Create your account</h2>
       <p class="muted">Optional, and done in a minute. Only an email address is needed.</p>
 {% endif %}
-      {% if carry.order %}<div class="note">{{ icon('package') }}<span>Order <b class="mono">{{ carry.order }}</b> joins your account when you sign in or, if you gave an email address with the order, once that address is confirmed for this account.</span></div>{% endif %}
+      {% if orderNote %}<div class="note">{{ icon('package' if orderNote.ok else 'info') }}<span>{{ orderNote.pre }}<b class="mono">{{ orderNote.no }}</b>{{ orderNote.post }}</span></div>{% endif %}
       {{ m.alert(error) }}
 {% if mode == 'signin' %}
       <form method="post" action="/signin">

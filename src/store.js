@@ -55,7 +55,7 @@ function cartLines(cart) {
     const test = decorate(get(`${TEST_SELECT} WHERE t.id = ? AND t.active = 1`, Number(item.t)));
     if (!test) return;
     const chosen = addons.filter((a) => (item.a || []).includes(a.slug)).map((a) => ({ slug: a.slug, name: a.name, price_cents: a.price_cents }));
-    lines.push({ index, test, addons: chosen, declared_amount: item.amt || '', lot: item.lot || '', manufacturer: item.mfr || '', line_cents: test.price_cents + chosen.reduce((n, a) => n + a.price_cents, 0) });
+    lines.push({ index, id: item.id || '', test, addons: chosen, declared_amount: item.amt || '', lot: item.lot || '', manufacturer: item.mfr || '', line_cents: test.price_cents + chosen.reduce((n, a) => n + a.price_cents, 0) });
   });
   return lines;
 }
