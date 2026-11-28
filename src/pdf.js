@@ -54,7 +54,7 @@ function drawLogo(doc, x, y, height, brand) {
 // ---- text ---------------------------------------------------------------------------------
 // The embedded faces are Latin subsets. A character the mono face lacks (≤ ≥) is set in the sans face;
 // what neither has is written out, so the PDF never shows a missing-glyph box.
-const SPELL = { 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta', 'Δ': 'delta ', 'μ': 'µ', '′': "'", '″': '"', '−': '-', '‑': '-', ' ': ' ', ' ': ' ', '→': '>', '←': '<', '✓': 'yes', '✗': 'no', '℃': '°C' };
+const SPELL = { 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta', 'Δ': 'delta ', 'μ': 'µ', '′': "'", '″': '"', '−': '-', '‑': '-', ' ': ' ', ' ': ' ', '→': '->', '←': '<-', '⁺': '+', '⁻': '-', 'ε': 'epsilon', 'ζ': 'zeta', 'η': 'eta', 'θ': 'theta', 'ι': 'iota', 'κ': 'kappa', 'ν': 'nu', 'ξ': 'xi', 'ρ': 'rho', 'σ': 'sigma', 'τ': 'tau', 'υ': 'upsilon', 'φ': 'phi', 'χ': 'chi', 'ψ': 'psi', 'ω': 'omega', 'Σ': 'Sigma', 'Φ': 'Phi', 'Ψ': 'Psi', '✓': 'yes', '✗': 'no', '℃': '°C' };
 // Splits text into runs the mono face can set and runs it cannot (those go to the sans face).
 function monoRuns(doc, s) {
   doc.font('mono');
@@ -162,12 +162,10 @@ function header(doc, R, y) {
   return y;
 }
 
-// Shown only when this copy must not be read as a current, valid report.
+// Shown only when this copy must not be read as a current, valid report. The wording is certs.sheetView's,
+// which the printed web page uses too.
 function notice(doc, R, y) {
-  const text = R.state === 'revoked' ? `This report was revoked${R.revoked_on ? ` on ${R.revoked_on}` : ''}. ${R.revoke_reason ? `Reason: ${R.revoke_reason}. ` : ''}It must not be relied on.`
-    : R.state === 'invalid' ? 'The signature of this report did not verify when this copy was made. Do not rely on it.'
-    : R.state === 'superseded' ? `This is an earlier revision of the report. The current revision is at ${R.verifyUrl.replace(/^https?:\/\//, '')}.`
-    : R.state === 'draft' ? 'Draft: this report has not been signed or published. It is a preview for the laboratory only.' : '';
+  const text = R.notice;
   if (!text) return y;
   const bad = R.state === 'revoked' || R.state === 'invalid';
   const h = measure(doc, text, { font: 'medium', size: 8, width: FULL - 20 }) + 11;
@@ -182,8 +180,17 @@ function titleStrip(doc, R, y, ctx) {
   if (R.show_identity) cells.push({ label: 'Identified', value: R.t_identity });
   if (R.t_purity) cells.push({ label: 'Purity', value: R.t_purity });
   if (R.t_content) cells.push({ label: 'Content', value: R.t_content });
-  const padX = 13, stripH = 42;
-  for (const c of cells) c.w = Math.max(c.box ? 76 : 60, widthOf(doc, c.value, { font: 'bold', size: c.box ? 15 : 13 }) + padX * 2);
+  // A long value is set smaller, then cut; a tile that still does not fit is left out, so the strip never
+  // takes more than 70 % of the line and the title keeps the rest.
+  const padX = 13, stripH = 42, CELL_MAX = 150;
+  for (const c of cells) {
+    c.size = c.box ? 15 : 13;
+    const fits = () => widthOf(doc, c.value, { font: 'bold', size: c.size }) + padX * 2 <= CELL_MAX;
+    while (!c.box && c.size > 10 && !fits()) c.size -= 0.5;
+    while (!c.box && !fits() && c.value.length > 2) c.value = `${c.value.slice(0, -2).trimEnd()}…`;
+    c.w = Math.max(c.box ? 76 : 60, widthOf(doc, c.value, { font: 'bold', size: c.size }) + padX * 2);
+  }
+  while (cells.length > 1 && cells.reduce((sum, c) => sum + c.w, 0) > FULL * 0.7) cells.pop();
   const stripW = cells.reduce((sum, c) => sum + c.w, 0);
   const sx = W - M - stripW, sy = y + ctx.d.gap + 2;
   let cx = sx;
@@ -191,7 +198,7 @@ function titleStrip(doc, R, y, ctx) {
     // a copy that is revoked or did not verify never shows a coloured verdict; the fill follows the rounded strip
     if (c.box) doc.save().roundedRect(sx, sy, stripW, stripH, RADIUS.box).clip().rect(cx, sy, c.w, stripH).fill(R.state === 'invalid' || R.state === 'revoked' ? C.ink2 : R.overall === 'FAIL' ? C.red : C.accent).restore();
     label(doc, c.label, cx + padX, sy + 9, { color: c.box ? C.onAccent : C.muted });
-    put(doc, c.value, cx + padX, sy + 19, { font: 'bold', size: c.box ? 15 : 13, color: c.box ? C.white : C.ink });
+    put(doc, c.value, cx + padX, sy + 19 + (c.box ? 0 : (13 - c.size) * 0.7), { font: 'bold', size: c.size, color: c.box ? C.white : C.ink });
     if (!c.box && cx > sx + cells[0].w + 0.5) vrule(doc, cx, sy, sy + stripH);
     cx += c.w;
   }
@@ -203,8 +210,10 @@ function titleStrip(doc, R, y, ctx) {
   while (size > 12 && measure(doc, R.title, { font: 'bold', size, width: tw, lineGap: 0 }) > size * 2.6) size -= 1;
   const th = put(doc, R.title, M, sy + 1, { font: 'bold', size, width: tw, lineGap: 0 });
   let ix = M;
-  const iy = sy + 1 + th + 3;
+  let iy = sy + 1 + th + 3;
   for (const [k, v] of [['Order', R.order_no], ['Task', R.task_no], ['Issued', R.d_issued]].filter((pair) => pair[1])) {
+    // a pair that would run under the strip starts a new line
+    if (ix > M && ix + widthOf(doc, k, { size: 8 }) + 3.5 + widthOf(doc, v, { font: 'mono', size: 7.6 }) > M + tw) { ix = M; iy += 11; }
     put(doc, k, ix, iy, { size: 8, color: C.ink2 });
     ix += widthOf(doc, k, { size: 8 }) + 3.5;
     put(doc, v, ix, iy + 0.5, { font: 'mono', size: 7.6 });
@@ -380,9 +389,7 @@ function reportPdf(report) {
 
 // rev: one entry of loadCertificate().revisions; cert: the certificates row; latest: number of the current revision.
 function certificatePdf({ rev, cert, latest }) {
-  const view = certs.sheetView(rev.data, { cert, rev, latest: latest || rev.rev });
-  if (cert.status === 'revoked') { view.revoked_on = certs.sheetDate(cert.revoked_at); view.revoke_reason = String(cert.revoke_reason || '').replace(/\.\s*$/, ''); }
-  return reportPdf(view);
+  return reportPdf(certs.sheetView(rev.data, { cert, rev, latest: latest || rev.rev }));
 }
 
 module.exports = { certificatePdf, reportPdf };

@@ -41,3 +41,6 @@
 .howb .bgi, .tilek img.bgi, .auth-l img.bg { filter: grayscale(1) contrast(1.06); }
 /* crisp lines: hairlines in the ink colour for structure */
 .sheet { border-top-width: 3px; }
+/* report sheet (added by the report fixes): the signature line of a revoked or unverified report is red,
+   icon included, and a draft's is grey; the green above is for a valid signature only */
+.sigok.bad, .sigok.bad .ico { color: var(--red); } .sigok.wait, .sigok.wait .ico { color: var(--ink-2); }

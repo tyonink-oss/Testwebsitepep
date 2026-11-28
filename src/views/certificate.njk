@@ -23,8 +23,8 @@
 <link rel="apple-touch-icon" href="/static/img/site/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
 <link rel="preload" href="/fonts/geist-var/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/static/css/doc.css?v=42">
-<link rel="stylesheet" href="/static/css/theme.css?v=1">
+<link rel="stylesheet" href="/static/css/doc.css?v=43">
+<link rel="stylesheet" href="/static/css/theme.css?v=2">
 <script src="/static/js/report.js?v=40" defer></script>
 </head>
 <body>
@@ -38,13 +38,13 @@
 <main class="rwrap">
   <div class="rbar">
     {% if report.state == 'invalid' %}
-    <div class="status bad" role="alert"><span class="okb">{{ icon('x') }}</span><div><b>This report could not be verified.</b> <span>The stored data does not match its signature{% if not rev.hashOk %} (hash mismatch){% elif not rev.sigOk %} (signature invalid){% else %} (revision chain broken){% endif %}. Do not rely on it. Checked {{ checkedAt | datetime }}.</span></div></div>
+    <div class="status bad" role="alert"><span class="okb">{{ icon('x') }}</span><div><b>This report could not be verified.</b> <span>The stored data does not match its signature{% if not rev.hashOk %} (hash mismatch){% elif not rev.sigOk %} (signature invalid){% else %} (revision chain broken){% endif %}.</span> <span class="keep">Do not rely on it.</span> <span>Checked {{ checkedAt | datetime }}.</span></div></div>
     {% elif report.state == 'revoked' %}
-    <div class="status bad" role="alert"><span class="okb">{{ icon('ban') }}</span><div><b>This report was revoked on {{ c.cert.revoked_at | date }}.</b> {% if replacement %}<a class="slink" href="/verify/{{ replacement.public_id }}">Open the report that replaces it</a> {% endif %}<span>{% if c.cert.revoke_reason %}Reason: {{ c.cert.revoke_reason }}. {% endif %}It must not be relied on. Key {{ report.vkey }}.</span></div></div>
+    <div class="status bad" role="alert"><span class="okb">{{ icon('ban') }}</span><div><b>This report was revoked on {{ c.cert.revoked_at | date }}.</b> {% if replacement %}<a class="slink" href="/verify/{{ replacement.public_id }}">Open the report that replaces it</a> {% endif %}<span class="keep">{% if report.revoke_reason %}Reason: {{ report.revoke_reason }} {% endif %}It must not be relied on.</span> <span>Key {{ report.vkey }}.</span></div></div>
     {% elif report.state == 'superseded' %}
     <div class="status old" role="status"><span class="okb">{{ icon('history') }}</span><div><b>This is revision {{ rev.rev }} of {{ c.current.rev }}, kept for the record.</b> <a class="slink" href="/verify/{{ report.id }}">Open the current revision</a> <span>The signature of this revision is valid. Checked {{ checkedAt | datetime }}.</span></div></div>
     {% else %}
-    <div class="status" role="status"><span class="okb">{{ icon('check') }}</span><div><b>This report is genuine.</b> <span>Key {{ report.vkey }} · signature checked {{ checkedAt | datetime }} · revision {{ rev.rev }}{% if c.current.rev == 1 %}, no corrections{% endif %}{% if report.isSample %} · sample report: example data, not a real measurement{% endif %}</span></div></div>
+    <div class="status" role="status"><span class="okb">{{ icon('check') }}</span><div><b>This report is genuine.</b> {% if report.isSample %}<span class="keep">Sample report: example data, not a real measurement.</span> {% endif %}<span>Key {{ report.vkey }} · signature checked {{ checkedAt | datetime }} · revision {{ rev.rev }}{% if c.current.rev == 1 %}, no corrections{% endif %}</span></div></div>
     {% endif %}
     <div class="acts">
       <a class="btn sm" href="/verify/{{ report.id }}/certificate.pdf?download=1{% if not isLatest %}&amp;rev={{ rev.rev }}{% endif %}" aria-label="Download PDF">{{ icon('download') }}<span>Download PDF</span></a>

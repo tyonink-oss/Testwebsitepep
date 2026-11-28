@@ -8,6 +8,7 @@
     <a class="sh-logo" href="/" aria-label="{{ report.brand }} home">{% include "partials/logo.njk" %}</a>
     <div class="sh-doc"><span class="lbl">Certificate of analysis</span><span class="sh-no">{% for t in report.tags %}<span class="sflag{% if t.kind %} {{ t.kind }}{% endif %}">{{ t.text }}</span>{% endfor %}<b data-b="report_no">{{ report.report_no or 'Assigned on publish' }}</b></span></div>
   </header>
+  {% if report.notice %}<p class="sh-notice{% if report.state == 'revoked' or report.state == 'invalid' %} bad{% endif %}">{{ report.notice }}</p>{% endif %}
 
   <section class="sh-title">
     <div class="sh-name">
@@ -77,6 +78,6 @@
     {% endif %}
   </details>
 
-  <footer class="legal"><span><b>{{ report.brand }}</b> · {{ report.company }}. {{ report.legal }}{% if report.isSample %} <b>Sample report: example data that shows what a report looks like, not a measurement of a real sample.</b>{% endif %}</span><span>Page 1 of 1</span></footer>
+  <footer class="legal"><span><b>{{ report.brand }}</b> · {{ report.company }}. {{ report.legal }}{% if report.isSample %} <b>Sample report: example data that shows what a report looks like, not a measurement of a real sample.</b>{% endif %}</span><span class="sh-page">Page 1 of 1</span></footer>
 </article>
 </div>

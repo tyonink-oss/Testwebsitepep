@@ -5,8 +5,8 @@
    The sheet adapts to the width of its own container, so the same markup serves the public page,
    the admin live preview and a phone. Compact by design: everything that matters fits one screen. */
 :root {
-  --bg: #eceee9; --ink: #0d0f0e; --ink-2: #454842; --muted: #777a73; --line: #dfe1da; --soft: #f4f5f2; --lime: #cfe8d6;
-  --green: #3d8957; --green-wash: #e0f0e4; --red: #a3271b; --red-wash: #f6e4e1;
+  --bg: #f5f6f3; --ink: #0d0f0e; --ink-2: #454842; --muted: #777a73; --line: #dfe1da; --soft: #eceee9;
+  --red: #a3271b; --red-wash: #f6e4e1; /* the accent (--accent, --green, --green-wash, --lime) comes from theme.css */
   --sans: "Geist", "Helvetica Neue", Arial, sans-serif; --mono: "Geist Mono", ui-monospace, Menlo, monospace; --ease: cubic-bezier(.2, .7, .2, 1);
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -27,7 +27,7 @@ img, svg { display: block; max-width: 100%; } a { color: inherit; text-decoratio
 .sh-logo .lg { height: 26px; width: auto; display: block; }
 .sh-doc { text-align: right; display: grid; gap: 1px; } .sh-doc b { font-family: var(--mono); font-weight: 500; font-size: .92rem; letter-spacing: -.01em; }
 .sh-title { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; padding: 20px 28px; border-bottom: 1px solid var(--line); }
-.sh-title h1 { font-size: 1.9rem; font-weight: 650; letter-spacing: -.045em; line-height: 1.1; margin: 0; }
+.sh-title h1 { font-size: 1.9rem; font-weight: 650; letter-spacing: -.045em; line-height: 1.1; margin: 0; overflow-wrap: anywhere; }
 .ids { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-top: 8px; font-size: .84rem; color: var(--ink-2); } .ids b { font-family: var(--mono); font-weight: 500; font-size: .8rem; color: var(--ink); }
 .sflag { display: inline-block; font-family: var(--mono); font-size: .6rem; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--ink); border-radius: 4px; padding: 1px 6px; margin-left: 8px; color: var(--ink); background: var(--lime); vertical-align: 1px; }
 .verdict { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -38,7 +38,7 @@ img, svg { display: block; max-width: 100%; } a { color: inherit; text-decoratio
 .sh-res { padding: 18px 28px 16px; border-right: 1px solid var(--line); min-width: 0; } .sh-side { padding: 18px 28px 16px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .sheet h2 { margin-bottom: 8px; }
 .res { width: 100%; border-collapse: collapse; font-size: .9rem; } .res th { text-align: left; font-family: var(--mono); font-size: .62rem; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding: 0 10px 7px 0; border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
-.res td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: middle; line-height: 1.3; } .res tr:last-child td { border-bottom: 1.5px solid var(--ink); } .res td:first-child { font-weight: 600; letter-spacing: -.015em; white-space: nowrap; } .res td.m { color: var(--ink-2); white-space: nowrap; } .res td.r { font-family: var(--mono); font-size: .84rem; font-weight: 500; } .res td.s { font-family: var(--mono); font-size: .78rem; color: var(--ink-2); white-space: nowrap; } .res th:last-child, .res td:last-child { text-align: right; padding-right: 0; }
+.res td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: middle; line-height: 1.3; } .res tr:last-child td { border-bottom: 1.5px solid var(--ink); } .res td:first-child { font-weight: 600; letter-spacing: -.015em; overflow-wrap: anywhere; min-width: 7.5em; } .res td.m { color: var(--ink-2); overflow-wrap: break-word; } .res td.r { font-family: var(--mono); font-size: .84rem; font-weight: 500; } .res td.s { font-family: var(--mono); font-size: .78rem; color: var(--ink-2); overflow-wrap: break-word; } .res th:last-child, .res td:last-child { text-align: right; padding-right: 0; }
 .out { display: inline-block; font-size: .64rem; font-weight: 700; letter-spacing: .06em; padding: 3px 9px; border-radius: 4px; background: var(--green-wash); color: var(--green); } .out.fail { background: var(--red); color: #fff; } .out.info { background: var(--soft); color: var(--ink-2); }
 .resnote { font-size: .8rem; color: var(--ink-2); margin-top: 9px; }
 .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 16px; margin: 0; } .kv .w { grid-column: 1 / -1; } .kv dd, .dates dd { font-size: .9rem; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; margin-top: 1px; }
@@ -78,7 +78,7 @@ img, svg { display: block; max-width: 100%; } a { color: inherit; text-decoratio
 
 @media (max-width: 760px) {
   .rtop nav, .rtop .btn span, .acts .btn span { display: none; } .rtop .in { height: 48px; padding: 0 12px; } .rtop .logo .lg { height: 22px; }
-  .rwrap { padding: 8px 8px 50px; } .rbar { margin-bottom: 8px; gap: 8px; flex-wrap: nowrap; } .status { font-size: .8rem; gap: 8px; min-width: 0; } .status .okb { width: 24px; height: 24px; } .status .okb .ico { width: 13px; height: 13px; } .status span { display: none; } .acts { flex-wrap: nowrap; gap: 6px; } .acts .btn { height: 34px; padding: 0 10px; border-radius: 9px; } .under { grid-template-columns: 1fr; }
+  .rwrap { padding: 8px 8px 50px; } .rbar { margin-bottom: 8px; gap: 8px; flex-wrap: nowrap; } .status { font-size: .8rem; gap: 8px; min-width: 0; } .status .okb { width: 24px; height: 24px; } .status .okb .ico { width: 13px; height: 13px; } .status span:not(.okb):not(.keep) { display: none; } .acts { flex-wrap: nowrap; gap: 6px; } .acts .btn { height: 34px; padding: 0 10px; border-radius: 9px; } .under { grid-template-columns: 1fr; }
   .mk { font-size: .6rem; padding: 5px 8px; left: 6px; bottom: 6px; }
 }
 @media print { body { background: #fff; } .rtop, .rbar, .under, .mk { display: none !important; } .sheet { box-shadow: none; border-color: #999; } .sheetwrap { max-width: none; } .sh-more summary { display: none; } }
@@ -86,7 +86,7 @@ img, svg { display: block; max-width: 100%; } a { color: inherit; text-decoratio
 /* phone tightening: the whole report on one screen */
 @container sheet (max-width: 760px) {
   .sh-head { padding: 9px 14px; } .sh-logo .lg { height: 19px; } .sflag { font-size: .52rem; padding: 0 5px; margin-left: 6px; }
-  .sh-title { padding: 9px 14px 11px; gap: 9px; } .sh-title h1 { font-size: 1.3rem; } .ids { flex-wrap: nowrap; white-space: nowrap; gap: 0 10px; font-size: .72rem; overflow: hidden; } .ids b { font-size: .7rem; }
+  .sh-title { padding: 9px 14px 11px; gap: 9px; } .sh-title h1 { font-size: 1.3rem; } .ids { flex-wrap: wrap; gap: 0 10px; font-size: .72rem; } .ids b { font-size: .7rem; }
   .verdict > div { padding: 6px 12px; }
   .sh-res { padding: 8px 14px 4px; } .sh-res h2, .sh-side h2, .resnote { display: none; } .res td { padding: 4px 8px 4px 0; } .res th { padding-bottom: 4px; } .res tr:last-child td { border-bottom: 0; }
   .sh-side { padding: 9px 14px 11px; gap: 8px; } .kv { gap: 5px 14px; } .kv dd { -webkit-line-clamp: 1; }
@@ -108,7 +108,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible
 .vkey .qr svg { width: 100%; height: 100%; } .qr-none { display: block; width: 100%; height: 100%; border: 1px dashed var(--line); border-radius: 3px; background: var(--soft); }
 .res tr.none td { font-weight: 400 !important; color: var(--muted); white-space: normal !important; }
 .more-grid p { overflow-wrap: anywhere; } .more-grid p b { font-weight: 600; }
-.kv dd, .res td.r { overflow-wrap: anywhere; }
+.kv dd { overflow-wrap: anywhere; } .res td.r { overflow-wrap: break-word; }
 .trace svg { touch-action: pan-y; } .trace .cross { stroke: var(--ink); stroke-width: 1; opacity: .55; } .trace .cdot { fill: var(--lime); stroke: var(--ink); stroke-width: 1.5; }
 .status { flex: 1 1 320px; min-width: 0; } .status.old .okb { background: var(--ink); } .status > div { min-width: 0; } .acts { flex: none; }
 .slink { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
@@ -124,7 +124,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible
    sample details, dates and the verification key side by side under the results */
 @page { size: A4; margin: 12mm 13mm; }
 @media print {
-  html { font-size: 14px; } body { background: #fff; }
+  html { font-size: 12px; } body { background: #fff; }
   .skip, .rtop, .rbar, .under { display: none !important; } .rwrap { padding: 0; max-width: none; }
   .sheetwrap { container-type: normal; max-width: none; }
   .sheet { border: 0; border-top: 3px solid var(--ink); box-shadow: none; }
@@ -134,14 +134,23 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .btn:focus-visible
   .dates { grid-template-columns: minmax(0, 1fr); border: 0; gap: 9px; } .dates > div, .dates > div + div { padding: 0; border: 0; }
   .vkey { margin-top: 0; } .vkey .qr { width: 92px; height: 92px; }
   .sh-more { border-top: 1px solid var(--line); } .sh-more > summary { display: none; } .more-grid { padding-top: 14px; padding-bottom: 12px; } .trace { margin: 0 0 12px; }
-  .res td { padding-top: 6px; padding-bottom: 6px; } .res tr, .sh-side, .more-grid > div, .trace, .legal { break-inside: avoid; }
+  .res td { padding-top: 4px; padding-bottom: 4px; } .res tr, .sh-side, .more-grid > div, .trace, .legal { break-inside: avoid; }
   .trace .cross, .trace .cdot { display: none; }
-  .sh-head { padding-top: 10px; padding-bottom: 12px; } .sh-title { padding-top: 14px; padding-bottom: 14px; } .more-grid { gap: 10px 28px; } .legal { padding-bottom: 0; }
+  .sh-head { padding-top: 10px; padding-bottom: 12px; } .sh-title, .sh-res, .sh-side, .more-grid { padding-top: 10px; padding-bottom: 10px; } .more-grid { gap: 10px 28px; } .legal { padding-bottom: 0; }
+  .sh-res { overflow: visible; } .legal .sh-page { display: none; }
+  .sheet .sh-notice { display: block; margin: 10px 0 0; padding: 7px 11px; border: 1px solid currentColor; border-radius: 8px; font-size: .92rem; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .out, .vbox, .sflag { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 @media print { .sh-more::details-content { content-visibility: visible; display: block; } }
-}
 .more-grid p[data-b="comments"] { white-space: pre-line; }
 .verdict:not(:has(.vfig:not([hidden]))) .vbox { flex: 1 !important; }
 /* a report that is revoked or did not verify never shows a coloured verdict */
 .sheet.is-void .vbox, .sheet.is-void .verdict.fail .vbox { background: var(--ink-2); }
+/* long texts: a table that still cannot fit (one unbroken 80-character word) scrolls inside its column
+   instead of running over the sample panel; on a phone the headline values wrap instead of being cut */
+.sh-res { overflow-x: auto; }
+@container sheet (max-width: 760px) { .verdict > div { min-width: 0; } .vfig b { white-space: normal; overflow-wrap: break-word; } }
+/* the state of a copy that is not a current, valid report (revoked, not verified, earlier revision, draft):
+   on screen the bar above the sheet says it; a printed page carries it inside the sheet, as the PDF does */
+.sh-notice { display: none; margin: 0; padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--soft); font-size: .86rem; font-weight: 500; }
+.sh-notice.bad { background: var(--red-wash); color: var(--red); }

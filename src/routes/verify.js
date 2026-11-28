@@ -141,6 +141,8 @@ router.get('/verify/:id', verifyGate, (req, res) => {
   // A payload that no longer parses is shown as an unverified shell, never as an error page.
   const data = rev.data || { id, revision: rev.rev, issued_at: rev.issued_at, sample: {}, results: {} };
   const report = certs.sheetView(data, { cert: c.cert, rev, latest: c.current.rev });
+  // ...and without a verdict: nothing that cannot be read is shown as a pass.
+  if (!rev.data) Object.assign(report, { title: 'Report data unreadable', verdict_title: '—', verdict_text: 'The stored data of this report cannot be read, so no result is shown.', t_purity: '', t_content: '', t_identity: '', show_identity: false, t_methods: '' });
   const replacement = c.cert.status === 'revoked' && c.cert.sample_id
     ? get("SELECT public_id FROM certificates WHERE sample_id = ? AND status = 'active' AND id != ? ORDER BY id DESC LIMIT 1", c.cert.sample_id, c.cert.id) : null;
   res.render('certificate', {
