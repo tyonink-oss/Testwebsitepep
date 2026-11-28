@@ -65,3 +65,5 @@ body { background: #f2f3ef; }
 .flowbar span.done::before { background: var(--ink); border-color: var(--ink); } .saved .ico, .checks .ico, .hint .ico { color: var(--ink); }
 .at-r .pay small.ok { color: var(--ink-2); } .at-r .pay small.ok .ico { color: var(--green); }
 .abar .logo svg.lg { width: auto; height: 24px; }
+/* the live preview shows the report in its compact (phone-width) arrangement, at real size */
+.pv .sheet { zoom: 1; } .pv { padding: 10px; }
